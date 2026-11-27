@@ -1,0 +1,87 @@
+"""Exercise a fresh Remember You installation on the CI Android emulator."""
+
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+
+PACKAGE = "app.rememberyou.remember_you"
+WINDOW = "/data/local/tmp/remember-you-window.xml"
+
+
+def adb(*args):
+    return subprocess.check_output(["adb", *args], text=True, timeout=30)
+
+
+def visible_node(label):
+    for _ in range(5):
+        try:
+            adb("shell", "uiautomator", "dump", WINDOW)
+            root = ET.fromstring(adb("shell", "cat", WINDOW))
+        except (subprocess.SubprocessError, ET.ParseError):
+            continue
+        for node in root.iter("node"):
+            labels = [
+                value.strip()
+                for attribute in ("text", "content-desc", "hint")
+                for value in node.get(attribute, "").splitlines()
+            ]
+            bounds = re.fullmatch(
+                r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", "")
+            )
+            if label in labels and bounds:
+                left, top, right, bottom = map(int, bounds.groups())
+                if left < right and top < bottom:
+                    return (left + right) // 2, (top + bottom) // 2
+        time.sleep(1)
+    raise AssertionError(f"Could not find {label!r} on screen")
+
+
+def tap(label):
+    x, y = visible_node(label)
+    adb("shell", "input", "tap", str(x), str(y))
+    print(f"Tapped {label}", flush=True)
+
+
+def launch():
+    adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+
+
+def open_shopping():
+    tap("Lists")
+    tap("Shopping List")
+
+
+def main():
+    launch()
+    for label in ("Get started", "Just for me", "Next", "Next", "Go to my home"):
+        tap(label)
+
+    for label in ("Occasions", "Christmas", "Add Christmas starter checklist"):
+        tap(label)
+    visible_node("3 things left to do")
+    tap("Plan the Christmas menu")
+    visible_node("2 things left to do")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+
+    open_shopping()
+    tap("Add item")
+    visible_node("Add shopping item")
+    tap("Item")
+    adb("shell", "input", "text", "BackupSmokeBread")
+    tap("Aisle")
+    adb("shell", "input", "text", "Bakery")
+    tap("Add")
+    visible_node("BackupSmokeBread")
+
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+    open_shopping()
+    visible_node("BackupSmokeBread")
+    print("Personal setup, Christmas checklist and shopping persistence passed.")
+
+
+if __name__ == "__main__":
+    main()

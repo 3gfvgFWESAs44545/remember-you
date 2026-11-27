@@ -48,41 +48,33 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter test --no-pub
           flutter build apk --release --no-pub
-      - name: Verify installation and launch
-        shell: bash
-        run: |
-          package=app.rememberyou.remember_you
-          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64'
-          df -h "$RUNNER_TEMP"
-          echo 'KERNEL=="kvm", MODE="0666", GROUP="kvm"' | sudo tee /etc/udev/rules.d/99-remember-you-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          printf 'no\n' | avdmanager create avd --name remember-you-test --package 'system-images;android-36;google_apis;x86_64'
-          emulator -avd remember-you-test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
-          timeout 240 adb wait-for-device
-          for attempt in {1..90}; do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
-            sleep 2
-          done
-          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
-          adb install build/app/outputs/flutter-apk/app-release.apk
-          adb shell am start -W -n "$package/.MainActivity"
-          for attempt in {1..12}; do
-            adb shell uiautomator dump /sdcard/remember-you-window.xml >/dev/null
-            if adb shell cat /sdcard/remember-you-window.xml | grep -F 'Get started' >/dev/null; then
-              exit 0
-            fi
-            sleep 2
-          done
-          adb logcat -d -s AndroidRuntime flutter
-          exit 1
-      - name: Keep the verified candidate
+      - name: Keep the compiled candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: remember-you-test-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Verify installation and local workflows
+        shell: bash
+        run: |
+          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64'
+          df -h "$RUNNER_TEMP"
+          echo 'KERNEL=="kvm", MODE="0666", GROUP="kvm"' | sudo tee /etc/udev/rules.d/99-remember-you-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          printf 'no\n' | avdmanager create avd --name remember-you-test --package 'system-images;android-36;google_apis;x86_64'
+          emulator -accel-check
+          emulator -avd remember-you-test -no-window -no-audio -no-boot-anim -no-snapshot -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'if (( $? != 0 )); then tail -100 "$RUNNER_TEMP/emulator.log"; timeout 20 adb logcat -d -s AndroidRuntime flutter || true; fi; adb emu kill >/dev/null 2>&1 || true' EXIT
+          for attempt in {1..120}; do
+            kill -0 "$emulator_pid"
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb install build/app/outputs/flutter-apk/app-release.apk
+          python3 tool/android_smoke_test.py
