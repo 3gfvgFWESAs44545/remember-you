@@ -5,6 +5,42 @@ import 'package:remember_you/data/shopping_database.dart';
 import 'package:remember_you/features/shopping/shopping_page.dart';
 
 void main() {
+  testWidgets('dragging an aisle down saves the new order', (tester) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.addItem('Bread', 'Bakery', '', '');
+      await database.addItem('Water', 'Drinks', '', '');
+      await database.addItem('Apples', 'Fresh', '', '');
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: ShoppingPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aisle order'));
+    await tester.pumpAndSettle();
+
+    final handles = find.byType(ReorderableDragStartListener);
+    expect(handles, findsNWidgets(3));
+    final start = tester.getCenter(handles.first);
+    final end = tester.getCenter(handles.last) + const Offset(0, 24);
+    final gesture = await tester.startGesture(start);
+    await gesture.moveBy(const Offset(0, 12));
+    await tester.pumpAndSettle();
+    await gesture.moveTo(end);
+    await tester.pumpAndSettle();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      await database.readSetting('aisleOrder'),
+      '["drinks","bakery","fresh"]',
+    );
+  });
+
   testWidgets('editing a catalogue entry keeps it collected and reusable', (
     tester,
   ) async {

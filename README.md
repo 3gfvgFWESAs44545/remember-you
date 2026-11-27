@@ -18,7 +18,7 @@ Check off an item when its stated verification is complete.
 - [x] **Family dates on Home** — Added a sample birthday and anniversary through setup in phone-sized Chrome. Both appeared below the Christmas feature, displayed their date status, and opened their own checklists from Home.
 - [x] **People and Gifts** — Person profiles, gift ideas by recipient, searchable gifts, and yearly gift history. Automated tests verify private surprises stay on the original device during simulated sync.
 - [x] **Recipient gift ideas** — Verified in phone-sized Chrome that the round **+** adds a gift for the selected person and that the saved card shows its **Private surprise** label.
-- [x] **Shopping List** — Aisle grouping and ordering, check-off with Undo, editing, and a collapsible Collected catalogue. Verified the round **+** and re-adding an item from the saved suggestions in the web preview.
+- [x] **Shopping List** — Aisle grouping and ordering, check-off with Undo, editing, and a collapsible Collected catalogue. Verified the round **+** and re-adding an item from saved suggestions in the web preview. A widget test verifies that dragging an aisle down saves the new order.
 - [x] **Life Admin workflow** — Due-soon and overdue filters, provider and cost, recurring reminders, editable next dates, and policy history. Automated tests cover overdue custom renewals and saving old and new terms.
 - [x] **Life Admin design** — Verified the compact overview and policy comparison in a phone-sized browser. Recording a sample renewal advanced the date by a year and retained the previous provider and cost.
 - [x] **Personal backup and restore** — Verified in a phone-sized Chrome preview that the app downloads an encrypted backup, rejects a wrong password, and restores the same file into a fresh browser profile with the test person intact. Automated tests cover record links, private records, shopping details, renewal history, and rollback of invalid imports.
@@ -27,8 +27,9 @@ Check off an item when its stated verification is complete.
 - [x] **Household groundwork** — Separate offline workspaces, member and invite screens, and GitHub sync with a session token. Simulated two-workspace tests cover changes made offline, checklist progress, renewals, and privacy.
 - [x] **Household repository check** — Sync checks that the target is private and active. A regression test verifies that the development repository is rejected before any household data is read or written, even after a rename.
 - [x] **Household settings design** — Verified the concept’s Members, Invite, Household space and Sync layout at phone size. A fictional household opened Members and Invites offline, and the screen indicated that repository privacy would be checked on sync.
-- [x] **Web build and tests** — The Flutter web build succeeded on 27 November 2026. The full suite passed with 45 unit and widget tests after the household repository change.
+- [x] **Web build and tests** — The Flutter web build succeeded on 27 November 2026, and all 46 unit and widget tests passed. Analysis of `lib` and `test` reported no errors or warnings. The preview SDK still reports informational Material import deprecations.
 - [x] **Offline web preview** — With the local preview server stopped and Chrome offline, reloaded the app, added a sample person and reloaded again. Both the original and offline records were still present.
+- [x] **Wi-Fi preview server** — Verified that the Windows LAN server serves the app at the computer’s private HTTP address. Phone-sized Chrome completed setup and retained a sample person after reloading that address. Reachability from a physical phone depends on the network and Windows firewall.
 
 ### Next
 

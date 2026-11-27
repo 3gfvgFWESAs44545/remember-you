@@ -82,12 +82,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
             child: ReorderableListView.builder(
               itemCount: list.length,
               buildDefaultDragHandles: false,
-              onReorder: (oldIndex, newIndex) => refresh(() {
-                final item = list.removeAt(oldIndex);
-                list.insert(
-                  newIndex > oldIndex ? newIndex - 1 : newIndex,
-                  item,
-                );
+              onReorderItem: (oldIndex, newIndex) => refresh(() {
+                list.insert(newIndex, list.removeAt(oldIndex));
               }),
               itemBuilder: (context, index) => ListTile(
                 key: ValueKey(list[index]),
