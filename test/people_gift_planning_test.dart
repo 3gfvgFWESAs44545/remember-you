@@ -52,7 +52,7 @@ void main() {
     expect(find.text('Previous name'), findsNothing);
     expect(find.text('Board game'), findsNothing);
 
-    await tester.tap(find.text('Add gift idea'));
+    await tester.tap(find.byTooltip('Add gift idea'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Title'),

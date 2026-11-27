@@ -1316,6 +1316,26 @@ class _PlanningPageState extends State<PlanningPage> {
         _ => _buildList(context),
       };
 
+  Widget? _addButton() {
+    if (widget.openRenewalId != null || widget.openPersonId != null)
+      return null;
+    final button = FloatingActionButton(
+      onPressed: _saving ? null : () => _edit(),
+      tooltip: 'Add $_singular',
+      shape: const CircleBorder(),
+      child: const Icon(Icons.add),
+    );
+    final recipient = widget.giftRecipient;
+    if (recipient == null) return button;
+    return FutureBuilder<_PlanningList>(
+      future: _records,
+      builder: (context, snapshot) =>
+          snapshot.data?.people.containsKey(recipient.id) == true
+          ? button
+          : const SizedBox.shrink(),
+    );
+  }
+
   Widget _buildList(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(switch (widget.kind) {
@@ -1325,17 +1345,7 @@ class _PlanningPageState extends State<PlanningPage> {
         _ => widget.title,
       }),
     ),
-    floatingActionButton:
-        widget.openRenewalId != null ||
-            widget.openPersonId != null ||
-            widget.giftRecipient != null
-        ? null
-        : FloatingActionButton(
-            onPressed: _saving ? null : () => _edit(),
-            tooltip: 'Add $_singular',
-            shape: const CircleBorder(),
-            child: const Icon(Icons.add),
-          ),
+    floatingActionButton: _addButton(),
     body: FutureBuilder(
       future: _records,
       builder: (context, snapshot) {
@@ -1453,14 +1463,6 @@ class _PlanningPageState extends State<PlanningPage> {
                     artColor: widget.kind == RecordKind.renewals ? plum : null,
                   ),
                   const SizedBox(height: 18),
-                ],
-                if (recipient != null) ...[
-                  FilledButton.icon(
-                    onPressed: _saving ? null : () => _edit(),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add gift idea'),
-                  ),
-                  const SizedBox(height: 12),
                 ],
                 if (giftScope != null && recipient == null)
                   const Padding(

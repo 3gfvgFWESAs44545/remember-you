@@ -17,6 +17,7 @@ Check off an item when its stated verification is complete.
 - [x] **Add controls** — Shopping, planning lists and occasion checklists use a round **+** with an accessible action label. Flutter tests cover opening and using the shopping and checklist add controls.
 - [x] **Family dates on Home** — Added a sample birthday and anniversary through setup in phone-sized Chrome. Both appeared below the Christmas feature, displayed their date status, and opened their own checklists from Home.
 - [x] **People and Gifts** — Person profiles, gift ideas by recipient, searchable gifts, and yearly gift history. Automated tests verify private surprises stay on the original device during simulated sync.
+- [x] **Recipient gift ideas** — Verified in phone-sized Chrome that the round **+** adds a gift for the selected person and that the saved card shows its **Private surprise** label.
 - [x] **Shopping List** — Aisle grouping and ordering, check-off with Undo, editing, and a collapsible Collected catalogue. Verified the round **+** and re-adding an item from the saved suggestions in the web preview.
 - [x] **Life Admin workflow** — Due-soon and overdue filters, provider and cost, recurring reminders, editable next dates, and policy history. Automated tests cover overdue custom renewals and saving old and new terms.
 - [x] **Life Admin design** — Verified the compact overview and policy comparison in a phone-sized browser. Recording a sample renewal advanced the date by a year and retained the previous provider and cost.
@@ -27,6 +28,7 @@ Check off an item when its stated verification is complete.
 - [x] **Household repository check** — Sync checks that the target is private and active. A regression test verifies that the development repository is rejected before any household data is read or written, even after a rename.
 - [x] **Household settings design** — Verified the concept’s Members, Invite, Household space and Sync layout at phone size. A fictional household opened Members and Invites offline, and the screen indicated that repository privacy would be checked on sync.
 - [x] **Web build and tests** — The Flutter web build succeeded on 27 November 2026. The full suite passed with 45 unit and widget tests after the household repository change.
+- [x] **Offline web preview** — With the local preview server stopped and Chrome offline, reloaded the app, added a sample person and reloaded again. Both the original and offline records were still present.
 
 ### Next
 
