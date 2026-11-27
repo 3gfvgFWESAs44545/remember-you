@@ -22,6 +22,8 @@ jobs:
       - name: Set up Flutter and Android
         shell: bash
         run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost /usr/local/.ghcup
+          df -h "$RUNNER_TEMP"
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
           git init "$RUNNER_TEMP/flutter"
@@ -40,7 +42,7 @@ jobs:
           fi
           echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
           printf '%s\n' "$(dirname "$sdk_manager")" "$sdk_root/emulator" "$sdk_root/platform-tools" >> "$GITHUB_PATH"
-          "$sdk_manager" --sdk_root="$sdk_root" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64'
+          "$sdk_manager" --sdk_root="$sdk_root" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - name: Test and build
         run: |
           flutter pub get --enforce-lockfile
@@ -50,6 +52,8 @@ jobs:
         shell: bash
         run: |
           package=app.rememberyou.remember_you
+          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' 'system-images;android-36;google_apis;x86_64'
+          df -h "$RUNNER_TEMP"
           echo 'KERNEL=="kvm", MODE="0666", GROUP="kvm"' | sudo tee /etc/udev/rules.d/99-remember-you-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
