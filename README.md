@@ -43,7 +43,7 @@ Check off an item when its stated verification is complete.
 - [ ] **Live household test** — Verify GitHub connection, invites, sync and rejoin on two devices with a dedicated private household data repository. Follow the [two-device test checklist](#later-two-device-household-test).
 - [ ] **Android verification** — Build and test installation, local storage and phone reminders on a device after the web design pass.
 - [ ] **Android development release** — Build the test APK, verify installation and startup on Android, and smoke-test the core local flows before publishing the APK to the private source repository as a prerelease.
-- [ ] **Hosted Android build** — GitHub Actions compiled and retained the APK after passing Flutter tests. The downloaded candidate passed checksum, ZIP and Android signature checks. Giving the emulator an explicit virtual-device directory got it to boot and install the APK. The launch command timed out before the UI check, so the next run starts the activity and waits for the welcome screen directly.
+- [ ] **Hosted Android build** — GitHub Actions compiled and retained the APK after passing Flutter tests. The downloaded candidate passed checksum, ZIP and Android signature checks. The emulator booted and installed the APK, then its host process crashed with an illegal instruction while using Vulkan software graphics. The verification workflow now starts the emulator with SwiftShader and Vulkan disabled.
 - [ ] **Android local workflow smoke test** — `python tool/android_smoke_test.py` is prepared for a fresh emulator install. It exercises personal setup, Christmas checklist completion and Shopping List persistence after a force-stop. Android execution has yet to be verified.
 
 ## Planned features

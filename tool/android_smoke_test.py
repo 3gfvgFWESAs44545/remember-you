@@ -20,6 +20,7 @@ def visible_node(label):
             adb("shell", "uiautomator", "dump", WINDOW)
             root = ET.fromstring(adb("shell", "cat", WINDOW))
         except (subprocess.SubprocessError, ET.ParseError):
+            time.sleep(1)
             continue
         for node in root.iter("node"):
             labels = [
@@ -54,8 +55,8 @@ def open_shopping():
 
 
 def main():
-    adb("shell", "wm", "size", "1080x2340")
-    adb("shell", "wm", "density", "440")
+    adb("shell", "wm", "size", "720x1600")
+    adb("shell", "wm", "density", "300")
     launch()
     for label in ("Get started", "Just for me", "Next", "Next", "Go to my home"):
         tap(label)
