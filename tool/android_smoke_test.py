@@ -59,13 +59,13 @@ def main():
     for label in ("Get started", "Just for me", "Next", "Next", "Go to my home"):
         tap(label)
 
-    for label in ("Occasions", "Christmas", "Add Christmas starter checklist"):
+    for label in ("Christmas", "Add Christmas starter checklist"):
         tap(label)
     visible_node("3 things left to do")
     tap("Plan the Christmas menu")
     visible_node("2 things left to do")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    visible_node("2 things left to do")
 
     open_shopping()
     tap("Add item")
