@@ -30,6 +30,7 @@ class _SetupPageState extends State<SetupPage> {
   var _step = _Step.welcome;
   final _people = <SetupPerson>[];
   final _name = TextEditingController();
+  final _setupScroll = ScrollController(keepScrollOffset: false);
   final _githubForm = GlobalKey<FormState>();
   final _githubRepository = TextEditingController();
   String? _repository;
@@ -41,6 +42,7 @@ class _SetupPageState extends State<SetupPage> {
   @override
   void dispose() {
     _name.dispose();
+    _setupScroll.dispose();
     _githubRepository.dispose();
     super.dispose();
   }
@@ -143,39 +145,57 @@ class _SetupPageState extends State<SetupPage> {
           child: LayoutBuilder(
             builder: (context, viewport) {
               final framed = viewport.maxWidth >= 540;
-              final inset = framed ? 28.0 : 0.0;
-              final height = (viewport.maxHeight - 2 * inset)
+              final verticalInset = framed
+                  ? (viewport.maxHeight * .025).clamp(8.0, 28.0).toDouble()
+                  : 0.0;
+              final height = (viewport.maxHeight - 2 * verticalInset)
                   .clamp(
                     welcome ? 610.0 : 510.0,
                     framed ? 790.0 : double.infinity,
                   )
                   .toDouble();
-              return SingleChildScrollView(
+              final scroll = Scrollbar(
                 key: ValueKey(_step),
-                padding: EdgeInsets.all(inset),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 434),
-                    child: Container(
-                      constraints: BoxConstraints(minHeight: height),
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        color: welcome ? const Color(0xff211b42) : porcelain,
-                        borderRadius: BorderRadius.circular(framed ? 32 : 0),
-                        boxShadow: framed
-                            ? const [
-                                BoxShadow(
-                                  color: Color(0x333a2359),
-                                  blurRadius: 38,
-                                  offset: Offset(0, 17),
-                                ),
-                              ]
-                            : null,
+                controller: _setupScroll,
+                thumbVisibility: true,
+                child: SingleChildScrollView(
+                  controller: _setupScroll,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: framed ? 28 : 0,
+                    vertical: verticalInset,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 434),
+                      child: Container(
+                        constraints: BoxConstraints(minHeight: height),
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(
+                          color: welcome ? const Color(0xff211b42) : porcelain,
+                          borderRadius: BorderRadius.circular(framed ? 32 : 0),
+                          boxShadow: framed
+                              ? const [
+                                  BoxShadow(
+                                    color: Color(0x333a2359),
+                                    blurRadius: 38,
+                                    offset: Offset(0, 17),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: welcome
+                            ? _welcome(height)
+                            : _setup(height, back!),
                       ),
-                      child: welcome ? _welcome(height) : _setup(height, back!),
                     ),
                   ),
                 ),
+              );
+              return ScrollConfiguration(
+                behavior: ScrollConfiguration.of(
+                  context,
+                ).copyWith(scrollbars: false),
+                child: scroll,
               );
             },
           ),

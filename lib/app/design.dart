@@ -288,7 +288,7 @@ class CoralButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(label),
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
             const SizedBox(width: 9),
             const Icon(Icons.arrow_forward_rounded, size: 19),
           ],
