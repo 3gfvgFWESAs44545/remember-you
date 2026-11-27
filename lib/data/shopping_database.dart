@@ -7,6 +7,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 import '../sync/household_sync.dart';
 import 'occasion_calendar.dart';
+import 'extra_tools.dart';
 
 part 'shared_shopping.dart';
 part 'shared_planning.dart';

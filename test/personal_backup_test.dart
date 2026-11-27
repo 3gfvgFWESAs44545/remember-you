@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/extra_tools.dart';
 
 void main() {
   test(
@@ -48,6 +49,7 @@ void main() {
       await source.setChecked((await source.loadItems()).single.id, true);
       await source.writeSetting('aisleOrder', '["bakery"]');
       await source.writeSetting('notifications', 'enabled');
+      await source.writeExtraTools((shopping: false, lifeAdmin: true));
       final backup = await source.exportPersonalBackup();
 
       await target.restorePersonalBackup(backup);
@@ -77,6 +79,7 @@ void main() {
       );
       expect(await target.readSetting('aisleOrder'), '["bakery"]');
       expect(await target.readSetting('notifications'), isNull);
+      expect(await target.readExtraTools(), (shopping: false, lifeAdmin: true));
       await expectLater(
         target.restorePersonalBackup(backup),
         throwsA(isA<PersonalRestoreNotEmptyException>()),

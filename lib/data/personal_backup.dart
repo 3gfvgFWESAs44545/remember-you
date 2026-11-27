@@ -14,8 +14,9 @@ extension PersonalBackup on ShoppingDatabase {
 
   Future<String> exportPersonalBackup() {
     if (sharedShopping) throw StateError('Expected a personal workspace.');
-    return transaction(
-      () async => jsonEncode({
+    return transaction(() async {
+      final tools = await readExtraTools();
+      return jsonEncode({
         'version': 1,
         'items': [
           for (final item in await loadItems())
@@ -35,8 +36,9 @@ extension PersonalBackup on ShoppingDatabase {
             ],
         },
         'aisleOrder': await readSetting('aisleOrder'),
-      }),
-    );
+        'listTools': {'shopping': tools.shopping, 'lifeAdmin': tools.lifeAdmin},
+      });
+    });
   }
 
   Future<void> restorePersonalBackup(String contents) async {
@@ -51,6 +53,15 @@ extension PersonalBackup on ShoppingDatabase {
     final items = decoded['items'] as List;
     final records = decoded['records'] as Map<String, dynamic>;
     final order = decoded['aisleOrder'];
+    final toolSettings = decoded['listTools'];
+    final ExtraTools? tools = switch (toolSettings) {
+      null => null,
+      {'shopping': final bool shopping, 'lifeAdmin': final bool lifeAdmin} => (
+        shopping: shopping,
+        lifeAdmin: lifeAdmin,
+      ),
+      _ => throw const FormatException('Invalid list tool settings.'),
+    };
     if (order != null) {
       final aisles = order is String ? jsonDecode(order) : null;
       if (aisles is! List || aisles.any((aisle) => aisle is! String)) {
@@ -129,6 +140,7 @@ extension PersonalBackup on ShoppingDatabase {
         }
       }
       if (order is String) await writeSetting('aisleOrder', order);
+      if (tools != null) await writeExtraTools(tools);
       await writeSetting('mode', 'personal');
     });
   }

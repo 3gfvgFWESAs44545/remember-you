@@ -19,8 +19,9 @@ Check off an item when its stated verification is complete.
 - [x] **Life Admin workflow** — Due-soon and overdue filters, provider and cost, recurring reminders, editable next dates, and policy history. Automated tests cover overdue custom renewals and saving old and new terms.
 - [x] **Life Admin design** — Verified the compact overview and policy comparison in a phone-sized browser. Recording a sample renewal advanced the date by a year and retained the previous provider and cost.
 - [x] **Personal backup and restore** — Password-protected browser file export and restore. Automated tests verify record links, private records, shopping details, renewal history, and rollback of invalid imports.
+- [x] **Backup preferences** — Personal backups preserve which tools are shown in Lists. The restore code accepts older backups without those preferences.
 - [x] **Household groundwork** — Separate offline workspaces, member and invite screens, and GitHub sync with a session token. Simulated two-workspace tests cover changes made offline, checklist progress, renewals, and privacy.
-- [x] **Web build** — The Flutter web build succeeded and all 42 unit and widget tests passed again on 27 November 2026.
+- [x] **Web build** — The Flutter web build succeeded and all 43 unit and widget tests passed on 27 November 2026.
 
 ### Next
 
@@ -132,8 +133,9 @@ On localhost or HTTPS, open **More → Backup and restore** from personal Home.
 Use **On this device** to download a password-protected `.rybackup` file.
 On browsers that support **Choose another location**, you can save the same
 file directly to a local folder or a synced folder available on the device.
-The backup contains people, occasions, gift links, shopping, aisle order and
-renewal history. The password is required to restore the file.
+The backup contains people, occasions, gift links, shopping, aisle order,
+the tools shown in Lists, and renewal history. The password is required to
+restore the file.
 
 In a fresh browser profile, select **Get started → Restore data** on the setup
 choice screen. **Restore from a backup** imports personal data into an empty
