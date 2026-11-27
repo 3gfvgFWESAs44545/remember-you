@@ -13,6 +13,7 @@ Check off an item when its stated verification is complete.
 - [x] **Source handoff** — Published the verified 78-file Flutter source snapshot on the private [`app-source` branch](https://github.com/3gfvgFWESAs44545/remember-you/tree/app-source) for review.
 - [x] **Personal setup** — Welcome, no-login setup, people and occasion selection, and optional list tools. Records save locally in SQLite through Drift.
 - [x] **Short-screen setup** — Added a scroll indicator and verified that all personal setup steps can be completed at 320 × 500. Each new step starts at the top.
+- [x] **Household onboarding design** — Reviewed the six setup screens at 390 × 844 and completed the flow with a fictional repository. Occasion choices follow the concept’s order, with Birthdays and Anniversary ahead of the optional Mother’s Day and Father’s Day presets.
 - [x] **Home and Occasions** — Watercolor dashboard, compact Christmas feature, upcoming dates and progress, and tappable occasion and birthday checklists. A phone-sized Chrome check confirmed that completing a Christmas task moves it to Done and updates the Home count.
 - [x] **Add controls** — Shopping, planning lists and occasion checklists use a round **+** with an accessible action label. Flutter tests cover opening and using the shopping and checklist add controls.
 - [x] **Family dates on Home** — Added a sample birthday and anniversary through setup in phone-sized Chrome. Both appeared below the Christmas feature, displayed their date status, and opened their own checklists from Home.
@@ -33,7 +34,7 @@ Check off an item when its stated verification is complete.
 
 ### Next
 
-- [ ] **Backup destinations** — The browser download and file import round trip passed. Verify the alternate save picker with a local or cloud folder exposed by the device.
+- [ ] **Backup destinations** — The browser download and import round trip passed. An isolated Chrome check verified alternate-save cancellation and writing an encrypted backup to a real browser file handle supplied by a test picker. Verify the native picker with a local or cloud folder exposed by the device.
 - [ ] **Scheduled Android backups** — Added daily, every-three-days and weekly schedules beside Restore, using the Android folder picker and encrypted backup files. A Flutter widget test covers setting and stopping the schedule and displaying the last successful backup and latest failure. The Android SDK command-line tools are missing here, and no device is connected. Verify the Android build, background execution and restore on a device with a local folder and any cloud folder it exposes.
 - [ ] **Web design and flow review** — Compare onboarding, Home, People, Occasions, Gifts, Lists, household settings, and backup and restore against the concept. Walk through their main actions at phone width and capture screenshots as changes land.
 

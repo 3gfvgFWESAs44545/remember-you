@@ -418,38 +418,8 @@ class _SetupPageState extends State<SetupPage> {
                       'Choose the dates you’d like to start with.',
                     ),
                     const SizedBox(height: 24),
-                    for (final preset in OccasionPreset.values)
-                      Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: CheckboxListTile(
-                          secondary: Icon(
-                            switch (preset) {
-                              OccasionPreset.christmas => Icons.park_rounded,
-                              OccasionPreset.easter => Icons.egg_outlined,
-                              OccasionPreset.mothersDay =>
-                                Icons.local_florist_outlined,
-                              OccasionPreset.fathersDay =>
-                                Icons.card_giftcard_outlined,
-                            },
-                            color: preset == OccasionPreset.christmas
-                                ? pine
-                                : coral,
-                          ),
-                          title: Text(
-                            preset.title,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text(preset.description),
-                          value: _presets.contains(preset),
-                          onChanged: (value) => setState(() {
-                            if (value == true) {
-                              _presets.add(preset);
-                            } else {
-                              _presets.remove(preset);
-                            }
-                          }),
-                        ),
-                      ),
+                    _occasionChoice(OccasionPreset.christmas),
+                    _occasionChoice(OccasionPreset.easter),
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.cake_outlined, color: coral),
@@ -487,6 +457,8 @@ class _SetupPageState extends State<SetupPage> {
                         onTap: _pickAnniversary,
                       ),
                     ),
+                    _occasionChoice(OccasionPreset.mothersDay),
+                    _occasionChoice(OccasionPreset.fathersDay),
                   ],
                   _Step.ready => [
                     const HouseholdIllustration(height: 118),
@@ -592,6 +564,32 @@ class _SetupPageState extends State<SetupPage> {
           ],
         ),
       ),
+    ),
+  );
+
+  Widget _occasionChoice(OccasionPreset preset) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: CheckboxListTile(
+      activeColor: pine,
+      secondary: Icon(switch (preset) {
+        OccasionPreset.christmas => Icons.park_rounded,
+        OccasionPreset.easter => Icons.egg_outlined,
+        OccasionPreset.mothersDay => Icons.local_florist_outlined,
+        OccasionPreset.fathersDay => Icons.card_giftcard_outlined,
+      }, color: preset == OccasionPreset.christmas ? pine : coral),
+      title: Text(
+        preset.title,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: Text(preset.description),
+      value: _presets.contains(preset),
+      onChanged: (selected) => setState(() {
+        if (selected == true) {
+          _presets.add(preset);
+        } else {
+          _presets.remove(preset);
+        }
+      }),
     ),
   );
 
