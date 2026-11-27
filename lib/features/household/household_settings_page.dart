@@ -63,14 +63,9 @@ class HouseholdSettingsPage extends StatelessWidget {
                     const SizedBox(height: 27),
                     Card(
                       margin: EdgeInsets.zero,
+                      clipBehavior: Clip.antiAlias,
                       child: Column(
                         children: [
-                          const ListTile(
-                            leading: _HouseholdIcon(Icons.folder_outlined),
-                            title: Text('Household space'),
-                            subtitle: Text('Offline workspace · GitHub sync'),
-                          ),
-                          const Divider(height: 1, indent: 68, endIndent: 14),
                           ListTile(
                             leading: const _HouseholdIcon(
                               Icons.groups_outlined,
@@ -99,6 +94,16 @@ class HouseholdSettingsPage extends StatelessWidget {
                                 builder: (_) =>
                                     HouseholdInvitePage(repository: repository),
                               ),
+                            ),
+                          ),
+                          const Divider(height: 1, indent: 68, endIndent: 14),
+                          ListTile(
+                            leading: const _HouseholdIcon(Icons.lock_outline),
+                            title: const Text('Household space'),
+                            subtitle: Text(
+                              lastSynced == null
+                                  ? 'GitHub · Privacy checked on sync'
+                                  : 'GitHub · Private at last sync',
                             ),
                           ),
                           const Divider(height: 1, indent: 68, endIndent: 14),

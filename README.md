@@ -25,6 +25,7 @@ Check off an item when its stated verification is complete.
 - [x] **Restore during setup** — The illustrated Restore screen offers GitHub household restore and encrypted personal-file restore. A 390 × 844 widget check verified that both choices are visible and **Start fresh instead** returns to setup.
 - [x] **Household groundwork** — Separate offline workspaces, member and invite screens, and GitHub sync with a session token. Simulated two-workspace tests cover changes made offline, checklist progress, renewals, and privacy.
 - [x] **Household repository check** — Sync checks that the target is private and active. A regression test verifies that the development repository is rejected before any household data is read or written, even after a rename.
+- [x] **Household settings design** — Verified the concept’s Members, Invite, Household space and Sync layout at phone size. A fictional household opened Members and Invites offline, and the screen indicated that repository privacy would be checked on sync.
 - [x] **Web build and tests** — The Flutter web build succeeded on 27 November 2026. The full suite passed with 45 unit and widget tests after the household repository change.
 
 ### Next
