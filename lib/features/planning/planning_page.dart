@@ -1330,10 +1330,11 @@ class _PlanningPageState extends State<PlanningPage> {
             widget.openPersonId != null ||
             widget.giftRecipient != null
         ? null
-        : FloatingActionButton.extended(
+        : FloatingActionButton(
             onPressed: _saving ? null : () => _edit(),
-            icon: const Icon(Icons.add),
-            label: Text('Add $_singular'),
+            tooltip: 'Add $_singular',
+            shape: const CircleBorder(),
+            child: const Icon(Icons.add),
           ),
     body: FutureBuilder(
       future: _records,

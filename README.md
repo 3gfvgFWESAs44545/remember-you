@@ -13,7 +13,9 @@ Check off an item when its stated verification is complete.
 - [x] **Source handoff** — Published the verified 78-file Flutter source snapshot on the private [`app-source` branch](https://github.com/3gfvgFWESAs44545/remember-you/tree/app-source) for review.
 - [x] **Personal setup** — Welcome, no-login setup, people and occasion selection, and optional list tools. Records save locally in SQLite through Drift.
 - [x] **Short-screen setup** — Added a scroll indicator and verified that all personal setup steps can be completed at 320 × 500. Each new step starts at the top.
-- [x] **Home and Occasions** — Watercolor dashboard, upcoming dates and progress, and tappable occasion and birthday checklists. Verified the Christmas plan, task completion, and birthday gift counts in the phone-sized web preview.
+- [x] **Home and Occasions** — Watercolor dashboard, compact Christmas feature, upcoming dates and progress, and tappable occasion and birthday checklists. A phone-sized Chrome check confirmed that completing a Christmas task moves it to Done and updates the Home count.
+- [x] **Add controls** — Shopping, planning lists and occasion checklists use a round **+** with an accessible action label. Flutter tests cover opening and using the shopping and checklist add controls.
+- [x] **Family dates on Home** — Added a sample birthday and anniversary through setup in phone-sized Chrome. Both appeared below the Christmas feature, displayed their date status, and opened their own checklists from Home.
 - [x] **People and Gifts** — Person profiles, gift ideas by recipient, searchable gifts, and yearly gift history. Automated tests verify private surprises stay on the original device during simulated sync.
 - [x] **Shopping List** — Aisle grouping and ordering, check-off with Undo, editing, and a collapsible Collected catalogue. Verified the round **+** and re-adding an item from the saved suggestions in the web preview.
 - [x] **Life Admin workflow** — Due-soon and overdue filters, provider and cost, recurring reminders, editable next dates, and policy history. Automated tests cover overdue custom renewals and saving old and new terms.

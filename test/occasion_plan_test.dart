@@ -240,7 +240,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Last year’s flowers'), findsOneWidget);
 
-      await tester.tap(find.text('Add task'));
+      await tester.tap(find.byTooltip('Add task'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Post a card');
       await tester.tap(find.text('Save'));

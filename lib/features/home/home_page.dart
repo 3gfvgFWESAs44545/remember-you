@@ -555,13 +555,13 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 22),
+                      padding: const EdgeInsets.symmetric(vertical: 17),
                       child: Column(
                         children: [
                           const Icon(
                             Icons.park_outlined,
                             color: Color(0xffffd8a7),
-                            size: 36,
+                            size: 32,
                             shadows: [
                               Shadow(color: Color(0xccff872e), blurRadius: 12),
                             ],
@@ -571,7 +571,7 @@ class _HomePageState extends State<HomePage> {
                             item.title,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 28,
+                              fontSize: 25,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -780,7 +780,7 @@ class _HomePageState extends State<HomePage> {
                                 _ => 'Good evening!',
                               },
                         style: const TextStyle(
-                          fontSize: 34,
+                          fontSize: 30,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -1.3,
                           height: 1.1,

@@ -580,10 +580,11 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
             ),
           ),
         ),
-        floatingActionButton: FloatingActionButton.extended(
+        floatingActionButton: FloatingActionButton(
           onPressed: _saving ? null : () => _addTask(tasks, saveTasks),
-          icon: const Icon(Icons.add),
-          label: const Text('Add task'),
+          tooltip: 'Add task',
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add),
         ),
       );
     },
