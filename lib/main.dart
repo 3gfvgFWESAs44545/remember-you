@@ -20,18 +20,19 @@ void main() {
 Future<void> runScheduledBackup() async {
   WidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('remember_you/backup');
-  final database = ShoppingDatabase();
   String? payload;
   try {
-    await database.initialize();
-    payload = await database.exportPersonalBackup();
-  } finally {
+    final database = ShoppingDatabase();
     try {
-      await database.close();
+      await database.initialize();
+      payload = await database.exportPersonalBackup();
     } finally {
-      await channel.invokeMethod<void>('scheduledPayload', payload);
+      await database.close();
     }
+  } catch (_) {
+    payload = null;
   }
+  await channel.invokeMethod<void>('scheduledPayload', payload);
 }
 
 class RememberYouApp extends StatefulWidget {

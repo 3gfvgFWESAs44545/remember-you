@@ -35,13 +35,14 @@ Check off an item when its stated verification is complete.
 ### Next
 
 - [ ] **Backup destinations** — The browser download and import round trip passed. An isolated Chrome check verified alternate-save cancellation and writing an encrypted backup to a real browser file handle supplied by a test picker. Verify the native picker with a local or cloud folder exposed by the device.
-- [ ] **Scheduled Android backups** — Added daily, every-three-days and weekly schedules beside Restore, using the Android folder picker and encrypted backup files. A Flutter widget test covers setting and stopping the schedule and displaying the last successful backup and latest failure. The Android SDK command-line tools are missing here, and no device is connected. Verify the Android build, background execution and restore on a device with a local folder and any cloud folder it exposes.
+- [ ] **Scheduled Android backups** — Added daily, every-three-days and weekly schedules beside Restore, using the Android folder picker and encrypted backup files. A Flutter widget test covers setting and stopping the schedule and displaying the last successful backup and latest failure. Database failures in the background export are reported to the Android job. Verify background execution and restore on Android with a local folder and a cloud folder exposed by the device.
 - [ ] **Web design and flow review** — Compare onboarding, Home, People, Occasions, Gifts, Lists, household settings, and backup and restore against the concept. Walk through their main actions at phone width and capture screenshots as changes land.
 
 ### Later shared testing
 
 - [ ] **Live household test** — Verify GitHub connection, invites, sync and rejoin on two devices with a dedicated private household data repository. Follow the [two-device test checklist](#later-two-device-household-test).
 - [ ] **Android verification** — Build and test installation, local storage and phone reminders on a device after the web design pass.
+- [ ] **Android development release** — Build the test APK, verify installation and startup on Android, and smoke-test the core local flows before publishing the APK to the private source repository as a prerelease.
 
 ## Planned features
 
