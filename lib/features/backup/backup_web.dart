@@ -8,7 +8,8 @@ import 'package:web/web.dart' as web;
 
 bool get backupAvailable => web.window.isSecureContext;
 const scheduledBackupAvailable = false;
-Future<int?> scheduledBackupDays() async => null;
+Future<({int days, int? lastSavedMs, bool failed})?>
+scheduledBackupStatus() async => null;
 Future<bool> scheduleBackup(int days, String password) async => false;
 Future<void> stopScheduledBackup() async {}
 bool get backupLocationAvailable =>

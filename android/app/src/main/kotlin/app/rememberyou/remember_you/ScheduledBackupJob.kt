@@ -51,8 +51,10 @@ class ScheduledBackupJob : JobService() {
                     val succeeded = runCatching {
                         val payload = checkNotNull(call.arguments as? String)
                         val encrypted = BackupCrypto.encrypt(payload, BackupCrypto.unsealPassword(schedule.password))
-                        if (!active.stopped.get() && config(this)?.id == schedule.id) writeBackup(schedule, encrypted)
+                        check(!active.stopped.get() && config(this)?.id == schedule.id)
+                        writeBackup(schedule, encrypted)
                     }.isSuccess
+                    if (!active.stopped.get()) recordResult(this, schedule.id, succeeded)
                     main.post {
                         if (run === active) {
                             run = null
@@ -65,6 +67,7 @@ class ScheduledBackupJob : JobService() {
             background.dartExecutor.executeDartEntrypoint(
                 DartExecutor.DartEntrypoint(loader.findAppBundlePath(), "runScheduledBackup"))
         } catch (_: Exception) {
+            recordResult(this, schedule.id, false)
             run = null
             engine?.destroy()
             main.post { jobFinished(params, true) }
@@ -100,6 +103,7 @@ class ScheduledBackupJob : JobService() {
     companion object {
         private const val jobId = 7252
         private const val scheduleKey = "schedule"
+        private const val statusKey = "status"
         private data class Config(val id: String, val folder: Uri, val flags: Int, val days: Int, val password: String)
 
         private fun preferences(context: Context) = context.getSharedPreferences("scheduled-backup", Context.MODE_PRIVATE)
@@ -110,7 +114,28 @@ class ScheduledBackupJob : JobService() {
                 data.getInt("flags"), data.getInt("days"), data.getString("password"))
         }
 
-        fun scheduleDays(context: Context): Int? = config(context)?.days
+        private fun status(context: Context, id: String): JSONObject? =
+            preferences(context).getString(statusKey, null)?.let { JSONObject(it) }
+                ?.takeIf { it.optString("id") == id }
+
+        fun scheduleStatus(context: Context): Map<String, Any?>? {
+            val schedule = config(context) ?: return null
+            val result = status(context, schedule.id)
+            return mapOf(
+                "days" to schedule.days,
+                "lastSavedMs" to result?.optLong("lastSavedMs")?.takeIf { it > 0L },
+                "failed" to (result?.optBoolean("failed") ?: false),
+            )
+        }
+
+        @Synchronized
+        private fun recordResult(context: Context, id: String, succeeded: Boolean) {
+            if (config(context)?.id != id) return
+            val result = status(context, id) ?: JSONObject().put("id", id)
+            if (succeeded) result.put("lastSavedMs", System.currentTimeMillis())
+            result.put("failed", !succeeded)
+            preferences(context).edit().putString(statusKey, result.toString()).apply()
+        }
 
         @Synchronized
         fun configure(context: Context, folder: Uri, flags: Int, days: Int, password: String) {
@@ -139,7 +164,7 @@ class ScheduledBackupJob : JobService() {
         @Synchronized
         fun stop(context: Context) {
             val old = config(context)
-            check(preferences(context).edit().remove(scheduleKey).commit())
+            check(preferences(context).edit().remove(scheduleKey).remove(statusKey).commit())
             context.getSystemService(JobScheduler::class.java).cancel(jobId)
             if (old != null) release(context, old.folder, old.flags)
         }

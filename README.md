@@ -26,7 +26,7 @@ Check off an item when its stated verification is complete.
 ### Next
 
 - [ ] **Backup destinations** — The save dialog explains how to choose a local, Google Drive or OneDrive folder available on the device. Browser checks verified wrong-password rejection and restored a fictional encrypted file into fresh SQLite storage. The app reported that a sample export started. Browser automation could not retrieve that download or supply the test file through the app’s chooser, so the complete UI round trip and save picker remain to be verified.
-- [ ] **Scheduled Android backups** — Added daily, every-three-days and weekly schedules beside Restore, using the Android folder picker and encrypted backup files. A Flutter widget test covers selecting a cadence and turning it off with a simulated platform channel. The Android SDK command-line tools are missing here, and no device is connected. Verify the Android build, background execution and restore on a device with a local folder and any cloud folder it exposes.
+- [ ] **Scheduled Android backups** — Added daily, every-three-days and weekly schedules beside Restore, using the Android folder picker and encrypted backup files. A Flutter widget test covers setting and stopping the schedule and displaying the last successful backup and latest failure. The Android SDK command-line tools are missing here, and no device is connected. Verify the Android build, background execution and restore on a device with a local folder and any cloud folder it exposes.
 - [ ] **Web design and flow review** — Compare onboarding, Home, People, Occasions, Gifts, Lists, household settings, and backup and restore against the concept. Walk through their main actions at phone width and capture screenshots as changes land.
 
 ### Later shared testing
@@ -150,6 +150,7 @@ Open **More → Backup and restore → Scheduled backups**. Choose **Every day**
 folder. Google Drive or OneDrive can be chosen if the provider exposes a
 writable folder in Android’s picker. Android decides when to run each job
 within the schedule. Each run creates a dated encrypted `.rybackup` file.
+The schedule shows the last successful save and reports if the latest run fails.
 Keep the password for restore. To stop future backups, open **Scheduled
 backups** again and choose **Turn off scheduled backups**.
 

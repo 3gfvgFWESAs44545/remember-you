@@ -27,22 +27,44 @@ class BackupPage extends StatefulWidget {
   State<BackupPage> createState() => _BackupPageState();
 }
 
-class _BackupPageState extends State<BackupPage> {
+class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
   bool _working = false;
   int? _scheduledDays;
+  int? _lastSavedMs;
+  bool _scheduleFailed = false;
 
   static const _cadences = {1: 'Every day', 3: 'Every 3 days', 7: 'Weekly'};
 
   @override
   void initState() {
     super.initState();
-    if (!widget.restoreOnly && scheduledBackupAvailable) _loadSchedule();
+    if (!widget.restoreOnly && scheduledBackupAvailable) {
+      WidgetsBinding.instance.addObserver(this);
+      _loadSchedule();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_working) _loadSchedule();
   }
 
   Future<void> _loadSchedule() async {
     try {
-      final days = await scheduledBackupDays();
-      if (mounted) setState(() => _scheduledDays = days);
+      final status = await scheduledBackupStatus();
+      if (mounted && !_working) {
+        setState(() {
+          _scheduledDays = status?.days;
+          _lastSavedMs = status?.lastSavedMs;
+          _scheduleFailed = status?.failed ?? false;
+        });
+      }
     } catch (_) {
       _message('Could not read the backup schedule.');
     }
@@ -82,7 +104,11 @@ class _BackupPageState extends State<BackupPage> {
       );
       if (!mounted || password == null) return;
       if (await scheduleBackup(days, password) && mounted) {
-        setState(() => _scheduledDays = days);
+        setState(() {
+          _scheduledDays = days;
+          _lastSavedMs = null;
+          _scheduleFailed = false;
+        });
         _message('Encrypted backups scheduled.');
       }
     } catch (_) {
@@ -90,6 +116,25 @@ class _BackupPageState extends State<BackupPage> {
     } finally {
       if (mounted) setState(() => _working = false);
     }
+  }
+
+  String _scheduleSummary(BuildContext context) {
+    final cadence = _cadences[_scheduledDays];
+    if (cadence == null) return 'Choose a folder and how often to back up';
+    final saved = _lastSavedMs;
+    final last = saved == null
+        ? null
+        : MaterialLocalizations.of(
+            context,
+          ).formatShortDate(DateTime.fromMillisecondsSinceEpoch(saved));
+    return [
+      cadence,
+      if (last != null) 'Last saved $last',
+      if (_scheduleFailed)
+        'Latest backup failed. Check the folder and try choosing it again.'
+      else if (last == null)
+        'Waiting for the first backup',
+    ].join('\n');
   }
 
   Future<void> _restoreHousehold() async {
@@ -323,10 +368,7 @@ class _BackupPageState extends State<BackupPage> {
                           color: plum,
                         ),
                         title: const Text('Scheduled backups'),
-                        subtitle: Text(
-                          _cadences[_scheduledDays] ??
-                              'Choose a folder and how often to back up',
-                        ),
+                        subtitle: Text(_scheduleSummary(context)),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _working ? null : _editSchedule,
                       ),

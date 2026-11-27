@@ -5,8 +5,19 @@ const backupChannel = MethodChannel('remember_you/backup');
 bool get backupAvailable => defaultTargetPlatform == TargetPlatform.android;
 bool get backupLocationAvailable => false;
 bool get scheduledBackupAvailable => backupAvailable;
-Future<int?> scheduledBackupDays() =>
-    backupChannel.invokeMethod<int>('scheduleDays');
+Future<({int days, int? lastSavedMs, bool failed})?>
+scheduledBackupStatus() async {
+  final values = await backupChannel.invokeMapMethod<String, Object?>(
+    'scheduleStatus',
+  );
+  if (values == null) return null;
+  return (
+    days: values['days'] as int,
+    lastSavedMs: values['lastSavedMs'] as int?,
+    failed: values['failed'] == true,
+  );
+}
+
 Future<bool> scheduleBackup(int days, String password) async =>
     await backupChannel.invokeMethod<bool>('schedule', {
       'days': days,

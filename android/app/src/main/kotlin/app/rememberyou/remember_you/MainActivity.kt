@@ -16,7 +16,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backupChannel).setMethodCallHandler { call, result ->
             when (call.method) {
-                "scheduleDays" -> result.success(ScheduledBackupJob.scheduleDays(this))
+                "scheduleStatus" -> result.success(ScheduledBackupJob.scheduleStatus(this))
                 "stopSchedule" -> perform(result) { ScheduledBackupJob.stop(this); null }
                 "encrypt", "decrypt" -> perform(result) {
                     val data = requireNotNull(call.argument<String>("data"))
