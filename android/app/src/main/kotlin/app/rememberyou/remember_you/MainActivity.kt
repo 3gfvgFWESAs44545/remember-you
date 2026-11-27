@@ -1,5 +1,103 @@
 package app.rememberyou.remember_you
 
+import android.content.Intent
+import android.net.Uri
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    private data class Picker(val call: MethodCall, val result: MethodChannel.Result)
+    private var picker: Picker? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backupChannel).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "scheduleDays" -> result.success(ScheduledBackupJob.scheduleDays(this))
+                "stopSchedule" -> perform(result) { ScheduledBackupJob.stop(this); null }
+                "encrypt", "decrypt" -> perform(result) {
+                    val data = requireNotNull(call.argument<String>("data"))
+                    val password = requireNotNull(call.argument<String>("password"))
+                    if (call.method == "encrypt") BackupCrypto.encrypt(data, password)
+                    else BackupCrypto.decrypt(data, password)
+                }
+                "openFile", "saveFile", "schedule" -> openPicker(call, result)
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun perform(result: MethodChannel.Result, action: () -> Any?) {
+        Thread {
+            try { result.success(action()) }
+            catch (_: Exception) { result.error("backup_failed", "The backup operation failed.", null) }
+        }.start()
+    }
+
+    private fun openPicker(call: MethodCall, result: MethodChannel.Result) {
+        if (picker != null) {
+            result.error("picker_busy", "A picker is already open.", null)
+            return
+        }
+        val intent = when (call.method) {
+            "schedule" -> Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+            "saveFile" -> Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "remember-you.rybackup")
+            else -> Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        }
+        picker = Picker(call, result)
+        try { startActivityForResult(intent, 7251) }
+        catch (_: Exception) {
+            picker = null
+            result.error("picker_unavailable", "The Android file picker is unavailable.", null)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 7251) return
+        val request = picker ?: return
+        picker = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            request.result.success(if (request.call.method == "openFile") null else false)
+            return
+        }
+        perform(request.result) {
+            when (request.call.method) {
+                "schedule" -> {
+                    val days = requireNotNull(request.call.argument<Int>("days"))
+                    val password = requireNotNull(request.call.argument<String>("password"))
+                    val flags = (data?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    ScheduledBackupJob.configure(this, uri, flags, days, password)
+                    true
+                }
+                "saveFile" -> {
+                    val contents = request.call.arguments as String
+                    checkNotNull(contentResolver.openOutputStream(uri, "wt")).use {
+                        it.write(contents.toByteArray(Charsets.UTF_8))
+                    }
+                    true
+                }
+                else -> readFile(uri)
+            }
+        }
+    }
+
+    private fun readFile(uri: Uri): String = checkNotNull(contentResolver.openInputStream(uri)).use { input ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count == -1) break
+            require(output.size() + count <= BackupCrypto.maxBytes)
+            output.write(buffer, 0, count)
+        }
+        output.toString(Charsets.UTF_8.name())
+    }
+}

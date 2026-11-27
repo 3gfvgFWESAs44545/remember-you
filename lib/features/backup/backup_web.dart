@@ -7,6 +7,10 @@ import 'dart:typed_data';
 import 'package:web/web.dart' as web;
 
 bool get backupAvailable => web.window.isSecureContext;
+const scheduledBackupAvailable = false;
+Future<int?> scheduledBackupDays() async => null;
+Future<bool> scheduleBackup(int days, String password) async => false;
+Future<void> stopScheduledBackup() async {}
 bool get backupLocationAvailable =>
     backupAvailable && web.window.has('showSaveFilePicker');
 
@@ -85,7 +89,7 @@ Future<String> encryptBackup(String data, String password) async {
   return contents;
 }
 
-void downloadBackup(String contents) {
+Future<bool> downloadBackup(String contents) async {
   final file = web.Blob(
     [contents.toJS].toJS,
     web.BlobPropertyBag(type: 'application/octet-stream'),
@@ -98,6 +102,7 @@ void downloadBackup(String contents) {
   anchor.click();
   anchor.remove();
   Timer(const Duration(seconds: 30), () => web.URL.revokeObjectURL(url));
+  return true;
 }
 
 Future<bool> saveBackupToLocation(String contents) async {

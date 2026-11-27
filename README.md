@@ -21,11 +21,12 @@ Check off an item when its stated verification is complete.
 - [x] **Personal backup and restore** — Password-protected browser file export and restore. Automated tests verify record links, private records, shopping details, renewal history, and rollback of invalid imports.
 - [x] **Backup preferences** — Personal backups preserve which tools are shown in Lists. The restore code accepts older backups without those preferences.
 - [x] **Household groundwork** — Separate offline workspaces, member and invite screens, and GitHub sync with a session token. Simulated two-workspace tests cover changes made offline, checklist progress, renewals, and privacy.
-- [x] **Web build** — The Flutter web build succeeded and all 43 unit and widget tests passed on 27 November 2026.
+- [x] **Web build** — The Flutter web build succeeded and all 44 unit and widget tests passed on 27 November 2026.
 
 ### Next
 
 - [ ] **Backup destinations** — The save dialog explains how to choose a local, Google Drive or OneDrive folder available on the device. Browser checks verified wrong-password rejection and restored a fictional encrypted file into fresh SQLite storage. The app reported that a sample export started. Browser automation could not retrieve that download or supply the test file through the app’s chooser, so the complete UI round trip and save picker remain to be verified.
+- [ ] **Scheduled Android backups** — Added daily, every-three-days and weekly schedules beside Restore, using the Android folder picker and encrypted backup files. A Flutter widget test covers selecting a cadence and turning it off with a simulated platform channel. The Android SDK command-line tools are missing here, and no device is connected. Verify the Android build, background execution and restore on a device with a local folder and any cloud folder it exposes.
 - [ ] **Web design and flow review** — Compare onboarding, Home, People, Occasions, Gifts, Lists, household settings, and backup and restore against the concept. Walk through their main actions at phone width and capture screenshots as changes land.
 
 ### Later shared testing
@@ -141,6 +142,16 @@ In a fresh browser profile, select **Get started → Restore data** on the setup
 choice screen. **Restore from a backup** imports personal data into an empty
 workspace. **Restore from GitHub** reopens the separate household and prompts
 for its sync token.
+
+### Schedule personal backups on Android
+
+Open **More → Backup and restore → Scheduled backups**. Choose **Every day**,
+**Every 3 days** or **Weekly**, set a backup password and choose a writable
+folder. Google Drive or OneDrive can be chosen if the provider exposes a
+writable folder in Android’s picker. Android decides when to run each job
+within the schedule. Each run creates a dated encrypted `.rybackup` file.
+Keep the password for restore. To stop future backups, open **Scheduled
+backups** again and choose **Turn off scheduled backups**.
 
 ## Run the browser preview
 

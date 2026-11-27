@@ -6,6 +6,9 @@
         android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@drawable/remember_you_icon">
+        <service android:name=".ScheduledBackupJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
         <receiver android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
         <receiver android:exported="false"

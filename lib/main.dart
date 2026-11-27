@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app/design.dart';
 import 'data/shopping_database.dart';
@@ -13,6 +14,24 @@ typedef _Startup = ({bool personal, String? household, bool syncOnOpen});
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const RememberYouApp());
+}
+
+@pragma('vm:entry-point')
+Future<void> runScheduledBackup() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('remember_you/backup');
+  final database = ShoppingDatabase();
+  String? payload;
+  try {
+    await database.initialize();
+    payload = await database.exportPersonalBackup();
+  } finally {
+    try {
+      await database.close();
+    } finally {
+      await channel.invokeMethod<void>('scheduledPayload', payload);
+    }
+  }
 }
 
 class RememberYouApp extends StatefulWidget {

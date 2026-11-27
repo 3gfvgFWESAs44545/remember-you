@@ -9,7 +9,7 @@ export 'backup_platform.dart'
     if (dart.library.js_interop) 'backup_web.dart'
     show backupAvailable;
 
-enum _BackupAction { download, saveAs, restore }
+enum _BackupAction { download, saveAs, restore, schedule }
 
 class BackupPage extends StatefulWidget {
   const BackupPage({
@@ -29,6 +29,68 @@ class BackupPage extends StatefulWidget {
 
 class _BackupPageState extends State<BackupPage> {
   bool _working = false;
+  int? _scheduledDays;
+
+  static const _cadences = {1: 'Every day', 3: 'Every 3 days', 7: 'Weekly'};
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.restoreOnly && scheduledBackupAvailable) _loadSchedule();
+  }
+
+  Future<void> _loadSchedule() async {
+    try {
+      final days = await scheduledBackupDays();
+      if (mounted) setState(() => _scheduledDays = days);
+    } catch (_) {
+      _message('Could not read the backup schedule.');
+    }
+  }
+
+  Future<void> _editSchedule() async {
+    final days = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Scheduled backups'),
+        children: [
+          for (final cadence in _cadences.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, cadence.key),
+              child: Text(cadence.value),
+            ),
+          if (_scheduledDays != null)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 0),
+              child: const Text('Turn off scheduled backups'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || days == null) return;
+    setState(() => _working = true);
+    try {
+      if (days == 0) {
+        await stopScheduledBackup();
+        if (mounted) setState(() => _scheduledDays = null);
+        return;
+      }
+      final password = await showDialog<String>(
+        context: context,
+        builder: (_) =>
+            const _BackupPasswordDialog(action: _BackupAction.schedule),
+      );
+      if (!mounted || password == null) return;
+      if (await scheduleBackup(days, password) && mounted) {
+        setState(() => _scheduledDays = days);
+        _message('Encrypted backups scheduled.');
+      }
+    } catch (_) {
+      _message('Could not schedule backups. Check access to the folder.');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
 
   Future<void> _restoreHousehold() async {
     final restore = widget.onRestoreHousehold;
@@ -72,8 +134,13 @@ class _BackupPageState extends State<BackupPage> {
         );
         if (!mounted) return;
         if (action == _BackupAction.download) {
-          downloadBackup(contents);
-          _message('Encrypted backup download started.');
+          if (await downloadBackup(contents)) {
+            _message(
+              scheduledBackupAvailable
+                  ? 'Encrypted backup saved.'
+                  : 'Encrypted backup download started.',
+            );
+          }
         } else {
           await _chooseLocation(contents);
         }
@@ -208,7 +275,11 @@ class _BackupPageState extends State<BackupPage> {
                           color: plum,
                         ),
                         title: const Text('On this device'),
-                        subtitle: const Text('Download an encrypted backup'),
+                        subtitle: Text(
+                          scheduledBackupAvailable
+                              ? 'Save an encrypted backup file'
+                              : 'Download an encrypted backup',
+                        ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _working
                             ? null
@@ -242,6 +313,22 @@ class _BackupPageState extends State<BackupPage> {
                         onTap: _working
                             ? null
                             : () => _run(_BackupAction.restore),
+                      ),
+                    ),
+                  if (!widget.restoreOnly && scheduledBackupAvailable)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(
+                          Icons.schedule_rounded,
+                          color: plum,
+                        ),
+                        title: const Text('Scheduled backups'),
+                        subtitle: Text(
+                          _cadences[_scheduledDays] ??
+                              'Choose a folder and how often to back up',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: _working ? null : _editSchedule,
                       ),
                     ),
                   if (backupAvailable) ...[
@@ -330,9 +417,11 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
             Navigator.pop(context, _password.text);
         },
         child: Text(switch (widget.action) {
-          _BackupAction.download => 'Download',
+          _BackupAction.download =>
+            scheduledBackupAvailable ? 'Choose file' : 'Download',
           _BackupAction.saveAs => 'Continue',
           _BackupAction.restore => 'Restore',
+          _BackupAction.schedule => 'Choose folder',
         }),
       ),
     ],
