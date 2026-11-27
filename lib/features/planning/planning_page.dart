@@ -1,0 +1,1767 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../app/design.dart';
+import '../../data/occasion_calendar.dart';
+import '../../data/shopping_database.dart';
+import 'occasion_plan_page.dart';
+
+export '../../data/occasion_calendar.dart' show dateValue;
+
+typedef Field = ({
+  String key,
+  String label,
+  bool required,
+  bool date,
+  List<String> choices,
+  RecordKind? relation,
+  DateTime? after,
+});
+
+Field field(
+  String key,
+  String label, {
+  bool required = false,
+  bool date = false,
+  List<String> choices = const [],
+  RecordKind? relation,
+  DateTime? after,
+}) => (
+  key: key,
+  label: label,
+  required: required,
+  date: date,
+  choices: choices,
+  relation: relation,
+  after: after,
+);
+
+Uri? _webLink(String value) {
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null ||
+      !{'https', 'http'}.contains(uri.scheme) ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty)
+    return null;
+  return uri;
+}
+
+DateTime advanceDate(DateTime due, String recurrence, {int periods = 1}) {
+  final preset = OccasionPreset.calendarRules[recurrence];
+  if (preset != null) return preset.inYear(due.year + periods);
+  final months = switch (recurrence) {
+    'Yearly' => 12,
+    'Every six months' => 6,
+    'Quarterly' => 3,
+    'Monthly' => 1,
+    _ => throw ArgumentError.value(recurrence, 'recurrence'),
+  };
+  final nextMonth = DateTime(due.year, due.month + months * periods);
+  final lastDay = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
+  return DateTime(
+    nextMonth.year,
+    nextMonth.month,
+    due.day > lastDay ? lastDay : due.day,
+  );
+}
+
+const _renewalTerms = [
+  ('provider', 'Provider'),
+  ('cost', 'Amount paid'),
+  ('reference', 'Reference'),
+  ('link', 'Link'),
+  ('notes', 'Notes'),
+];
+
+Map<String, String> _renewalSnapshot(Map<String, String> fields) => {
+  for (final (key, _) in _renewalTerms)
+    if (fields[key] case final String value when value.isNotEmpty) key: value,
+};
+
+typedef _PlanningList = ({
+  List<HouseholdRecord> records,
+  Map<int, (int, int)> giftCounts,
+  Map<int, HouseholdRecord> people,
+});
+
+class PlanningPage extends StatefulWidget {
+  const PlanningPage({
+    super.key,
+    required this.database,
+    required this.kind,
+    required this.title,
+    required this.icon,
+    required this.tint,
+    this.onRecordsChanged,
+    this.openOccasionId,
+    this.openRenewalId,
+    this.openPersonId,
+    this.openBirthdayId,
+    this.giftRecipient,
+  });
+
+  final ShoppingDatabase database;
+  final RecordKind kind;
+  final String title;
+  final IconData icon;
+  final Color tint;
+  final Future<void> Function()? onRecordsChanged;
+  final int? openOccasionId;
+  final int? openRenewalId;
+  final int? openPersonId;
+  final int? openBirthdayId;
+  final HouseholdRecord? giftRecipient;
+
+  @override
+  State<PlanningPage> createState() => _PlanningPageState();
+}
+
+class _PlanningPageState extends State<PlanningPage> {
+  late var _records = _loadList();
+  bool _saving = false;
+  _RenewalFilter _renewalFilter = _RenewalFilter.all;
+  final _giftSearch = TextEditingController();
+  StreamSubscription<void>? _sharedChanges;
+
+  Future<_PlanningList> _loadList() async {
+    final records = await widget.database.loadRecords(widget.kind);
+    final people = widget.kind == RecordKind.gifts
+        ? await widget.database.loadRecords(RecordKind.people)
+        : const <HouseholdRecord>[];
+    final counts = <int, (int, int)>{};
+    if (widget.kind == RecordKind.occasions) {
+      final occasions = {for (final record in records) record.id: record};
+      for (final gift in await widget.database.loadRecords(RecordKind.gifts)) {
+        final id = int.tryParse(gift.fields['occasionId'] ?? '');
+        final occasion = occasions[id];
+        if (occasion == null || !isCurrentOccasionGift(gift, occasion))
+          continue;
+        final (total, outstanding) = counts[occasion.id] ?? (0, 0);
+        counts[occasion.id] = (
+          total + 1,
+          outstanding + (isGiftOutstanding(gift) ? 1 : 0),
+        );
+      }
+    }
+    return (
+      records: records,
+      giftCounts: counts,
+      people: {for (final person in people) person.id: person},
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sharedChanges = widget.database.sharedUpdates.listen((_) {
+      if (mounted) {
+        setState(() {
+          _records = _loadList();
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sharedChanges?.cancel();
+    _giftSearch.dispose();
+    super.dispose();
+  }
+
+  String get _singular => switch (widget.kind) {
+    RecordKind.people => 'person',
+    RecordKind.occasions => 'occasion',
+    RecordKind.gifts => 'gift idea',
+    RecordKind.renewals => 'reminder',
+    RecordKind.settings => throw StateError('Settings do not use the planner'),
+  };
+
+  String get _introduction => switch (widget.kind) {
+    RecordKind.people =>
+      'Keep birthdays, interests and notes for the people you plan for.',
+    RecordKind.occasions =>
+      'Give yourself time to plan for the dates that matter.',
+    RecordKind.gifts => 'Keep ideas, budgets and surprises in one place.',
+    RecordKind.renewals =>
+      'See what is due and keep a record of past renewals.',
+    RecordKind.settings => throw StateError('Settings do not use the planner'),
+  };
+
+  List<Field> get _fields => _fieldsFor(widget.kind);
+
+  List<Field> _fieldsFor(RecordKind kind) => [
+    field(
+      'title',
+      kind == RecordKind.people ? 'Name' : 'Title',
+      required: true,
+    ),
+    ...switch (kind) {
+      RecordKind.people => [
+        field('date', 'Birthday', date: true),
+        field('relationship', 'Relationship'),
+        field('interests', 'Interests'),
+      ],
+      RecordKind.occasions => [
+        field('person', 'Person', relation: RecordKind.people),
+        field('date', 'Next occurrence', date: true, required: true),
+        field(
+          'recurrence',
+          'Repeats',
+          choices: ['Yearly', 'One-off', ...OccasionPreset.calendarRules.keys],
+        ),
+        field(
+          'lead',
+          'Remind me',
+          choices: [
+            '7 days before',
+            '14 days before',
+            '30 days before',
+            'On the day',
+          ],
+        ),
+      ],
+      RecordKind.gifts => [
+        field('person', 'Recipient', relation: RecordKind.people),
+        field('occasion', 'Occasion', relation: RecordKind.occasions),
+        field('cost', 'Budget or price'),
+        field(
+          'status',
+          'Status',
+          choices: ['Idea', 'To buy', 'Bought', 'Given'],
+        ),
+        field(
+          'visibility',
+          'Visibility',
+          choices: ['Private surprise', 'Household'],
+        ),
+        field('link', 'Link'),
+      ],
+      RecordKind.renewals => [
+        field('date', 'Next due date', date: true, required: true),
+        field(
+          'recurrence',
+          'Repeats',
+          choices: [
+            'Yearly',
+            'Monthly',
+            'Quarterly',
+            'Every six months',
+            'Custom',
+            'One-off',
+          ],
+        ),
+        field(
+          'lead',
+          'Remind me',
+          choices: [
+            '30 days before',
+            '14 days before',
+            '7 days before',
+            'On the day',
+          ],
+        ),
+        field('provider', 'Provider'),
+        field('cost', 'Amount paid'),
+        field('reference', 'Reference'),
+        field('link', 'Link'),
+        field('person', 'Assigned to', relation: RecordKind.people),
+        field('visibility', 'Visibility', choices: ['Private', 'Household']),
+      ],
+      RecordKind.settings => throw StateError(
+        'Settings do not use the planner',
+      ),
+    },
+    field('notes', 'Notes'),
+  ];
+
+  Future<void> _change(Future<void> Function() operation) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await operation();
+      if (mounted) {
+        setState(() {
+          _records = _loadList();
+        });
+      }
+      await widget.onRecordsChanged?.call();
+    } on StaleRecordException {
+      if (mounted) {
+        setState(() {
+          _records = _loadList();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'This record changed while it was open. Review the latest version before trying again.',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save your changes. Try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _edit([HouseholdRecord? record, String? template]) async {
+    final preset = OccasionPreset.values
+        .where((item) => item.title == template)
+        .firstOrNull;
+    final recipient = widget.giftRecipient;
+    final values = await _showEditor(
+      record == null ? 'Add $_singular' : 'Edit $_singular',
+      _fields,
+      record?.fields ??
+          {
+            if (template != null) 'title': template,
+            if (recipient != null) ...{
+              'person': recipient.fields['title']!,
+              'personId': '${recipient.id}',
+            },
+            if (preset != null) ...{
+              'date': dateValue(preset.nextDate(DateTime.now())),
+              'recurrence': preset.recurrence,
+            },
+          },
+    );
+    if (values == null || !mounted) return;
+    await _change(
+      () => widget.database.transaction(() async {
+        if (widget.kind == RecordKind.gifts) {
+          if (values.containsKey('birthdayGiftYear') &&
+              (values['personId'] != record?.fields['personId'] ||
+                  values['occasion'] != record?.fields['occasion'] ||
+                  (values['occasionId'] ?? '').isNotEmpty)) {
+            values.remove('birthdayGiftYear');
+            values.remove('occasionDate');
+            if (values['occasion'] == record?.fields['occasion'] &&
+                (values['occasionId'] ?? '').isEmpty) {
+              values.remove('occasion');
+            }
+          }
+          if (values['occasionId'] != record?.fields['occasionId']) {
+            values.remove('occasionOccurrence');
+            values.remove('occasionDate');
+            final id = int.tryParse(values['occasionId'] ?? '');
+            if (id != null) {
+              final occasion = (await widget.database.loadRecords(
+                RecordKind.occasions,
+              )).where((record) => record.id == id).firstOrNull;
+              if (occasion == null) throw const StaleRecordException();
+              values.addAll(giftOccasionFields(occasion));
+            }
+          }
+          if (int.tryParse(values['personId'] ?? '') case final int id
+              when values['personId'] != record?.fields['personId']) {
+            final person = (await widget.database.loadRecords(
+              RecordKind.people,
+            )).where((record) => record.id == id).firstOrNull;
+            if (person == null) throw const StaleRecordException();
+            values['person'] = person.fields['title']!;
+          }
+        }
+        await widget.database.saveRecord(
+          widget.kind,
+          values,
+          id: record?.id,
+          expected: record?.fields,
+        );
+      }),
+    );
+  }
+
+  Future<Map<String, String>?> _showEditor(
+    String title,
+    List<Field> fields,
+    Map<String, String> values,
+  ) async {
+    final kinds = fields.map((field) => field.relation).nonNulls.toSet();
+    final linked = <RecordKind, List<HouseholdRecord>>{};
+    try {
+      for (final kind in kinds) {
+        linked[kind] = await widget.database.loadRecords(kind);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not load linked records. Try again.'),
+          ),
+        );
+      }
+      return null;
+    }
+    if (!mounted) return null;
+    return showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _RecordEditor(
+        title: title,
+        fields: fields,
+        initial: values,
+        linked: linked,
+        household: widget.database.sharedShopping,
+      ),
+    );
+  }
+
+  Future<void> _complete(HouseholdRecord record) async {
+    final fields = record.fields;
+    final due = DateTime.parse(fields['date']!);
+    final recurrence = fields['recurrence']!;
+    final repeats = recurrence != 'One-off';
+    final isRenewal = widget.kind == RecordKind.renewals;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final nextAfter = isRenewal && due.isBefore(today) ? today : due;
+    var next = '';
+    if (repeats && recurrence != 'Custom') {
+      var nextDue = advanceDate(due, recurrence);
+      for (var periods = 2; isRenewal && !nextDue.isAfter(today); periods++) {
+        nextDue = advanceDate(due, recurrence, periods: periods);
+      }
+      next = dateValue(nextDue);
+    }
+    final values = await _showEditor(
+      isRenewal
+          ? (repeats ? 'Record renewal' : 'Complete reminder')
+          : 'Complete occasion',
+      [
+        if (repeats)
+          field(
+            'date',
+            'Next due date',
+            date: true,
+            required: true,
+            after: nextAfter,
+          ),
+        if (isRenewal)
+          for (final (key, label) in _renewalTerms) field(key, label),
+      ],
+      {...fields, 'date': next},
+    );
+    if (values == null || !mounted) return;
+    final history = isRenewal ? _history(fields) : null;
+    if (history != null) {
+      final previous = _renewalSnapshot(fields);
+      final current = _renewalSnapshot(values);
+      final last = history.firstOrNull;
+      final priorPolicyRecorded =
+          last != null &&
+          (last['nextDue'] ?? last['due']) == fields['date'] &&
+          _renewalTerms.every(
+            (term) => (last[term.$1] ?? '') == (previous[term.$1] ?? ''),
+          );
+      if (!priorPolicyRecorded &&
+          previous.isNotEmpty &&
+          _renewalTerms.any((term) => previous[term.$1] != current[term.$1])) {
+        history.insert(0, {
+          'date': 'Previous policy',
+          'due': fields['date'],
+          ...previous,
+        });
+      }
+      history.insert(0, {
+        'date': dateValue(today),
+        'due': fields['date'],
+        if (repeats) 'nextDue': values['date'],
+        ...current,
+      });
+    }
+    await _change(
+      () => widget.database.saveRecord(
+        widget.kind,
+        {
+          ...values,
+          'date': repeats ? values['date']! : fields['date']!,
+          'complete': repeats ? '' : 'yes',
+          if (widget.kind == RecordKind.occasions && repeats)
+            'occasionOccurrence': (occasionOccurrence(fields) + 1).toString(),
+          if (history != null) 'history': jsonEncode(history),
+          if (!isRenewal && repeats)
+            'tasks': writeOccasionTasks(
+              readOccasionTasks(
+                fields['tasks'],
+              ).map((task) => (title: task.title, done: false)),
+            ),
+        },
+        id: record.id,
+        expected: record.fields,
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _history(Map<String, String> fields) => [
+    for (final entry in jsonDecode(fields['history'] ?? '[]') as List)
+      Map<String, dynamic>.from(entry as Map),
+  ];
+
+  Widget _policyTerms(String? provider, String? cost, {required bool current}) {
+    final terms = [
+      if (provider != null && provider.isNotEmpty)
+        (current ? 'Current provider' : 'Provider', provider, ink),
+      if (cost != null && cost.isNotEmpty) ('Amount paid', cost, pine),
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var index = 0; index < terms.length; index++) ...[
+          if (index > 0) const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(terms[index].$1, style: const TextStyle(color: plum)),
+                const SizedBox(height: 3),
+                Text(
+                  terms[index].$2,
+                  style: TextStyle(
+                    color: terms[index].$3,
+                    fontWeight: FontWeight.w800,
+                    fontSize: current ? 20 : 16,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _renewalHistory(
+    BuildContext context,
+    List<Map<String, dynamic>> entries,
+  ) {
+    final dates = MaterialLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 14),
+        Text(
+          'Renewal history',
+          style: editorial.copyWith(fontSize: 27, color: ink),
+        ),
+        const SizedBox(height: 8),
+        for (final entry in entries)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: porcelain,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: rule),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.history_rounded, size: 18, color: plum),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        switch (DateTime.tryParse(
+                          entry['date']?.toString() ?? '',
+                        )) {
+                          final DateTime date =>
+                            'Recorded ${dates.formatShortDate(date)}',
+                          null =>
+                            entry['date']?.toString() ?? 'Earlier renewal',
+                        },
+                        style: const TextStyle(
+                          color: plum,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if ((entry['provider']?.toString() ?? '').isNotEmpty ||
+                    (entry['cost']?.toString() ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _policyTerms(
+                    entry['provider']?.toString(),
+                    entry['cost']?.toString(),
+                    current: false,
+                  ),
+                  const SizedBox(height: 5),
+                ],
+                if (DateTime.tryParse(entry['due']?.toString() ?? '')
+                    case final DateTime due)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(
+                      '${entry.containsKey('nextDue') ? 'Was due' : 'Due'} ${dates.formatShortDate(due)}',
+                    ),
+                  ),
+                if (DateTime.tryParse(entry['nextDue']?.toString() ?? '')
+                    case final DateTime nextDue)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text('Next due ${dates.formatShortDate(nextDue)}'),
+                  ),
+                if (entry['reference'] case final String reference
+                    when reference.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text('Reference: $reference'),
+                  ),
+                if (entry['notes'] case final String notes
+                    when notes.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(notes),
+                  ),
+                if (entry['link'] case final String link when link.isNotEmpty)
+                  _recordDetail(field('link', 'Link'), link),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _openOccasion(HouseholdRecord occasion) async {
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => _occasionPlan(occasion.id)));
+    if (mounted) {
+      setState(() {
+        _records = _loadList();
+      });
+    }
+  }
+
+  Future<void> _openGiftIdeas(HouseholdRecord person) =>
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => PlanningPage(
+            database: widget.database,
+            kind: RecordKind.gifts,
+            title: 'Gift ideas',
+            icon: Icons.card_giftcard_rounded,
+            tint: const Color(0xffeae2f5),
+            giftRecipient: person,
+          ),
+        ),
+      );
+
+  Future<void> _openRenewal(int id) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PlanningPage(
+          database: widget.database,
+          kind: widget.kind,
+          title: widget.title,
+          icon: widget.icon,
+          tint: widget.tint,
+          openRenewalId: id,
+          onRecordsChanged: widget.onRecordsChanged,
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        _records = _loadList();
+      });
+    }
+  }
+
+  Widget _renewalOverview(int upcoming, int overdue) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      FeatureBanner(
+        title: 'Coming up',
+        subtitle: upcoming == 0
+            ? 'No renewals due in the next 60 days.'
+            : '$upcoming ${upcoming == 1 ? 'renewal' : 'renewals'} due in the next 60 days.',
+        icon: Icons.event_repeat_rounded,
+        background: const Color(0xffefe0f4),
+        foreground: ink,
+        artColor: plum,
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final (filter, label) in [
+            (_RenewalFilter.all, 'All'),
+            (_RenewalFilter.upcoming, 'Due soon ($upcoming)'),
+            (_RenewalFilter.overdue, 'Overdue ($overdue)'),
+          ])
+            ChoiceChip(
+              label: Text(label),
+              selected: _renewalFilter == filter,
+              onSelected: (_) => setState(() => _renewalFilter = filter),
+            ),
+        ],
+      ),
+    ],
+  );
+
+  Widget _renewalRow(BuildContext context, HouseholdRecord record) {
+    final values = record.fields;
+    final date = DateTime.tryParse(values['date'] ?? '');
+    final completed = values['complete'] == 'yes';
+    final overdue =
+        !completed &&
+        date != null &&
+        date.isBefore(DateUtils.dateOnly(DateTime.now()));
+    final due = date == null
+        ? null
+        : MaterialLocalizations.of(context).formatMediumDate(date);
+    final provider = values['provider'];
+    final cost = values['cost'];
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      leading: CircleAvatar(
+        backgroundColor: overdue
+            ? const Color(0xffffe3e6)
+            : const Color(0xffefe2f5),
+        foregroundColor: overdue ? coral : plum,
+        child: Icon(
+          completed ? Icons.check_rounded : Icons.event_repeat_rounded,
+        ),
+      ),
+      title: Text(
+        values['title']!,
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (completed || overdue || due != null)
+            Text(
+              [
+                if (completed) 'Completed' else if (overdue) 'Overdue',
+                ?due,
+              ].join(' · '),
+              style: overdue
+                  ? const TextStyle(color: coral, fontWeight: FontWeight.w600)
+                  : null,
+            ),
+          if (provider != null && provider.isNotEmpty) Text(provider),
+        ],
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (cost != null && cost.isNotEmpty)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 82),
+              child: Text(
+                cost,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                  color: pine,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded),
+        ],
+      ),
+      onTap: () => _openRenewal(record.id),
+    );
+  }
+
+  Widget _renewalDetail(BuildContext context, HouseholdRecord record) {
+    final values = record.fields;
+    final date = DateTime.tryParse(values['date'] ?? '');
+    final recurrence = switch (values['recurrence']) {
+      'Yearly' => 'Renews annually',
+      'Monthly' => 'Renews monthly',
+      'Quarterly' => 'Renews quarterly',
+      'Every six months' => 'Renews every six months',
+      'Custom' => 'Custom schedule',
+      _ => 'One-off reminder',
+    };
+    final complete = values['complete'] == 'yes';
+    final fields = [
+      (
+        'Renewal date',
+        date == null
+            ? null
+            : MaterialLocalizations.of(context).formatFullDate(date),
+      ),
+      ('Reminder', values['lead']),
+      for (final field in _fields.where(
+        (field) => const {
+          'reference',
+          'person',
+          'visibility',
+          'notes',
+        }.contains(field.key),
+      ))
+        (field.label, values[field.key]),
+    ];
+    final history = _history(values);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FeatureBanner(
+          title: values['title']!,
+          subtitle: complete ? '$recurrence · Completed' : recurrence,
+          icon: Icons.event_repeat_rounded,
+          background: const Color(0xffefe0f4),
+          foreground: ink,
+          artColor: plum,
+        ),
+        const SizedBox(height: 14),
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if ((values['provider'] ?? '').isNotEmpty ||
+                  (values['cost'] ?? '').isNotEmpty)
+                ColoredBox(
+                  color: const Color(0xfff6edf8),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: _policyTerms(
+                      values['provider'],
+                      values['cost'],
+                      current: true,
+                    ),
+                  ),
+                ),
+              for (final (label, value) in fields)
+                if (value != null && value.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: const TextStyle(color: plum),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            value,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              if (values['link'] case final String link when link.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: _recordDetail(field('link', 'Link'), link),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (!complete)
+          FilledButton.icon(
+            onPressed: _saving ? null : () => _complete(record),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            icon: const Icon(Icons.check_rounded),
+            label: Text(
+              values['recurrence'] == 'One-off'
+                  ? 'Mark complete'
+                  : 'Mark as renewed',
+            ),
+          ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          children: [
+            TextButton(
+              onPressed: _saving ? null : () => _edit(record),
+              child: const Text('Edit'),
+            ),
+            TextButton(
+              onPressed: _saving ? null : () => _delete(record),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+        if (history.isNotEmpty) _renewalHistory(context, history),
+      ],
+    );
+  }
+
+  Widget _occasionPlan(int id) => OccasionPlanPage(
+    database: widget.database,
+    occasionId: id,
+    onEdit: _edit,
+    onComplete: _complete,
+    onDelete: _delete,
+    onAddGift: (occasion, _) => _addGiftToOccasion(occasion),
+  );
+
+  Widget _birthdayPlan(int id) => OccasionPlanPage.birthday(
+    database: widget.database,
+    personId: id,
+    onOpenPerson: (person) => Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PlanningPage(
+          database: widget.database,
+          kind: RecordKind.people,
+          title: widget.title,
+          icon: widget.icon,
+          tint: widget.tint,
+          openPersonId: person.id,
+          onRecordsChanged: widget.onRecordsChanged,
+        ),
+      ),
+    ),
+    onAddGift: (person, date) => _addGiftToBirthday(person, date!),
+  );
+
+  Future<void> _addGiftToBirthday(HouseholdRecord person, DateTime date) async {
+    final gift = await _showEditor(
+      'Add birthday gift',
+      _fieldsFor(RecordKind.gifts)
+          .where((field) => field.key != 'occasion' && field.key != 'person')
+          .toList(),
+      const {},
+    );
+    if (gift == null || !mounted) return;
+    await widget.database.transaction(() async {
+      final current = (await widget.database.loadRecords(
+        RecordKind.people,
+      )).where((record) => record.id == person.id).firstOrNull;
+      if (current == null ||
+          birthdayPlanDate(current, DateTime.now()) != date) {
+        throw const StaleRecordException();
+      }
+      await widget.database.saveRecord(RecordKind.gifts, {
+        ...gift,
+        'person': current.fields['title']!,
+        'personId': '${current.id}',
+        'occasion': 'Birthday',
+        'occasionDate': dateValue(date),
+        'birthdayGiftYear': '${date.year}',
+      });
+    });
+  }
+
+  Future<void> _addGiftToOccasion(HouseholdRecord occasion) async {
+    final gift = await _showEditor(
+      'Add gift idea',
+      _fieldsFor(
+        RecordKind.gifts,
+      ).where((field) => field.key != 'occasion').toList(),
+      const {},
+    );
+    if (gift == null || !mounted) return;
+    await widget.database.transaction(() async {
+      final current = (await widget.database.loadRecords(
+        RecordKind.occasions,
+      )).where((record) => record.id == occasion.id).firstOrNull;
+      if (current == null ||
+          occasionOccurrence(current.fields) !=
+              occasionOccurrence(occasion.fields)) {
+        throw const StaleRecordException();
+      }
+      await widget.database.saveRecord(RecordKind.gifts, {
+        ...gift,
+        ...giftOccasionFields(current),
+      });
+    });
+  }
+
+  Widget _occasionRow(
+    BuildContext context,
+    HouseholdRecord record,
+    (int, int) gifts,
+  ) {
+    final (giftTotal, outstandingGifts) = gifts;
+    final tasks = readOccasionTasks(record.fields['tasks']);
+    final progress = occasionProgress(
+      tasks,
+      gifts: giftTotal,
+      bought: giftTotal - outstandingGifts,
+    );
+    final left = progress.left;
+    final total = progress.total;
+    final christmas =
+        record.fields['title']?.trim().toLowerCase() == 'christmas';
+    final showSummary = record.fields['complete'] != 'yes' && total > 0;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: christmas ? const Color(0xffdcecdf) : widget.tint,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(
+          christmas ? Icons.park_rounded : widget.icon,
+          size: 21,
+          color: christmas ? pine : plum,
+        ),
+      ),
+      title: Text(
+        record.fields['title']!,
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_subtitle(context, record.fields)),
+          if (showSummary) ...[
+            const SizedBox(height: 6),
+            Text(
+              left == 0 ? 'All caught up' : occasionRemainingLabel(left),
+              style: const TextStyle(color: pine, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 5),
+            ExcludeSemantics(
+              child: LinearProgressIndicator(
+                value: (total - left) / total,
+                minHeight: 4,
+                borderRadius: BorderRadius.circular(4),
+                color: pine,
+              ),
+            ),
+          ],
+        ],
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _openOccasion(record),
+    );
+  }
+
+  Widget _personOrGiftCard(
+    BuildContext context,
+    HouseholdRecord record, {
+    String? recipientName,
+  }) {
+    final values = {
+      ...record.fields,
+      if (recipientName != null) 'person': recipientName,
+    };
+    final title = values['title']!;
+    final gift = widget.kind == RecordKind.gifts;
+    final shared = values['visibility'] == 'Household';
+    final subtitle = gift
+        ? [
+            if (widget.giftRecipient == null) values['person'],
+            values['occasion'],
+            values['status'],
+            values['cost'],
+          ].nonNulls.where((value) => value.isNotEmpty).join(' · ')
+        : _subtitle(context, values);
+    return ExpansionTile(
+      key: PageStorageKey(record.id),
+      initiallyExpanded: widget.openPersonId == record.id,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      leading: CircleAvatar(
+        backgroundColor: gift
+            ? const Color(0xfff0e0f6)
+            : const Color(0xffffdfe7),
+        foregroundColor: gift ? plum : coral,
+        child: gift
+            ? const Icon(Icons.card_giftcard_rounded, size: 20)
+            : Text(
+                title.trim().characters.firstOrNull?.toUpperCase() ?? '•',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: subtitle.isEmpty && !gift
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (subtitle.isNotEmpty) Text(subtitle),
+                if (gift)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          shared
+                              ? Icons.group_outlined
+                              : Icons.lock_outline_rounded,
+                          size: 15,
+                          color: plum,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            shared ? 'Household' : 'Private surprise',
+                            style: const TextStyle(
+                              color: plum,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final field in _fields.skip(1))
+          if (field.key != 'visibility' && (values[field.key] ?? '').isNotEmpty)
+            _recordDetail(field, values[field.key]!),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (!gift &&
+                widget.openPersonId == null &&
+                birthdayPlanDate(record, DateTime.now()) != null)
+              FilledButton.tonalIcon(
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        await Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => _birthdayPlan(record.id),
+                          ),
+                        );
+                        if (mounted) setState(() => _records = _loadList());
+                      },
+                icon: const Icon(Icons.cake_outlined, size: 18),
+                label: const Text('Birthday plan'),
+              ),
+            if (!gift)
+              FilledButton.tonalIcon(
+                onPressed: _saving ? null : () => _openGiftIdeas(record),
+                icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+                label: const Text('Gift ideas'),
+              ),
+            OutlinedButton(
+              onPressed: _saving ? null : () => _edit(record),
+              child: const Text('Edit'),
+            ),
+            TextButton(
+              onPressed: _saving ? null : () => _delete(record),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  List<String> get _templates => switch (widget.kind) {
+    RecordKind.occasions => [
+      'Birthday',
+      'Anniversary',
+      ...OccasionPreset.values.map((item) => item.title),
+    ],
+    RecordKind.renewals => [
+      'Car insurance',
+      'Home insurance',
+      'MOT',
+      'Subscription',
+    ],
+    _ => const [],
+  };
+
+  Future<void> _delete(HouseholdRecord record) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete $_singular?'),
+        content: Text(record.fields['title']!),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _change(
+      () => widget.database.deleteRecord(
+        widget.kind,
+        record.id,
+        expected: record.fields,
+      ),
+    );
+  }
+
+  String _subtitle(BuildContext context, Map<String, String> values) {
+    final date = DateTime.tryParse(values['date'] ?? '');
+    final due = date == null
+        ? ''
+        : MaterialLocalizations.of(context).formatMediumDate(date);
+    final lead = int.tryParse((values['lead'] ?? '').split(' ').first) ?? 0;
+    final now = DateUtils.dateOnly(DateTime.now());
+    final dated =
+        widget.kind == RecordKind.renewals ||
+        widget.kind == RecordKind.occasions;
+    final status = values['complete'] == 'yes'
+        ? 'Completed'
+        : dated && date != null && date.isBefore(now)
+        ? 'Overdue'
+        : dated &&
+              date != null &&
+              !date.isAfter(DateTime(now.year, now.month, now.day + lead))
+        ? 'Coming up'
+        : '';
+    return [
+      due,
+      status,
+      for (final key in [
+        'relationship',
+        'person',
+        'status',
+        'visibility',
+        'provider',
+        'cost',
+      ])
+        values[key] ?? '',
+    ].where((value) => value.isNotEmpty).join(' · ');
+  }
+
+  Widget _recordDetail(Field field, String value) {
+    final link = field.key == 'link' ? _webLink(value) : null;
+    if (link != null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: () async {
+            var opened = false;
+            try {
+              opened = await launchUrl(
+                link,
+                mode: LaunchMode.externalApplication,
+              );
+            } catch (_) {
+              // Leave the saved link available if no browser handles it.
+            }
+            if (!opened && mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Could not open this link.')),
+              );
+            }
+          },
+          icon: const Icon(Icons.open_in_new, size: 16),
+          label: Text(link.host),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text('${field.label}: $value'),
+    );
+  }
+
+  String? _giftRecipientName(
+    HouseholdRecord gift,
+    Map<int, HouseholdRecord> people,
+  ) =>
+      people[int.tryParse(gift.fields['personId'] ?? '')]?.fields['title'] ??
+      gift.fields['person'];
+
+  Widget _giftSearchField() => TextField(
+    controller: _giftSearch,
+    textInputAction: TextInputAction.search,
+    onChanged: (_) => setState(() {}),
+    decoration: InputDecoration(
+      labelText: 'Search gifts',
+      hintText: 'Gift, recipient or occasion',
+      prefixIcon: const Icon(Icons.search_rounded),
+      suffixIcon: _giftSearch.text.isEmpty
+          ? null
+          : IconButton(
+              tooltip: 'Clear gift search',
+              onPressed: () => setState(_giftSearch.clear),
+              icon: const Icon(Icons.close_rounded),
+            ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) =>
+      switch ((widget.openOccasionId, widget.openBirthdayId)) {
+        (final int id, _) => _occasionPlan(id),
+        (_, final int id) => _birthdayPlan(id),
+        _ => _buildList(context),
+      };
+
+  Widget _buildList(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(switch (widget.kind) {
+        RecordKind.renewals when widget.openRenewalId != null =>
+          'Renewal details',
+        RecordKind.people when widget.openPersonId != null => 'Person details',
+        _ => widget.title,
+      }),
+    ),
+    floatingActionButton:
+        widget.openRenewalId != null ||
+            widget.openPersonId != null ||
+            widget.giftRecipient != null
+        ? null
+        : FloatingActionButton.extended(
+            onPressed: _saving ? null : () => _edit(),
+            icon: const Icon(Icons.add),
+            label: Text('Add $_singular'),
+          ),
+    body: FutureBuilder(
+      future: _records,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: OutlinedButton(
+              onPressed: () => setState(() {
+                _records = _loadList();
+              }),
+              child: const Text('Could not load records. Retry'),
+            ),
+          );
+        }
+        final list = snapshot.data;
+        if (list == null)
+          return const Center(child: CircularProgressIndicator());
+        final renewalId = widget.openRenewalId;
+        final detailId = renewalId ?? widget.openPersonId;
+        final giftScope = widget.giftRecipient;
+        final recipient = list.people[giftScope?.id];
+        final recipientName = recipient?.fields['title'];
+        final normalizedName = recipientName?.trim().toLowerCase();
+        final nameIsUnique =
+            normalizedName != null &&
+            normalizedName.isNotEmpty &&
+            list.people.values
+                    .where(
+                      (person) =>
+                          person.fields['title']?.trim().toLowerCase() ==
+                          normalizedName,
+                    )
+                    .length ==
+                1;
+        final sorted =
+            list.records.where((record) {
+              if (detailId != null) return record.id == detailId;
+              if (giftScope == null) return true;
+              final savedId = record.fields['personId'];
+              if (savedId != null && savedId.isNotEmpty) {
+                return savedId == '${giftScope.id}';
+              }
+              return nameIsUnique &&
+                  record.fields['person']?.trim().toLowerCase() ==
+                      normalizedName;
+            }).toList()..sort((left, right) {
+              final byDone = (left.fields['complete'] ?? '').compareTo(
+                right.fields['complete'] ?? '',
+              );
+              if (byDone != 0) return byDone;
+              if (widget.kind == RecordKind.renewals ||
+                  widget.kind == RecordKind.occasions) {
+                return (left.fields['date'] ?? '').compareTo(
+                  right.fields['date'] ?? '',
+                );
+              }
+              return left.fields['title']!.toLowerCase().compareTo(
+                right.fields['title']!.toLowerCase(),
+              );
+            });
+        final today = DateUtils.dateOnly(DateTime.now());
+        final horizon = DateTime(today.year, today.month, today.day + 60);
+        final overdue = <HouseholdRecord>[];
+        final upcoming = <HouseholdRecord>[];
+        if (widget.kind == RecordKind.renewals) {
+          for (final record in sorted) {
+            if (record.fields['complete'] == 'yes') continue;
+            final date = DateTime.tryParse(record.fields['date'] ?? '');
+            if (date == null) continue;
+            if (date.isBefore(today)) {
+              overdue.add(record);
+            } else if (!date.isAfter(horizon)) {
+              upcoming.add(record);
+            }
+          }
+        }
+        final query = _giftSearch.text.trim().toLowerCase();
+        final visible = switch (widget.kind) {
+          RecordKind.renewals => switch (_renewalFilter) {
+            _RenewalFilter.all => sorted,
+            _RenewalFilter.upcoming => upcoming,
+            _RenewalFilter.overdue => overdue,
+          },
+          RecordKind.gifts when query.isNotEmpty => sorted.where(
+            (gift) => [
+              gift.fields['title'],
+              _giftRecipientName(gift, list.people),
+              gift.fields['occasion'],
+            ].nonNulls.any((value) => value.toLowerCase().contains(query)),
+          ),
+          _ => sorted,
+        };
+        final content = Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 740),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+              children: [
+                if (detailId == null &&
+                    widget.kind == RecordKind.renewals &&
+                    sorted.isNotEmpty) ...[
+                  _renewalOverview(upcoming.length, overdue.length),
+                  const SizedBox(height: 10),
+                ] else if (detailId == null) ...[
+                  FeatureBanner(
+                    title: giftScope == null
+                        ? widget.title
+                        : 'Gifts for ${recipientName ?? giftScope.fields['title']}',
+                    subtitle: giftScope == null ? _introduction : '',
+                    icon: widget.icon,
+                    background: widget.kind == RecordKind.renewals
+                        ? const Color(0xffefe0f4)
+                        : widget.tint,
+                    foreground: ink,
+                    artColor: widget.kind == RecordKind.renewals ? plum : null,
+                  ),
+                  const SizedBox(height: 18),
+                ],
+                if (recipient != null) ...[
+                  FilledButton.icon(
+                    onPressed: _saving ? null : () => _edit(),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Add gift idea'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (giftScope != null && recipient == null)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: Text('This person has been removed.'),
+                  ),
+                if (widget.kind == RecordKind.gifts && sorted.isNotEmpty) ...[
+                  _giftSearchField(),
+                  const SizedBox(height: 12),
+                ],
+                if (sorted.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      detailId == null
+                          ? giftScope == null
+                                ? 'Add your first $_singular to get started.'
+                                : 'No gift ideas saved for this person yet.'
+                          : renewalId == null
+                          ? 'This person has been removed.'
+                          : 'This renewal has been removed.',
+                    ),
+                  ),
+                if (detailId == null && sorted.isEmpty && _templates.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final template in _templates)
+                        ActionChip(
+                          avatar: const Icon(Icons.add, size: 16),
+                          label: Text(template),
+                          onPressed: _saving
+                              ? null
+                              : () => _edit(null, template),
+                        ),
+                    ],
+                  ),
+                if (sorted.isNotEmpty && visible.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Text(
+                      widget.kind == RecordKind.gifts
+                          ? 'No gifts match your search.'
+                          : 'No renewals in this view.',
+                    ),
+                  ),
+                for (final record in visible)
+                  if (renewalId != null)
+                    _renewalDetail(context, record)
+                  else
+                    Card(
+                      elevation: 0,
+                      child: widget.kind == RecordKind.occasions
+                          ? _occasionRow(
+                              context,
+                              record,
+                              list.giftCounts[record.id] ?? (0, 0),
+                            )
+                          : widget.kind == RecordKind.renewals
+                          ? _renewalRow(context, record)
+                          : _personOrGiftCard(
+                              context,
+                              record,
+                              recipientName: widget.kind == RecordKind.gifts
+                                  ? _giftRecipientName(record, list.people)
+                                  : null,
+                            ),
+                    ),
+                if (widget.kind == RecordKind.occasions && sorted.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final preset in OccasionPreset.values)
+                        if (!sorted.any(
+                          (record) =>
+                              record.fields['title']?.trim().toLowerCase() ==
+                              preset.title.toLowerCase(),
+                        ))
+                          ActionChip(
+                            avatar: const Icon(Icons.add, size: 16),
+                            label: Text('Add ${preset.title}'),
+                            onPressed: _saving
+                                ? null
+                                : () => _edit(null, preset.title),
+                          ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
+        return DecoratedBox(
+          decoration: const BoxDecoration(gradient: blushWash),
+          child: SizedBox.expand(child: content),
+        );
+      },
+    ),
+  );
+}
+
+enum _RenewalFilter { all, upcoming, overdue }
+
+class _RecordEditor extends StatefulWidget {
+  const _RecordEditor({
+    required this.title,
+    required this.fields,
+    required this.initial,
+    required this.linked,
+    required this.household,
+  });
+
+  final String title;
+  final List<Field> fields;
+  final Map<String, String> initial;
+  final Map<RecordKind, List<HouseholdRecord>> linked;
+  final bool household;
+
+  @override
+  State<_RecordEditor> createState() => _RecordEditorState();
+}
+
+class _RecordEditorState extends State<_RecordEditor> {
+  final _form = GlobalKey<FormState>();
+  late final _values = {...widget.initial};
+
+  String? _visibilityHint(Field field) {
+    if (!widget.household || field.key != 'visibility') return null;
+    if ((_values[field.key] ?? field.choices.first) == 'Household') {
+      return 'Included in the next household sync.';
+    }
+    if (widget.initial['visibility'] == 'Household') {
+      return 'Removed from the active household on the next sync. Earlier copies may remain in GitHub’s history.';
+    }
+    return 'Stays on this device.';
+  }
+
+  late final _controllers = {
+    for (final field in widget.fields)
+      if (field.choices.isEmpty && field.relation == null)
+        field.key: TextEditingController(text: _values[field.key] ?? ''),
+  };
+
+  @override
+  void dispose() {
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pickDate(
+    TextEditingController controller,
+    DateTime? after,
+  ) async {
+    final first = after == null
+        ? DateTime(1900)
+        : DateTime(after.year, after.month, after.day + 1);
+    final current = DateTime.tryParse(controller.text) ?? DateTime.now();
+    final last = DateTime(
+      [2200, first.year + 1, current.year].reduce((a, b) => a > b ? a : b),
+      12,
+      31,
+    );
+    final chosen = await showDatePicker(
+      context: context,
+      firstDate: first,
+      lastDate: last,
+      initialDate: current.isBefore(first) ? first : current,
+    );
+    if (chosen != null && mounted) controller.text = dateValue(chosen);
+  }
+
+  Widget _relationField(Field field) {
+    final idKey = '${field.key}Id';
+    final previous = _values[idKey] ?? '';
+    final label = _values[field.key] ?? '';
+    final options = {
+      '': 'None',
+      for (final record in widget.linked[field.relation]!)
+        record.id.toString(): record.fields['title']!,
+    };
+    final selected = label.isNotEmpty && !options.containsKey(previous)
+        ? 'previous'
+        : previous.isEmpty && label.isNotEmpty
+        ? 'previous'
+        : previous;
+    if (selected == 'previous') options[selected] = label;
+    return DropdownButtonFormField<String>(
+      initialValue: options.containsKey(selected) ? selected : '',
+      isExpanded: true,
+      decoration: InputDecoration(labelText: field.label),
+      items: [
+        for (final option in options.entries)
+          DropdownMenuItem(value: option.key, child: Text(option.value)),
+      ],
+      onChanged: (value) {
+        if (value == null || value == 'previous') return;
+        _values[idKey] = value;
+        _values[field.key] = value.isEmpty ? '' : options[value]!;
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    scrollable: true,
+    content: SizedBox(
+      width: 400,
+      child: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.fields.isEmpty)
+              const Text('Mark this one-off occasion complete?'),
+            for (final field in widget.fields)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: field.relation != null
+                    ? _relationField(field)
+                    : field.choices.isNotEmpty
+                    ? DropdownButtonFormField<String>(
+                        initialValue: _values[field.key] ?? field.choices.first,
+                        decoration: InputDecoration(
+                          labelText: field.label,
+                          helperText: _visibilityHint(field),
+                          helperMaxLines: 4,
+                        ),
+                        items: [
+                          for (final choice in field.choices)
+                            DropdownMenuItem(
+                              value: choice,
+                              child: Text(choice),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          if (field.key == 'visibility') {
+                            setState(() {
+                              _values[field.key] = value;
+                            });
+                          } else {
+                            _values[field.key] = value;
+                          }
+                        },
+                      )
+                    : TextFormField(
+                        controller: _controllers[field.key],
+                        decoration: InputDecoration(
+                          labelText: field.label,
+                          suffixIcon: field.date
+                              ? const Icon(Icons.calendar_today)
+                              : null,
+                        ),
+                        readOnly: field.date,
+                        onTap: field.date
+                            ? () => _pickDate(
+                                _controllers[field.key]!,
+                                field.after,
+                              )
+                            : null,
+                        maxLines: field.key == 'notes' ? 3 : 1,
+                        validator: (value) {
+                          if (field.required && (value ?? '').trim().isEmpty) {
+                            return 'Enter ${field.label.toLowerCase()}';
+                          }
+                          final after = field.after;
+                          if (after != null &&
+                              DateTime.tryParse(value ?? '')?.isAfter(after) !=
+                                  true) {
+                            return 'Choose a date after ${MaterialLocalizations.of(context).formatMediumDate(after)}';
+                          }
+                          return null;
+                        },
+                      ),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (!_form.currentState!.validate()) return;
+          Navigator.pop(context, {
+            ..._values,
+            for (final field in widget.fields)
+              if (field.relation == null)
+                field.key: field.choices.isEmpty
+                    ? _controllers[field.key]!.text.trim()
+                    : _values[field.key] ?? field.choices.first,
+          });
+        },
+        child: const Text('Save'),
+      ),
+    ],
+  );
+}

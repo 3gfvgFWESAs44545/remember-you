@@ -1,0 +1,387 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+/// A regular household record or a deletion marker. IDs must be globally
+/// unique. The revision is a logical clock, so device clocks need not agree.
+class SharedEntry {
+  const SharedEntry({
+    required this.id,
+    required this.kind,
+    required this.revision,
+    required this.actor,
+    required this.fields,
+    this.generation = 0,
+  });
+
+  final String id;
+  final String kind;
+  final int revision;
+  final String actor;
+  final Map<String, String>? fields;
+  final int generation;
+
+  static const _shareableFields = {
+    'shopping': {'name', 'aisle', 'quantity', 'notes', 'checked'},
+    'people': {
+      'title',
+      'date',
+      'relationship',
+      'interests',
+      'notes',
+      'birthdayTaskYear',
+      'birthdayTasks',
+    },
+    'occasions': {
+      'title',
+      'date',
+      'person',
+      'personRef',
+      'recurrence',
+      'lead',
+      'notes',
+      'complete',
+      'tasks',
+      'occasionOccurrence',
+    },
+    'gifts': {
+      'title',
+      'person',
+      'personRef',
+      'occasion',
+      'occasionRef',
+      'occasionOccurrence',
+      'occasionDate',
+      'birthdayGiftYear',
+      'cost',
+      'status',
+      'visibility',
+      'link',
+      'notes',
+    },
+    'renewals': {
+      'title',
+      'date',
+      'recurrence',
+      'lead',
+      'provider',
+      'cost',
+      'reference',
+      'link',
+      'person',
+      'personRef',
+      'visibility',
+      'notes',
+      'complete',
+      'history',
+    },
+  };
+
+  bool get canShare {
+    final allowed = _shareableFields[kind];
+    final values = fields;
+    if (allowed == null) return false;
+    if (values == null) return true;
+    if ((kind == 'gifts' || kind == 'renewals') &&
+        values['visibility'] != 'Household') {
+      return false;
+    }
+    return true;
+  }
+
+  Map<String, Object?> toJson() {
+    if (!canShare)
+      throw StateError('Private records cannot be serialized for sync.');
+    return {
+      'id': id,
+      'kind': kind,
+      'revision': revision,
+      'actor': actor,
+      if (kind == 'shopping' && generation > 0) 'generation': generation,
+      'fields': fields == null
+          ? null
+          : {
+              for (final key in _shareableFields[kind]!)
+                if (fields!.containsKey(key)) key: fields![key],
+            },
+    };
+  }
+
+  factory SharedEntry.fromJson(Map<String, dynamic> json) {
+    final values = json['fields'];
+    final kind = json['kind'] as String;
+    final allowed = _shareableFields[kind];
+    if (allowed == null)
+      throw const FormatException('Unknown household record.');
+    final entry = SharedEntry(
+      id: json['id'] as String,
+      kind: kind,
+      revision: json['revision'] as int,
+      actor: json['actor'] as String,
+      generation: kind == 'shopping' ? (json['generation'] as int? ?? 0) : 0,
+      fields: values == null
+          ? null
+          : {
+              for (final field in Map<String, String>.from(
+                values as Map,
+              ).entries)
+                if (allowed.contains(field.key)) field.key: field.value,
+            },
+    );
+    if (!entry.canShare ||
+        entry.id.isEmpty ||
+        entry.actor.isEmpty ||
+        entry.generation < 0 ||
+        entry.revision < 1) {
+      throw const FormatException('Invalid household record.');
+    }
+    return entry;
+  }
+}
+
+/// Merge entries independently. Both devices choose the same winner for a
+/// concurrent edit, including when one of the edits deletes the record.
+List<SharedEntry> mergeHouseholdEntries(
+  Iterable<SharedEntry> local,
+  Iterable<SharedEntry> remote,
+) {
+  final entries = <String, SharedEntry>{};
+  for (final entry in [...local, ...remote]) {
+    if (!entry.canShare) continue;
+    final previous = entries[entry.id];
+    if (previous != null && previous.kind != entry.kind) {
+      throw const FormatException('Conflicting household record types.');
+    }
+    // Planning records get a new ID when shared again after deletion or a
+    // change to private. Updates to the old ID must never revive that entry.
+    if (previous != null &&
+        entry.kind != 'shopping' &&
+        (entry.fields == null) != (previous.fields == null)) {
+      if (entry.fields == null) entries[entry.id] = entry;
+      continue;
+    }
+    if (previous == null ||
+        entry.generation > previous.generation ||
+        (entry.generation == previous.generation &&
+            (entry.revision > previous.revision ||
+                (entry.revision == previous.revision &&
+                    entry.actor.compareTo(previous.actor) > 0)))) {
+      entries[entry.id] = entry;
+    }
+  }
+  return entries.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+}
+
+class HouseholdSyncException implements Exception {
+  const HouseholdSyncException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+typedef HouseholdMember = ({String login, String? role});
+
+class GitHubHouseholdSync {
+  GitHubHouseholdSync({required http.Client client}) : _client = client;
+
+  final http.Client _client;
+  static const _path = 'remember-you-household.json';
+  static const _timeout = Duration(seconds: 20);
+  static const _maxSnapshotBytes = 700000;
+  static final _owner = RegExp(r'^[A-Za-z0-9][A-Za-z0-9-]{0,38}$');
+  static final _repo = RegExp(r'^[A-Za-z0-9_.-]{1,100}$');
+
+  static bool validRepository(String repository) {
+    final parts = repository.trim().split('/');
+    return parts.length == 2 &&
+        _owner.hasMatch(parts.first) &&
+        _repo.hasMatch(parts.last) &&
+        !{'.', '..', 'remember-you'}.contains(parts.last.toLowerCase());
+  }
+
+  Future<({String path, Map<String, String> headers})> _privateRepository(
+    String repository,
+    String token,
+  ) async {
+    final parts = repository.trim().split('/');
+    if (!validRepository(repository)) {
+      throw const HouseholdSyncException(
+        'Enter the owner and name of a separate household data repository.',
+      );
+    }
+    if (token.trim().isEmpty) {
+      throw const HouseholdSyncException(
+        'Enter a GitHub access token for this household repository.',
+      );
+    }
+    final headers = {
+      'Accept': 'application/vnd.github+json',
+      'Authorization': 'Bearer ${token.trim()}',
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    };
+    final prefix = '/repos/${parts.first}/${parts.last}';
+    final metadata = await _request('GET', prefix, headers);
+    if (metadata.statusCode != 200) {
+      throw const HouseholdSyncException(
+        'GitHub could not open the household repository. Check access and the repository name.',
+      );
+    }
+    final repo = _object(metadata.body);
+    if (repo['private'] != true || repo['archived'] == true) {
+      throw const HouseholdSyncException(
+        'Household sync requires a private, active GitHub repository.',
+      );
+    }
+    return (path: prefix, headers: headers);
+  }
+
+  Future<List<HouseholdMember>> listMembers({
+    required String repository,
+    required String token,
+  }) async {
+    final target = await _privateRepository(repository, token);
+    final members = <String, HouseholdMember>{};
+    const pageSize = 100;
+    for (var page = 1; ; page++) {
+      final response = await _request(
+        'GET',
+        '${target.path}/collaborators',
+        target.headers,
+        query: {'per_page': '$pageSize', 'page': '$page'},
+      );
+      if (response.statusCode != 200) {
+        throw const HouseholdSyncException(
+          'GitHub could not list members. Check that this account can write to the repository.',
+        );
+      }
+      final entries = jsonDecode(response.body);
+      if (entries is! List) {
+        throw const FormatException('Invalid GitHub member list.');
+      }
+      for (final entry in entries) {
+        if (entry case {'login': final String login} when login.isNotEmpty) {
+          final role = entry['role_name'];
+          members[login] = (login: login, role: role is String ? role : null);
+        } else {
+          throw const FormatException('Invalid GitHub member.');
+        }
+      }
+      if (entries.length < pageSize) break;
+    }
+    return members.values.toList()..sort(
+      (left, right) =>
+          left.login.toLowerCase().compareTo(right.login.toLowerCase()),
+    );
+  }
+
+  Future<List<SharedEntry>> sync({
+    required String repository,
+    required String token,
+    required Iterable<SharedEntry> local,
+  }) async {
+    final target = await _privateRepository(repository, token);
+    final headers = target.headers;
+    final path = '${target.path}/contents/$_path';
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final read = await _request('GET', path, headers);
+      final List<SharedEntry> remote;
+      String? sha;
+      if (read.statusCode == 404) {
+        remote = const [];
+      } else if (read.statusCode == 200) {
+        final file = _object(read.body);
+        sha = file['sha'] as String;
+        if (file['encoding'] != 'base64') {
+          throw const HouseholdSyncException(
+            'The household data file is too large or in an unsupported format.',
+          );
+        }
+        final decoded = utf8.decode(
+          base64.decode(
+            (file['content'] as String).replaceAll(RegExp(r'\s'), ''),
+          ),
+        );
+        final snapshot = _object(decoded);
+        if (snapshot['version'] != 1) {
+          throw const HouseholdSyncException(
+            'This household uses a different data format.',
+          );
+        }
+        remote = [
+          for (final entry in snapshot['entries'] as List)
+            SharedEntry.fromJson(Map<String, dynamic>.from(entry as Map)),
+        ];
+      } else {
+        throw const HouseholdSyncException(
+          'Could not read the household data from GitHub.',
+        );
+      }
+
+      final merged = mergeHouseholdEntries(local, remote);
+      final content = _encode(merged);
+      if (sha != null &&
+          content == _encode(mergeHouseholdEntries(const [], remote))) {
+        return merged;
+      }
+      final bytes = utf8.encode(content);
+      if (bytes.length > _maxSnapshotBytes) {
+        throw const HouseholdSyncException(
+          'The household has reached the current sync size limit.',
+        );
+      }
+      final write = await _request(
+        'PUT',
+        path,
+        headers,
+        body: {
+          'message': 'Synchronise Remember You household data',
+          'content': base64.encode(bytes),
+          if (sha != null) 'sha': sha,
+        },
+      );
+      if (write.statusCode == 200 || write.statusCode == 201) return merged;
+      if (write.statusCode != 409 && write.statusCode != 422) {
+        throw const HouseholdSyncException(
+          'GitHub could not save the update. Check that the token can write repository contents.',
+        );
+      }
+    }
+    throw const HouseholdSyncException(
+      'GitHub could not apply this update. Confirm the repository has an initial commit and try again.',
+    );
+  }
+
+  String _encode(List<SharedEntry> entries) => jsonEncode({
+    'version': 1,
+    'entries': entries.map((entry) => entry.toJson()).toList(),
+  });
+
+  Map<String, dynamic> _object(String value) =>
+      Map<String, dynamic>.from(jsonDecode(value) as Map);
+
+  Future<http.Response> _request(
+    String method,
+    String path,
+    Map<String, String> headers, {
+    Map<String, Object>? body,
+    Map<String, String>? query,
+  }) async {
+    final request =
+        http.Request(method, Uri.https('api.github.com', path, query))
+          ..followRedirects = false
+          ..headers.addAll(headers);
+    if (body != null) request.body = jsonEncode(body);
+    try {
+      return await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(_timeout);
+    } on Exception {
+      throw const HouseholdSyncException(
+        'Could not reach GitHub. Your offline changes are still on this device.',
+      );
+    }
+  }
+}

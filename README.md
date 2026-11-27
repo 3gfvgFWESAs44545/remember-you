@@ -2,24 +2,176 @@
 
 Remember You is a planned Android-first, offline-first household organiser built with Flutter. It stores data on the device in SQLite using Drift so everyday tasks work without an internet connection.
 
+## Development checklist
+
+Updated 27 November 2026. The web preview is the current development target.
+Check off an item when its stated verification is complete.
+
+### Done
+
+- [x] **Source repository** — Confirmed `remember-you` is private and has the initial project README on `main`. [GitHub repository](https://github.com/3gfvgFWESAs44545/remember-you)
+- [x] **Personal setup** — Welcome, no-login setup, people and occasion selection, and optional list tools. Records save locally in SQLite through Drift.
+- [x] **Home and Occasions** — Watercolor dashboard, upcoming dates and progress, and tappable occasion and birthday checklists. Verified the Christmas plan, task completion, and birthday gift counts in the phone-sized web preview.
+- [x] **People and Gifts** — Person profiles, gift ideas by recipient, searchable gifts, and yearly gift history. Automated tests verify private surprises stay on the original device during simulated sync.
+- [x] **Shopping List** — Aisle grouping and ordering, check-off with Undo, editing, and a collapsible Collected catalogue. Verified the round **+** and re-adding an item from the saved suggestions in the web preview.
+- [x] **Life Admin workflow** — Due-soon and overdue filters, provider and cost, recurring reminders, editable next dates, and policy history. Automated tests cover overdue custom renewals and saving old and new terms.
+- [x] **Life Admin design** — Verified the compact overview and policy comparison in a phone-sized browser. Recording a sample renewal advanced the date by a year and retained the previous provider and cost.
+- [x] **Personal backup and restore** — Password-protected browser file export and restore. Automated tests verify record links, private records, shopping details, renewal history, and rollback of invalid imports.
+- [x] **Household groundwork** — Separate offline workspaces, member and invite screens, and GitHub sync with a session token. Simulated two-workspace tests cover changes made offline, checklist progress, renewals, and privacy.
+- [x] **Web build** — The Flutter web build succeeded and all 42 unit and widget tests passed again on 27 November 2026.
+
+### Next
+
+- [ ] **Backup destinations** — The save dialog explains how to choose a local, Google Drive or OneDrive folder available on the device. Browser checks verified wrong-password rejection and restored a fictional encrypted file into fresh SQLite storage. The app reported that a sample export started. Browser automation could not retrieve that download or supply the test file through the app’s chooser, so the complete UI round trip and save picker remain to be verified.
+- [ ] **Web design and flow review** — Compare onboarding, Home, People, Occasions, Gifts, Lists, household settings, and backup and restore against the concept. Walk through their main actions at phone width and capture screenshots as changes land.
+- [ ] **Source handoff** — A source-only snapshot is prepared in `build/remember-you-source.zip`. The private development repository still needs the app source.
+
+### Later shared testing
+
+- [ ] **Live household test** — Verify GitHub connection, invites, sync and rejoin on two devices with a dedicated private household data repository. Follow the [two-device test checklist](#later-two-device-household-test).
+- [ ] **Android verification** — Build and test installation, local storage and phone reminders on a device after the web design pass.
+
 ## Planned features
 
-- **Occasions and gifts** — Track recurring occasions, set reminders, and keep gift surprises private to the person planning them.
-- **Shopping list** — Household members can add and tick off undated items, sort the shared list by shop aisle, and quickly re-add purchases from a reusable item catalogue.
-- **Life Admin** — Track recurring renewals such as car and home insurance, including the provider, amount paid, and notes. Completing an annual renewal schedules the following year’s reminder.
+- **Occasions and gifts** — Track recurring occasions, set reminders, and plan gifts with private surprises visible only to the person who records them.
+- **Shopping list** — Household members can add and tick off items, sort the shared list by shop aisle, and quickly re-add purchases from a reusable item catalogue. Shopping items are undated.
+- **Life Admin** — Track recurring renewals such as car and home insurance. Record the provider, amount paid, and notes. Completing an annual renewal schedules the following year's reminder.
 
 ## Modes
 
 - **Personal mode** — Use the app locally with no login.
-- **Household mode** — Sync shared records via GitHub using a separate private household data repository. This repository holds the app source code.
+- **Household mode** — Sync shared records via GitHub using a separate private household data repository. This repository is for development and source code.
 
 ## Planned source layout
 
 | Path | Purpose |
 | --- | --- |
 | `lib/features/` | Occasions, gifts, shopping, and Life Admin |
-| `lib/data/` | Drift database, migrations, and data access |
+| `lib/data/` | Drift database, schema, migrations, and data access |
 | `lib/sync/` | GitHub household sync |
 | `android/` | Android platform project |
 | `test/` | Unit and widget tests |
 | `integration_test/` | End-to-end app tests |
+
+The browser preview supports personal onboarding and saves records locally
+through Drift. People, Occasions, Gifts, Shopping List, and Life Admin can
+be used without signing in. Home shows birthdays and occasions for the next
+90 days, including progress on occasion checklists. Life Admin reminders
+appear according to their chosen lead time. Tap a birthday or occasion to
+open its checklist. A birthday plan shows gifts for the upcoming birthday,
+keeps earlier gifts in its history and opens the person’s profile from the
+person icon. Christmas includes an optional starter checklist.
+Completing a recurring occasion resets the checklist for the next date and
+moves the previous gifts into that occasion’s Gift history.
+Open a person’s **Gift ideas** from People to plan for that recipient, or
+search the full Gifts list by gift, recipient or occasion.
+Life Admin shows renewals due in the next 60 days and offers an overdue filter.
+When you record a renewal, confirm the provider, amount, reference, link and
+notes. The app keeps the earlier details in history and proposes an editable
+future date for recurring renewals. Shopping
+List supports quantities, notes, aisle view, undo, and a searchable catalogue.
+Tap **+** to add an item. Select a suggested past item as you type to reuse
+its saved aisle, quantity and notes.
+Use the pencil on the list or catalogue to change a name, aisle, quantity
+or note. Editing keeps the item’s collected status. Open **Collected** to
+search, edit or re-add past items. Close it to focus on what is left to buy.
+
+Household mode uses a separate offline workspace per household data repository.
+On first launch, choose **With my household**, enter the repository address
+and choose **Set up a new household** to add people and select occasions while
+offline. Choose **Join an existing household** to go straight to the sync prompt.
+Remember You reopens the active household after a refresh. Leaving it in
+**Household settings** returns to personal mode or setup, with the offline
+household records available when you reopen it.
+
+Sync requires a separate private GitHub repository with an initial commit and
+a token with access to its contents. Sync can run once or repeat while the
+household is open. The token is kept in memory for that session and is never
+saved. Household shopping, people, occasions, and records marked Household can
+sync. Private surprises and private renewals are kept on the device where they
+were added. Changing a shared gift to private removes it from the active
+household on the next sync, including when another device has an offline edit.
+GitHub retains previous versions of shared data. The private source
+repository is reserved for development.
+
+Open **Household settings → Invite a household member** to find the data
+repository’s GitHub settings and copy the household address. The repository
+owner grants access through GitHub. After accepting, the recipient opens the same
+address in Remember You and syncs with their own token.
+
+GitHub’s current fine-grained token restrictions affect repository collaborators.
+A classic token can grant access to other repositories available to that
+account. See [GitHub’s token documentation](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+before choosing a token for a shared test.
+
+### Later two-device household test
+
+Use a dedicated private test repository and fictional records. On two devices,
+open the same household and check the following:
+
+1. Add an item on one device and sync. Sync from the other device, tick the
+   item off, then confirm it moves to the catalogue on the first device.
+2. Add a different item on each device while offline. Sync both devices and
+   confirm both items appear on each list.
+3. Create a person, an occasion, a gift marked Household, and a private surprise.
+   Add a task to the occasion. Confirm the linked records and task arrive,
+   check the task off from the second device, and sync the completion back.
+   Confirm the private surprise stays on its original device.
+4. Complete a shared Life Admin renewal and confirm the edited next date and
+   renewal history arrive together.
+5. Leave the household and confirm the personal records on each device are
+   still independent.
+
+Android includes opt-in phone reminders for birthdays, Occasions and Life Admin. The
+browser uses the in-app Coming up list.
+
+### Back up your personal data in the browser
+
+On localhost or HTTPS, open **More → Backup and restore** from personal Home.
+Use **On this device** to download a password-protected `.rybackup` file.
+On browsers that support **Choose another location**, you can save the same
+file directly to a local folder or a synced folder available on the device.
+The backup contains people, occasions, gift links, shopping, aisle order and
+renewal history. The password is required to restore the file.
+
+In a fresh browser profile, select **Get started → Restore data** on the setup
+choice screen. **Restore from a backup** imports personal data into an empty
+workspace. **Restore from GitHub** reopens the separate household and prompts
+for its sync token.
+
+## Run the browser preview
+
+On Windows, double-click `Open Remember You Preview.cmd` to serve and open
+an existing build. To rebuild it and start the server manually, run:
+
+```sh
+flutter pub get
+flutter build web --no-web-resources-cdn
+python tool/serve_preview.py
+```
+
+Open http://127.0.0.1:8767. Shopping items are stored in the browser for that
+address. The preview server also supplies an offline cache on localhost. Open
+the preview once with the server running so the browser can save the app files.
+The same browser can then reopen the preview when the server is offline.
+The SQLite module and Drift worker in `web/` come from the
+[Drift 2.35.4 release](https://github.com/simolus3/drift/releases/tag/drift-2.35.4).
+Update both together when changing the Drift version.
+
+### Try the preview on a phone
+
+On Windows, double-click `Open Remember You on Wi-Fi.cmd` and open the address
+it prints on a phone connected to the same network. Its browser stores a
+separate personal workspace. Keep the launcher open while testing.
+Offline reload and encrypted backups require localhost or HTTPS.
+
+## Run the Android prototype
+
+With Flutter (Dart 3.10 or later) and the Android toolchain installed, launch
+on an emulator or connected device from this project folder.
+
+```sh
+flutter pub get
+flutter analyze
+flutter run
+```

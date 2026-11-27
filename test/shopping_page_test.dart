@@ -1,0 +1,184 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/features/shopping/shopping_page.dart';
+
+void main() {
+  testWidgets('editing a catalogue entry keeps it collected and reusable', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.addItem('Bread', 'Bakery', '2', 'Sliced');
+      await database.setChecked((await database.loadItems()).single.id, true);
+      await database.addItem('Bread', 'Fresh', '', '');
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: ShoppingPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    final collected = find.text('Collected (1)');
+    expect(find.text('Find a past item'), findsNothing);
+    await tester.tap(collected);
+    await tester.pumpAndSettle();
+    final catalogueSearch = find.widgetWithText(TextField, 'Find a past item');
+    await tester.enterText(catalogueSearch, 'bre');
+    await tester.pumpAndSettle();
+    await tester.tap(collected);
+    await tester.pumpAndSettle();
+    expect(find.text('Find a past item'), findsNothing);
+    await tester.tap(collected);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(catalogueSearch).controller!.text, 'bre');
+    final edit = find.descendant(
+      of: find.byType(ExpansionTile),
+      matching: find.byTooltip('Edit Bread'),
+    );
+    await tester.ensureVisible(edit);
+    await tester.pumpAndSettle();
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit shopping item'), findsOneWidget);
+    final aisle = find.widgetWithText(TextFormField, 'Aisle');
+    await tester.enterText(aisle, 'fresh');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('That item is already saved in this aisle.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(aisle, 'Frozen');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Quantity'), '3');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final frozen = (await database.loadItems()).singleWhere(
+      (item) => item.aisle == 'Frozen',
+    );
+    expect(frozen.checked, isTrue);
+    expect(frozen.quantity, '3');
+    expect(frozen.notes, 'Sliced');
+    final restore = find.byTooltip('Re-add Bread');
+    await tester.ensureVisible(restore);
+    await tester.pumpAndSettle();
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    expect(collected, findsNothing);
+    expect(find.text('3 × Bread'), findsOneWidget);
+    expect(
+      (await database.loadItems())
+          .singleWhere((item) => item.id == frozen.id)
+          .checked,
+      isFalse,
+    );
+  });
+
+  testWidgets('the round add button opens the only new item form', (
+    tester,
+  ) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(database.initialize);
+    await tester.pumpWidget(
+      MaterialApp(home: ShoppingPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    final button = find.byType(FloatingActionButton);
+    expect(
+      tester.widget<FloatingActionButton>(button).shape,
+      isA<CircleBorder>(),
+    );
+    expect(
+      find.descendant(of: button, matching: find.byIcon(Icons.add)),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Add item'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Item'),
+      'Lemonade',
+    );
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter an aisle'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Aisle'),
+      'Drinks',
+    );
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Drinks'), findsOneWidget);
+    expect(find.text('Lemonade'), findsOneWidget);
+  });
+
+  testWidgets('saved items with the same name can be re-added by aisle', (
+    tester,
+  ) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.addItem('Bread', 'Bakery', '1', '');
+      await database.addItem('Bread', 'Frozen', '2', 'Gluten free');
+      for (final item in await database.loadItems()) {
+        await database.setChecked(item.id, true);
+      }
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: ShoppingPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add item'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Item'), 'Bread');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, 'Bakery'), findsOneWidget);
+    final frozenSuggestion = find.widgetWithText(ListTile, 'Frozen');
+    expect(frozenSuggestion, findsOneWidget);
+    await tester.tap(frozenSuggestion);
+    await tester.pumpAndSettle();
+    final items = await database.loadItems();
+    expect(items.length, 2);
+    expect(items.singleWhere((item) => item.aisle == 'Bakery').checked, isTrue);
+    final frozen = items.singleWhere((item) => item.aisle == 'Frozen');
+    expect(frozen.checked, isFalse);
+    expect(frozen.notes, 'Gluten free');
+  });
+
+  testWidgets('the add dialog restores a past item with its details', (
+    tester,
+  ) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.addItem('Sourdough', 'Bakery', '2', 'Sliced');
+      await database.setChecked((await database.loadItems()).single.id, true);
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: ShoppingPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add item'));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    await tester.enterText(
+      find.descendant(of: dialog, matching: find.byType(TextFormField)).first,
+      'sour',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text('Sourdough')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 × Sourdough'), findsOneWidget);
+    expect(find.text('Bakery'), findsOneWidget);
+    expect(find.text('Sliced'), findsOneWidget);
+  });
+}

@@ -1,0 +1,34 @@
+name: remember_you
+description: An offline-first household organiser.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Keep the browser worker and SQLite module on the same Drift release.
+  drift: 2.35.4
+  drift_flutter: ^0.3.1
+  flutter_local_notifications: ^22.3.3
+  flutter_timezone: ^5.1.1
+  http: ^1.5.0
+  timezone: ^0.11.0
+  url_launcher: ^6.3.2
+  web: ^1.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/InstrumentSerif-OFL.txt
+    - assets/art/
+  fonts:
+    - family: Instrument Serif
+      fonts:
+        - asset: assets/fonts/InstrumentSerif-Regular.ttf
