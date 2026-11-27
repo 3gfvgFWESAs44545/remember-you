@@ -347,12 +347,17 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                     Card(
                       child: ListTile(
                         leading: const Icon(
-                          Icons.file_open_outlined,
+                          Icons.description_outlined,
                           color: plum,
                         ),
-                        title: const Text('Restore from a backup'),
-                        subtitle: const Text(
-                          'Import an encrypted file into an empty personal workspace',
+                        title: const Text(
+                          'Restore from a backup',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          widget.restoreOnly
+                              ? 'Import your encrypted personal backup file'
+                              : 'Import an encrypted file into an empty personal workspace',
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: _working
@@ -373,7 +378,18 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                         onTap: _working ? null : _editSchedule,
                       ),
                     ),
-                  if (backupAvailable) ...[
+                  if (widget.restoreOnly) ...[
+                    const SizedBox(height: 28),
+                    Center(
+                      child: TextButton(
+                        onPressed: _working
+                            ? null
+                            : () => Navigator.pop(context),
+                        child: const Text('Start fresh instead'),
+                      ),
+                    ),
+                  ],
+                  if (backupAvailable && !widget.restoreOnly) ...[
                     const SizedBox(height: 16),
                     const ListTile(
                       leading: Icon(Icons.lock_outline_rounded, color: coral),

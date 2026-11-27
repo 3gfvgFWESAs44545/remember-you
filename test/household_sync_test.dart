@@ -203,6 +203,31 @@ void main() {
     },
   );
 
+  test('sync refuses the development repository after a rename', () async {
+    final sync = GitHubHouseholdSync(
+      client: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/repos/owner/renamed-source');
+        return http.Response('{"private":true,"id":1464170095}', 200);
+      }),
+    );
+
+    await expectLater(
+      sync.sync(
+        repository: 'owner/renamed-source',
+        token: 'test-token',
+        local: [item('Bread')],
+      ),
+      throwsA(
+        isA<HouseholdSyncException>().having(
+          (error) => error.toString(),
+          'message',
+          contains('holds the app source code'),
+        ),
+      ),
+    );
+  });
+
   test('sync re-reads a collision and sends both devices’ items', () async {
     final writes = <Map<String, dynamic>>[];
     var reads = 0;

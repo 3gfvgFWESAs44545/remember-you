@@ -18,14 +18,16 @@ Check off an item when its stated verification is complete.
 - [x] **Shopping List** — Aisle grouping and ordering, check-off with Undo, editing, and a collapsible Collected catalogue. Verified the round **+** and re-adding an item from the saved suggestions in the web preview.
 - [x] **Life Admin workflow** — Due-soon and overdue filters, provider and cost, recurring reminders, editable next dates, and policy history. Automated tests cover overdue custom renewals and saving old and new terms.
 - [x] **Life Admin design** — Verified the compact overview and policy comparison in a phone-sized browser. Recording a sample renewal advanced the date by a year and retained the previous provider and cost.
-- [x] **Personal backup and restore** — Password-protected browser file export and restore. Automated tests verify record links, private records, shopping details, renewal history, and rollback of invalid imports.
+- [x] **Personal backup and restore** — Verified in a phone-sized Chrome preview that the app downloads an encrypted backup, rejects a wrong password, and restores the same file into a fresh browser profile with the test person intact. Automated tests cover record links, private records, shopping details, renewal history, and rollback of invalid imports.
 - [x] **Backup preferences** — Personal backups preserve which tools are shown in Lists. The restore code accepts older backups without those preferences.
+- [x] **Restore during setup** — The illustrated Restore screen offers GitHub household restore and encrypted personal-file restore. A 390 × 844 widget check verified that both choices are visible and **Start fresh instead** returns to setup.
 - [x] **Household groundwork** — Separate offline workspaces, member and invite screens, and GitHub sync with a session token. Simulated two-workspace tests cover changes made offline, checklist progress, renewals, and privacy.
-- [x] **Web build** — The Flutter web build succeeded and all 44 unit and widget tests passed on 27 November 2026.
+- [x] **Household repository check** — Sync checks that the target is private and active. A regression test verifies that the development repository is rejected before any household data is read or written, even after a rename.
+- [x] **Web build and tests** — The Flutter web build succeeded on 27 November 2026. The full suite passed with 45 unit and widget tests after the household repository change.
 
 ### Next
 
-- [ ] **Backup destinations** — The save dialog explains how to choose a local, Google Drive or OneDrive folder available on the device. Browser checks verified wrong-password rejection and restored a fictional encrypted file into fresh SQLite storage. The app reported that a sample export started. Browser automation could not retrieve that download or supply the test file through the app’s chooser, so the complete UI round trip and save picker remain to be verified.
+- [ ] **Backup destinations** — The browser download and file import round trip passed. Verify the alternate save picker with a local or cloud folder exposed by the device.
 - [ ] **Scheduled Android backups** — Added daily, every-three-days and weekly schedules beside Restore, using the Android folder picker and encrypted backup files. A Flutter widget test covers setting and stopping the schedule and displaying the last successful backup and latest failure. The Android SDK command-line tools are missing here, and no device is connected. Verify the Android build, background execution and restore on a device with a local folder and any cloud folder it exposes.
 - [ ] **Web design and flow review** — Compare onboarding, Home, People, Occasions, Gifts, Lists, household settings, and backup and restore against the concept. Walk through their main actions at phone width and capture screenshots as changes land.
 

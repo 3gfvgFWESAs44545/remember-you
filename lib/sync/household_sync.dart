@@ -187,6 +187,8 @@ class GitHubHouseholdSync {
 
   final http.Client _client;
   static const _path = 'remember-you-household.json';
+  // GitHub keeps this ID when the private development repository is renamed.
+  static const _developmentRepositoryId = 1464170095;
   static const _timeout = Duration(seconds: 20);
   static const _maxSnapshotBytes = 700000;
   static final _owner = RegExp(r'^[A-Za-z0-9][A-Za-z0-9-]{0,38}$');
@@ -229,6 +231,11 @@ class GitHubHouseholdSync {
       );
     }
     final repo = _object(metadata.body);
+    if (repo['id'] == _developmentRepositoryId) {
+      throw const HouseholdSyncException(
+        'Choose a separate private repository for household data. This repository holds the app source code.',
+      );
+    }
     if (repo['private'] != true || repo['archived'] == true) {
       throw const HouseholdSyncException(
         'Household sync requires a private, active GitHub repository.',
