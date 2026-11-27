@@ -70,7 +70,7 @@ jobs:
           emulator -accel-check
           emulator -avd remember-you-test -no-window -no-audio -no-boot-anim -no-snapshot -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
-          trap 'if (( $? != 0 )); then tail -100 "$RUNNER_TEMP/emulator.log"; timeout 20 adb logcat -d -s AndroidRuntime flutter || true; fi; adb emu kill >/dev/null 2>&1 || true' EXIT
+          trap 'if (( $? != 0 )); then tail -100 "$RUNNER_TEMP/emulator.log"; timeout 25 adb logcat -d -t 600 || true; timeout 20 adb shell cat /data/local/tmp/remember-you-window.xml || true; fi; adb emu kill >/dev/null 2>&1 || true' EXIT
           for attempt in {1..120}; do
             kill -0 "$emulator_pid"
             if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then break; fi

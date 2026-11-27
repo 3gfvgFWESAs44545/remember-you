@@ -10,12 +10,12 @@ PACKAGE = "app.rememberyou.remember_you"
 WINDOW = "/data/local/tmp/remember-you-window.xml"
 
 
-def adb(*args):
-    return subprocess.check_output(["adb", *args], text=True, timeout=30)
+def adb(*args, timeout=30):
+    return subprocess.check_output(["adb", *args], text=True, timeout=timeout)
 
 
 def visible_node(label):
-    for _ in range(5):
+    for _ in range(10):
         try:
             adb("shell", "uiautomator", "dump", WINDOW)
             root = ET.fromstring(adb("shell", "cat", WINDOW))
@@ -45,7 +45,7 @@ def tap(label):
 
 
 def launch():
-    adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+    print(adb("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity", timeout=90))
 
 
 def open_shopping():
@@ -54,6 +54,8 @@ def open_shopping():
 
 
 def main():
+    adb("shell", "wm", "size", "1080x2340")
+    adb("shell", "wm", "density", "440")
     launch()
     for label in ("Get started", "Just for me", "Next", "Next", "Go to my home"):
         tap(label)
