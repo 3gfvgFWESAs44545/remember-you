@@ -44,7 +44,7 @@ Check off an item when its stated verification is complete.
 - [ ] **Android verification** — Build and test installation, local storage and phone reminders on a device after the web design pass.
 - [ ] **Android development release** — Build the test APK, verify installation and startup on Android, and smoke-test the core local flows before publishing the APK to the private source repository as a prerelease.
 - [ ] **Hosted Android build** — GitHub Actions compiled and retained the APK after passing Flutter tests. The downloaded candidate passed checksum, ZIP and Android signature checks. Android 14 installed and launched the APK, and completed personal setup. The smoke test now opens Christmas directly from Home to verify its checklist.
-- [ ] **Android local workflow smoke test** — `python tool/android_smoke_test.py` is prepared for a fresh emulator install. It exercises personal setup, Christmas checklist completion and Shopping List persistence after a force-stop. Android execution has yet to be verified.
+- [ ] **Android local workflow smoke test** — Android 14 passed personal setup, Christmas checklist completion and the updated Home count. The run also opened the Shopping List add form. The test now selects Android's editable fields directly because the UI dump omitted their labels. Saving and checking the shopping record after restart still need verification.
 
 ## Planned features
 

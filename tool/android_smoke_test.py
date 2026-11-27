@@ -14,7 +14,7 @@ def adb(*args, timeout=30):
     return subprocess.check_output(["adb", *args], text=True, timeout=timeout)
 
 
-def visible_node(label):
+def visible_node(label, *, edit_index=None):
     for _ in range(10):
         try:
             adb("shell", "uiautomator", "dump", WINDOW)
@@ -22,7 +22,11 @@ def visible_node(label):
         except (subprocess.SubprocessError, ET.ParseError):
             time.sleep(1)
             continue
-        for node in root.iter("node"):
+        nodes = list(root.iter("node"))
+        if edit_index is not None:
+            fields = [node for node in nodes if node.get("class") == "android.widget.EditText"]
+            nodes = fields[edit_index : edit_index + 1]
+        for node in nodes:
             labels = [
                 value.strip()
                 for attribute in ("text", "content-desc", "hint")
@@ -31,7 +35,7 @@ def visible_node(label):
             bounds = re.fullmatch(
                 r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", "")
             )
-            if label in labels and bounds:
+            if (edit_index is not None or label in labels) and bounds:
                 left, top, right, bottom = map(int, bounds.groups())
                 if left < right and top < bottom:
                     return (left + right) // 2, (top + bottom) // 2
@@ -39,8 +43,8 @@ def visible_node(label):
     raise AssertionError(f"Could not find {label!r} on screen")
 
 
-def tap(label):
-    x, y = visible_node(label)
+def tap(label, *, edit_index=None):
+    x, y = visible_node(label, edit_index=edit_index)
     adb("shell", "input", "tap", str(x), str(y))
     print(f"Tapped {label}", flush=True)
 
@@ -70,9 +74,9 @@ def main():
     open_shopping()
     tap("Add item")
     visible_node("Add shopping item")
-    tap("Item")
+    tap("Item", edit_index=0)
     adb("shell", "input", "text", "BackupSmokeBread")
-    tap("Aisle")
+    tap("Aisle", edit_index=1)
     adb("shell", "input", "text", "Bakery")
     tap("Add")
     visible_node("BackupSmokeBread")
