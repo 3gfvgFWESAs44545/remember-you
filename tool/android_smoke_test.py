@@ -55,8 +55,6 @@ def open_shopping():
 
 
 def main():
-    adb("shell", "wm", "size", "720x1600")
-    adb("shell", "wm", "density", "300")
     launch()
     for label in ("Get started", "Just for me", "Next", "Next", "Go to my home"):
         tap(label)
