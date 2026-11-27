@@ -10,6 +10,7 @@ Check off an item when its stated verification is complete.
 ### Done
 
 - [x] **Source repository** — Confirmed `remember-you` is private and has the initial project README on `main`. [GitHub repository](https://github.com/3gfvgFWESAs44545/remember-you)
+- [x] **Source handoff** — Published the verified 78-file Flutter source snapshot on the private [`app-source` branch](https://github.com/3gfvgFWESAs44545/remember-you/tree/app-source) for review.
 - [x] **Personal setup** — Welcome, no-login setup, people and occasion selection, and optional list tools. Records save locally in SQLite through Drift.
 - [x] **Home and Occasions** — Watercolor dashboard, upcoming dates and progress, and tappable occasion and birthday checklists. Verified the Christmas plan, task completion, and birthday gift counts in the phone-sized web preview.
 - [x] **People and Gifts** — Person profiles, gift ideas by recipient, searchable gifts, and yearly gift history. Automated tests verify private surprises stay on the original device during simulated sync.
@@ -24,7 +25,6 @@ Check off an item when its stated verification is complete.
 
 - [ ] **Backup destinations** — The save dialog explains how to choose a local, Google Drive or OneDrive folder available on the device. Browser checks verified wrong-password rejection and restored a fictional encrypted file into fresh SQLite storage. The app reported that a sample export started. Browser automation could not retrieve that download or supply the test file through the app’s chooser, so the complete UI round trip and save picker remain to be verified.
 - [ ] **Web design and flow review** — Compare onboarding, Home, People, Occasions, Gifts, Lists, household settings, and backup and restore against the concept. Walk through their main actions at phone width and capture screenshots as changes land.
-- [ ] **Source handoff** — A source-only snapshot is prepared in `build/remember-you-source.zip`. The private development repository still needs the app source.
 
 ### Later shared testing
 
