@@ -43,6 +43,7 @@ Check off an item when its stated verification is complete.
 - [ ] **Live household test** — Verify GitHub connection, invites, sync and rejoin on two devices with a dedicated private household data repository. Follow the [two-device test checklist](#later-two-device-household-test).
 - [ ] **Android verification** — Build and test installation, local storage and phone reminders on a device after the web design pass.
 - [ ] **Android development release** — Build the test APK, verify installation and startup on Android, and smoke-test the core local flows before publishing the APK to the private source repository as a prerelease.
+- [ ] **Hosted Android build** — The Android test APK workflow runs Flutter tests, builds the APK and checks installation and startup on an API 36 emulator. A successful run keeps the candidate as a private Actions artifact for seven days.
 
 ## Planned features
 
