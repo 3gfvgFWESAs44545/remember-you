@@ -166,6 +166,24 @@ The schedule shows the last successful save and reports if the latest run fails.
 Keep the password for restore. To stop future backups, open **Scheduled
 backups** again and choose **Turn off scheduled backups**.
 
+### Verify backups on a physical Android device
+
+Use a test installation with fictional records. For the restore step, use a
+second device, Android user profile, or an otherwise empty personal workspace.
+
+1. In personal mode, add a shopping item and complete an occasion task.
+2. Open **More → Backup and restore → On this device**. Pick a local folder
+   and save a password-protected backup. In the empty workspace, open **Get
+   started → Restore data → Restore from a backup**. Check that a wrong
+   password is rejected, then use the correct password and verify both records.
+3. On the source installation, schedule **Every day** in a writable local
+   subfolder. Leave the app closed normally and check for a dated file after
+   Android has had time to run the job. Reopen the backup screen and compare
+   **Last saved** with the file. Repeat with a OneDrive or Google Drive folder
+   if the provider exposes it in Android's folder picker.
+4. Restore a scheduled file into an empty workspace and compare its records
+   with those on the source installation. Turn off the schedule when done.
+
 ## Run the browser preview
 
 On Windows, double-click `Open Remember You Preview.cmd` to serve and open
