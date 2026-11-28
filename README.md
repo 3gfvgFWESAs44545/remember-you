@@ -42,9 +42,9 @@ Check off an item when its stated verification is complete.
 
 - [ ] **Live household test** — Verify GitHub connection, invites, sync and rejoin on two devices with a dedicated private household data repository. Follow the [two-device test checklist](#later-two-device-household-test).
 - [ ] **Android verification** — Build and test installation, local storage and phone reminders on a device after the web design pass.
-- [ ] **Android development release** — Build the test APK, verify installation and startup on Android, and smoke-test the core local flows before publishing the APK to the private source repository as a prerelease.
-- [ ] **Hosted Android build** — GitHub Actions compiled and retained the APK after passing Flutter tests. The downloaded candidate passed checksum, ZIP and Android signature checks. Android 14 installed and launched the APK, and completed personal setup. The smoke test now opens Christmas directly from Home to verify its checklist.
-- [ ] **Android local workflow smoke test** — Android 14 passed personal setup, Christmas checklist completion and the updated Home count. The run also opened the Shopping List add form. The test now selects Android's editable fields directly because the UI dump omitted their labels. Saving and checking the shopping record after restart still need verification.
+- [x] **Android development release** — Published the signed Android test APK as a [private GitHub prerelease](https://github.com/3gfvgFWESAs44545/remember-you/releases/tag/v0.1.0-dev.1) after the build and emulator checks passed.
+- [x] **Hosted Android build** — GitHub Actions built the APK after 46 Flutter tests passed. A separate runner downloaded and tested the exact candidate. The downloaded file passed checksum and Android signature verification.
+- [x] **Android local workflow smoke test** — Android 14 verified installation, launch, personal setup, Christmas task completion and the updated Home count, and Shopping List persistence after a force-stop and restart.
 
 ## Planned features
 
