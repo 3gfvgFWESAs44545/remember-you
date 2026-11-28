@@ -8,6 +8,76 @@ import 'package:remember_you/features/backup/backup_page.dart';
 import 'package:remember_you/features/backup/backup_platform.dart';
 
 void main() {
+  testWidgets('restore during setup imports the Android picker payload', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    late final String payload;
+    await tester.runAsync(() async {
+      final source = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      try {
+        await source.initialize();
+        await source.addItem('Test bread', 'Bakery', '2', '');
+        payload = await source.exportPersonalBackup();
+      } finally {
+        await source.close();
+      }
+    });
+    final target = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(target.close);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(backupChannel, null));
+    messenger.setMockMethodCallHandler(backupChannel, (call) async {
+      switch (call.method) {
+        case 'openFile':
+          return 'test-encrypted-file';
+        case 'decrypt':
+          expect(call.arguments['data'], 'test-encrypted-file');
+          expect(call.arguments['password'], 'sample-only-password');
+          return payload;
+        default:
+          fail('Unexpected Android backup method: ${call.method}');
+      }
+    });
+    bool? restored;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              restored = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      BackupPage(database: target, restoreOnly: true),
+                ),
+              );
+            },
+            child: const Text('Restore data'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Restore data'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore from a backup'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Backup password'),
+      'sample-only-password',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+    await tester.pumpAndSettle();
+    expect(restored, isTrue);
+    final restoredItem = (await target.loadItems()).single;
+    expect(restoredItem.name, 'Test bread');
+    expect(restoredItem.aisle, 'Bakery');
+  });
+
   testWidgets('Android backup schedules can be configured and turned off', (
     tester,
   ) async {

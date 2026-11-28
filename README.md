@@ -35,7 +35,7 @@ Check off an item when its stated verification is complete.
 ### Next
 
 - [ ] **Backup destinations** — The browser download and import round trip passed. An isolated Chrome check verified alternate-save cancellation and writing an encrypted backup to a real browser file handle supplied by a test picker. Verify the native picker with a local or cloud folder exposed by the device.
-- [ ] **Scheduled Android backups** — An Android 14 emulator granted folder access, saved a daily schedule, and wrote an encrypted backup to the chosen local folder when Android JobScheduler was triggered. The widget test also covers cadence selection, status and stopping. Native restore, unattended timing and cloud-provider folders still need verification.
+- [ ] **Scheduled Android backups** — An Android 14 emulator granted folder access, saved a daily schedule, and wrote an encrypted backup to the chosen local folder when Android JobScheduler was triggered. The widget test also covers cadence selection, status and stopping. A Flutter widget test also verifies that the Android restore screen imports a payload supplied by the mocked native picker and decryptor. The hosted emulator crashed in its graphics process during the full restore test. Native restore, unattended timing and cloud-provider folders still need verification.
 - [ ] **Web design and flow review** — Compare onboarding, Home, People, Occasions, Gifts, Lists, household settings, and backup and restore against the concept. Walk through their main actions at phone width and capture screenshots as changes land.
 
 ### Later shared testing
