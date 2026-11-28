@@ -136,6 +136,19 @@ void main() {
     );
     await tester.tap(find.byTooltip('Add item'));
     await tester.pumpAndSettle();
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      for (final label in ['Item', 'Aisle']) {
+        final field = tester.getSemantics(
+          find.widgetWithText(TextFormField, label),
+        );
+        expect(field.getSemanticsData().label, label);
+        expect(field.getSemanticsData().flagsCollection.isTextField, isTrue);
+      }
+    } finally {
+      semantics.dispose();
+    }
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Item'),
       'Lemonade',

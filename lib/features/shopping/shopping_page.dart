@@ -668,17 +668,19 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextFormField(
-                controller: _name,
-                autofocus: widget.item == null,
-                enabled: !_saving,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Item'),
-                onChanged: (value) =>
-                    setState(() => _query = value.trim().toLowerCase()),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Enter an item'
-                    : null,
+              MergeSemantics(
+                child: TextFormField(
+                  controller: _name,
+                  autofocus: widget.item == null,
+                  enabled: !_saving,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'Item'),
+                  onChanged: (value) =>
+                      setState(() => _query = value.trim().toLowerCase()),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter an item'
+                      : null,
+                ),
               ),
               if (widget.item == null && _query.isNotEmpty)
                 for (final match
@@ -697,14 +699,16 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
                     )),
                   ),
               const SizedBox(height: 10),
-              TextFormField(
-                controller: _aisle,
-                enabled: !_saving,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Aisle'),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Enter an aisle'
-                    : null,
+              MergeSemantics(
+                child: TextFormField(
+                  controller: _aisle,
+                  enabled: !_saving,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'Aisle'),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter an aisle'
+                      : null,
+                ),
               ),
               const SizedBox(height: 10),
               TextFormField(
