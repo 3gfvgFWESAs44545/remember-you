@@ -79,7 +79,7 @@ jobs:
           emulator -accel-check
           trap 'if (( $? != 0 )); then tail -100 "$RUNNER_TEMP/emulator.log"; timeout 25 adb logcat -d -t 600 || true; timeout 20 adb shell cat /data/local/tmp/remember-you-window.xml || true; fi; adb emu kill >/dev/null 2>&1 || true' EXIT
           start_emulator() {
-            emulator -avd remember-you-test -wipe-data -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -feature -Vulkan > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            emulator -avd remember-you-test -wipe-data -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$1" -feature -Vulkan > "$RUNNER_TEMP/emulator.log" 2>&1 &
             emulator_pid=$!
             for attempt in {1..120}; do
               kill -0 "$emulator_pid"
@@ -92,9 +92,9 @@ jobs:
             adb install "$RUNNER_TEMP/apk/app-release.apk"
           }
           backup="$RUNNER_TEMP/remember-you-restore-smoke.rybackup"
-          start_emulator
+          start_emulator swiftshader
           python3 tool/android_smoke_test.py create "$backup"
           adb emu kill
           wait "$emulator_pid" || true
-          start_emulator
+          start_emulator swangle
           python3 tool/android_smoke_test.py restore "$backup"
