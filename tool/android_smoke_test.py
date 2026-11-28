@@ -1,8 +1,10 @@
 """Exercise a fresh Remember You installation on the CI Android emulator."""
 
+import argparse
 import base64
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import time
@@ -103,20 +105,18 @@ def verify_scheduled_backup():
     raise AssertionError("The scheduled Android job did not produce a backup file")
 
 
-def verify_restore(filename):
-    # The generated file lives outside the app's private data directory.
-    assert adb("shell", "pm", "clear", PACKAGE).strip() == "Success"
+def verify_restore(backup):
+    adb("push", str(backup), f"/sdcard/Download/{backup.name}")
     launch()
     for label in ("Get started", "Restore data", "Restore from a backup"):
         tap(label)
     # The file picker can reopen in the backup folder or show it in Recents.
     try:
-        tap(filename)
+        tap(backup.name)
     except AssertionError:
         tap("Show roots")
         tap("Downloads")
-        tap("RememberYouSmoke")
-        tap(filename)
+        tap(backup.name)
     visible_node("Unlock backup")
     tap("Backup password", edit_index=0)
     adb("shell", "input", "text", BACKUP_PASSWORD)
@@ -128,10 +128,17 @@ def verify_restore(filename):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("phase", choices=("create", "restore"))
+    parser.add_argument("exchange", type=Path)
+    args = parser.parse_args()
     if os.environ.get("GITHUB_ACTIONS") != "true" or adb(
         "shell", "getprop", "ro.kernel.qemu"
     ).strip() != "1":
         raise RuntimeError("This smoke test needs a disposable GitHub Actions emulator.")
+    if args.phase == "restore":
+        verify_restore(args.exchange)
+        return
     launch()
     for label in ("Get started", "Just for me", "Next", "Next", "Go to my home"):
         tap(label)
@@ -160,7 +167,8 @@ def main():
     visible_node("BackupSmokeBread")
     print("Personal setup, Christmas checklist and shopping persistence passed.")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    verify_restore(verify_scheduled_backup())
+    filename = verify_scheduled_backup()
+    adb("pull", f"{BACKUP_FOLDER}/{filename}", str(args.exchange))
 
 
 if __name__ == "__main__":
