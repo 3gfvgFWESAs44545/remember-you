@@ -108,7 +108,10 @@ def verify_scheduled_backup():
 def verify_restore(backup):
     adb("push", str(backup), f"/sdcard/Download/{backup.name}")
     launch()
-    for label in ("Get started", "Restore data", "Restore from a backup"):
+    for label in ("Get started", "Just for me", "Next", "Christmas", "Next", "Go to my home"):
+        tap(label)
+    visible_node("Nothing coming up yet")
+    for label in ("More", "Backup and restore", "Restore from a backup"):
         tap(label)
     # The file picker can reopen in the backup folder or show it in Recents.
     try:
