@@ -1,3 +1,7 @@
+import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/features/planning/planning_page.dart';
 import 'package:remember_you/features/planning/birthday_dates.dart';
@@ -8,6 +12,66 @@ import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'phone reminders can retry Android initialization and turn off',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      AndroidFlutterLocalNotificationsPlugin.registerWith();
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      addTearDown(database.close);
+      await database.initialize();
+      await database.saveRecord(RecordKind.renewals, {
+        'title': 'Sample insurance',
+        'date': '${DateTime.now().year + 1}-12-31',
+        'lead': '7 days before',
+      });
+      const channel = MethodChannel(
+        'dexterous.com/flutter/local_notifications',
+      );
+      const zoneChannel = MethodChannel('flutter_timezone');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(zoneChannel, null);
+      });
+      messenger.setMockMethodCallHandler(
+        zoneChannel,
+        (_) async => 'Europe/London',
+      );
+      var attempts = 0;
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        if (call.method == 'initialize' && ++attempts == 1) {
+          throw PlatformException(code: 'temporary_failure');
+        }
+        return switch (call.method) {
+          'initialize' || 'requestNotificationsPermission' => true,
+          'pendingNotificationRequests' => [],
+          _ => null,
+        };
+      });
+      final notifications = ReminderNotifications(database);
+      await expectLater(
+        notifications.setEnabled(true),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(await notifications.enabled(), isFalse);
+      expect(await notifications.setEnabled(true), isTrue);
+      final scheduled = calls.singleWhere(
+        (call) => call.method == 'zonedSchedule',
+      );
+      expect(scheduled.arguments['body'], 'Sample insurance');
+      expect(await notifications.setEnabled(false), isTrue);
+      expect(calls.last.method, 'cancelAll');
+      expect(await notifications.enabled(), isFalse);
+    },
+  );
+
   test('Easter setup and completion follow the Gregorian calendar', () {
     expect(gregorianEaster(2026), DateTime(2026, 4, 5));
     expect(

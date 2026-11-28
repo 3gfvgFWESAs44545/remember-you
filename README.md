@@ -42,7 +42,7 @@ Check off an item when its stated verification is complete.
 ### Later shared testing
 
 - [ ] **Live household test** — Verify GitHub connection, invites, sync and rejoin on two devices with a dedicated private household data repository. Follow the [two-device test checklist](#later-two-device-household-test).
-- [ ] **Android verification** — Build and test installation, local storage and phone reminders on a device after the web design pass.
+- [ ] **Android verification** — Installation and local persistence passed on Android 14. A Flutter test verifies retrying a temporary notification initialization failure, scheduling a Life Admin reminder, and turning reminders off. Confirm notification delivery on a physical device.
 - [x] **Android development release** — Published the signed Android test APK as a [private GitHub prerelease](https://github.com/3gfvgFWESAs44545/remember-you/releases/tag/v0.1.0-dev.1) after the build and emulator checks passed.
 - [x] **Hosted Android build** — GitHub Actions built the APK after 46 Flutter tests passed. A separate runner downloaded and tested the exact candidate. The downloaded file passed checksum and Android signature verification.
 - [x] **Android local workflow smoke test** — Android 14 verified installation, launch, personal setup, Christmas task completion and the updated Home count, and Shopping List persistence after a force-stop and restart.

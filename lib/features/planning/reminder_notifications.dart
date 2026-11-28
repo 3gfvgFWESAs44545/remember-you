@@ -53,6 +53,15 @@ class ReminderNotifications {
     timezone_data.initializeTimeZones();
   }
 
+  Future<void> _ensureInitialized() async {
+    try {
+      await (_initialization ??= _initialize());
+    } catch (_) {
+      _initialization = null;
+      rethrow;
+    }
+  }
+
   Future<bool> enabled() async =>
       supported && await database.readSetting('notifications') == 'enabled';
 
@@ -64,7 +73,7 @@ class ReminderNotifications {
 
   Future<bool> setEnabled(bool value) => _updateSchedule(() async {
     if (!supported) return false;
-    await (_initialization ??= _initialize());
+    await _ensureInitialized();
     if (value) {
       final android = _plugin
           .resolvePlatformSpecificImplementation<
@@ -84,7 +93,7 @@ class ReminderNotifications {
 
   Future<void> _refresh() async {
     if (!await enabled()) return;
-    await (_initialization ??= _initialize());
+    await _ensureInitialized();
     final zone = timezone.getLocation(
       (await FlutterTimezone.getLocalTimezone()).identifier,
     );
