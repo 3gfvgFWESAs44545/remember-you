@@ -37,7 +37,9 @@ void main() {
           return 'test-encrypted-file';
         case 'decrypt':
           expect(call.arguments['data'], 'test-encrypted-file');
-          expect(call.arguments['password'], 'sample-only-password');
+          if (call.arguments['password'] != 'sample-only-password') {
+            throw PlatformException(code: 'backup_failed');
+          }
           return payload;
         default:
           fail('Unexpected Android backup method: ${call.method}');
@@ -63,15 +65,23 @@ void main() {
     );
     await tester.tap(find.text('Restore data'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Restore from a backup'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Backup password'),
-      'sample-only-password',
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
-    await tester.pumpAndSettle();
+    Future<void> submit(String password) async {
+      await tester.tap(find.text('Restore from a backup'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Backup password'),
+        password,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+      await tester.pumpAndSettle();
+    }
+
+    await submit('wrong-password');
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.textContaining('Check the file and password.'), findsOneWidget);
+    expect(restored, isNull);
+    await submit('sample-only-password');
     expect(restored, isTrue);
     final restoredItem = (await target.loadItems()).single;
     expect(restoredItem.name, 'Test bread');

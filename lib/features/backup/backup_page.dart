@@ -29,6 +29,7 @@ class BackupPage extends StatefulWidget {
 
 class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
   bool _working = false;
+  String? _restoreError;
   int? _scheduledDays;
   int? _lastSavedMs;
   bool _scheduleFailed = false;
@@ -158,7 +159,10 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
 
   Future<void> _run(_BackupAction action) async {
     final restore = action == _BackupAction.restore;
-    setState(() => _working = true);
+    setState(() {
+      _working = true;
+      if (restore) _restoreError = null;
+    });
     try {
       final file = restore ? await chooseBackup() : null;
       if (!mounted || (restore && file == null)) return;
@@ -191,15 +195,21 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
         }
       }
     } on PersonalRestoreNotEmptyException {
-      _message(
-        'Restore needs an empty personal workspace. Your current data is safe.',
-      );
+      if (mounted) {
+        setState(
+          () => _restoreError =
+              'Restore needs an empty personal workspace. Your current data is safe.',
+        );
+      }
     } catch (_) {
-      _message(
-        restore
-            ? 'Could not restore this backup. Check the file and password.'
-            : 'Could not save the backup. Try again.',
-      );
+      if (restore && mounted) {
+        setState(
+          () => _restoreError =
+              'Could not restore this backup. Check the file and password.',
+        );
+      } else if (!restore) {
+        _message('Could not save the backup. Try again.');
+      }
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -290,6 +300,19 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 26),
                   if (_working) const LinearProgressIndicator(),
+                  if (_restoreError case final error?)
+                    Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          error,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ),
                   if (widget.restoreOnly)
                     Card(
                       shape: const RoundedRectangleBorder(
