@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import re
 import subprocess
 import time
@@ -11,6 +12,7 @@ import xml.etree.ElementTree as ET
 PACKAGE = "app.rememberyou.remember_you"
 WINDOW = "/data/local/tmp/remember-you-window.xml"
 BACKUP_FOLDER = "/sdcard/Download/RememberYouSmoke"
+BACKUP_PASSWORD = "FictionalBackupSmokePassword"
 
 
 def adb(*args, timeout=30):
@@ -70,7 +72,7 @@ def verify_scheduled_backup():
         tap(label)
     for index in range(2):
         tap("Backup password", edit_index=index)
-        adb("shell", "input", "text", "FictionalBackupSmokePassword")
+        adb("shell", "input", "text", BACKUP_PASSWORD)
     tap("Choose folder")
 
     # The fresh emulator opens its internal storage root for folder selection.
@@ -96,12 +98,40 @@ def verify_scheduled_backup():
             assert len(base64.b64decode(envelope["data"], validate=True)) > 16
             assert "BackupSmokeBread" not in contents
             print("Scheduled backup wrote an encrypted file to the chosen Android folder.")
-            return
+            return name
         time.sleep(2)
     raise AssertionError("The scheduled Android job did not produce a backup file")
 
 
+def verify_restore(filename):
+    # The generated file lives outside the app's private data directory.
+    assert adb("shell", "pm", "clear", PACKAGE).strip() == "Success"
+    launch()
+    for label in ("Get started", "Restore data", "Restore from a backup"):
+        tap(label)
+    # The file picker can reopen in the backup folder or show it in Recents.
+    try:
+        tap(filename)
+    except AssertionError:
+        tap("Show roots")
+        tap("Downloads")
+        tap("RememberYouSmoke")
+        tap(filename)
+    visible_node("Unlock backup")
+    tap("Backup password", edit_index=0)
+    adb("shell", "input", "text", BACKUP_PASSWORD)
+    tap("Restore")
+    visible_node("2 things left to do")
+    open_shopping()
+    visible_node("BackupSmokeBread")
+    print("Restored the scheduled file in a fresh app workspace.")
+
+
 def main():
+    if os.environ.get("GITHUB_ACTIONS") != "true" or adb(
+        "shell", "getprop", "ro.kernel.qemu"
+    ).strip() != "1":
+        raise RuntimeError("This smoke test needs a disposable GitHub Actions emulator.")
     launch()
     for label in ("Get started", "Just for me", "Next", "Next", "Go to my home"):
         tap(label)
@@ -130,7 +160,7 @@ def main():
     visible_node("BackupSmokeBread")
     print("Personal setup, Christmas checklist and shopping persistence passed.")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    verify_scheduled_backup()
+    verify_restore(verify_scheduled_backup())
 
 
 if __name__ == "__main__":
