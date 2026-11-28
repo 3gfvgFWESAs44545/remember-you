@@ -96,5 +96,5 @@ jobs:
           python3 tool/android_smoke_test.py create "$backup"
           adb emu kill
           wait "$emulator_pid" || true
-          start_emulator swangle
+          start_emulator swiftshader
           python3 tool/android_smoke_test.py restore "$backup"

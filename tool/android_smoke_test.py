@@ -58,8 +58,8 @@ def tap(label, *, edit_index=None):
     print(f"Tapped {label}", flush=True)
 
 
-def launch():
-    print(adb("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity", timeout=90))
+def launch(*extras):
+    print(adb("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity", *extras, timeout=90))
 
 
 def open_shopping():
@@ -107,7 +107,8 @@ def verify_scheduled_backup():
 
 def verify_restore(backup):
     adb("push", str(backup), f"/sdcard/Download/{backup.name}")
-    launch()
+    # Use software rendering on the hosted emulator. The APK is unchanged.
+    launch("--ez", "enable-impeller", "false", "--ez", "enable-software-rendering", "true")
     for label in ("Get started", "Restore data", "Restore from a backup"):
         tap(label)
     # The file picker can reopen in the backup folder or show it in Recents.
