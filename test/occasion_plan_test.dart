@@ -230,7 +230,10 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
       await tester.pumpAndSettle();
       expect(find.text('Our Anniversary'), findsOneWidget);
-      expect(find.text('A later occasion'), findsNothing);
+      await tester.scrollUntilVisible(find.text('A later occasion'), 220);
+      expect(find.text('A later occasion'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text("Emma's birthday"), -220);
+      await tester.pumpAndSettle();
       await tester.tap(find.text("Emma's birthday"));
       await tester.pumpAndSettle();
       expect(find.text('Birthday plan'), findsOneWidget);

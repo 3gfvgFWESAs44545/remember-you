@@ -20,11 +20,15 @@ class ShoppingPage extends StatefulWidget {
     required this.database,
     this.title = 'Shopping List',
     this.onSync,
+    this.addOnOpen = false,
+    this.showAddButton = true,
   });
 
   final ShoppingDatabase database;
   final String title;
   final Future<void> Function()? onSync;
+  final bool addOnOpen;
+  final bool showAddButton;
 
   @override
   State<ShoppingPage> createState() => _ShoppingPageState();
@@ -41,6 +45,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.addOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _addItem();
+      });
+    }
     _sharedChanges = widget.database.sharedUpdates.listen((_) {
       if (mounted) _reload();
     });
@@ -410,12 +419,14 @@ class _ShoppingPageState extends State<ShoppingPage> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _saving ? null : _addItem,
-        tooltip: 'Add item',
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: !widget.showAddButton
+          ? null
+          : FloatingActionButton(
+              onPressed: _saving ? null : _addItem,
+              tooltip: 'Add item',
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add),
+            ),
       body: FutureBuilder(
         future: _shopping,
         builder: (context, snapshot) {

@@ -11,11 +11,12 @@ Check off an item when its stated verification is complete.
 
 - [x] **Source repository** — Confirmed `remember-you` is private and has the initial project README on `main`. [GitHub repository](https://github.com/3gfvgFWESAs44545/remember-you)
 - [x] **Source handoff** — Published the verified 78-file Flutter source snapshot on the private [`app-source` branch](https://github.com/3gfvgFWESAs44545/remember-you/tree/app-source) for review.
-- [x] **Personal setup** — Welcome, no-login setup, people and occasion selection, and optional list tools. Records save locally in SQLite through Drift.
+- [x] **Personal setup** — Welcome, no-login setup, people and occasion selection. Records save locally in SQLite through Drift.
 - [x] **Short-screen setup** — Added a scroll indicator and verified that all personal setup steps can be completed at 320 × 500. Each new step starts at the top.
 - [x] **Household onboarding design** — Reviewed the six setup screens at 390 × 844 and completed the flow with a fictional repository. Occasion choices follow the concept’s order, with Birthdays and Anniversary ahead of the optional Mother’s Day and Father’s Day presets.
 - [x] **Home and Occasions** — Watercolor dashboard, compact Christmas feature, upcoming dates and progress, and tappable occasion and birthday checklists. A phone-sized Chrome check confirmed that completing a Christmas task moves it to Done and updates the Home count.
-- [x] **Add controls** — Shopping, planning lists and occasion checklists use a round **+** with an accessible action label. Flutter tests cover opening and using the shopping and checklist add controls.
+- [x] **Bottom navigation and Quick add** — Home, Occasions, Quick add, Shopping and Settings stay available throughout the app. Settings opens People, Life Admin and Gifts. Quick add opens the item, gift, person, occasion or renewal form.
+- [x] **Illustrated occasion presets** — Home and occasion plans show artwork for Christmas, Easter, birthdays, anniversaries and popular holidays. The occasion picker prefills dates and recurrence for presets including St Patrick’s Day, Bonfire Night, Boxing Day and US Thanksgiving.
 - [x] **Family dates on Home** — Added a sample birthday and anniversary through setup in phone-sized Chrome. Both appeared below the Christmas feature, displayed their date status, and opened their own checklists from Home.
 - [x] **People and Gifts** — Person profiles, gift ideas by recipient, searchable gifts, and yearly gift history. Automated tests verify private surprises stay on the original device during simulated sync.
 - [x] **Recipient gift ideas** — Verified in phone-sized Chrome that the round **+** adds a gift for the selected person and that the saved card shows its **Private surprise** label.
@@ -27,16 +28,16 @@ Check off an item when its stated verification is complete.
 - [x] **Life Admin design** — Verified the compact overview and policy comparison in a phone-sized browser. Recording a sample renewal advanced the date by a year and retained the previous provider and cost.
 - [x] **Life Admin on Android** — In the dev.2 APK on Android 14, a car insurance renewal advanced from November 28, 2026 to November 28, 2027. The detail screen showed the updated provider and amount alongside the previous policy.
 - [x] **Personal backup and restore** — Verified in a phone-sized Chrome preview that the app downloads an encrypted backup, rejects a wrong password, and restores the same file into a fresh browser profile with the test person intact. Restore errors stay visible until retry, verified in Chrome and a Flutter widget test. Automated tests cover record links, private records, shopping details, renewal history, and rollback of invalid imports.
-- [x] **Backup preferences** — Personal backups preserve which tools are shown in Lists. The restore code accepts older backups without those preferences.
+- [x] **Backup compatibility** — Personal backups retain legacy list tool preferences for compatibility with earlier builds. Restore also accepts backups without those preferences.
 - [x] **Android restore safeguards** — The dev.2 APK rejected an incorrect password on Android 14. A retry with the correct password reached the empty-workspace check and preserved the existing shopping data.
 - [x] **Restore during setup** — The illustrated Restore screen offers GitHub household restore and encrypted personal-file restore. A 390 × 844 widget check verified that both choices are visible and **Start fresh instead** returns to setup.
 - [x] **Household groundwork** — Separate offline workspaces, member and invite screens, and GitHub sync with a session token. Simulated two-workspace tests cover changes made offline, checklist progress, renewals, and privacy.
 - [x] **Household repository check** — Sync checks that the target is private and active. A regression test verifies that the development repository is rejected before any household data is read or written, even after a rename.
 - [x] **Household settings design** — Verified the concept’s Members, Invite, Household space and Sync layout at phone size. A fictional household opened Members and Invites offline, and the screen indicated that repository privacy would be checked on sync.
-- [x] **Web build and tests** — The Flutter web build succeeded on 27 November 2026, and all 46 unit and widget tests passed. Analysis of `lib` and `test` reported no errors or warnings. The preview SDK still reports informational Material import deprecations.
+- [x] **Web build and tests** — All 50 unit and widget tests pass, including the persistent dock, quick-add forms and holiday dates. Analysis of `lib` and `test` reported no errors or warnings. The preview SDK still reports informational Material import deprecations.
 - [x] **Offline web preview** — With the local preview server stopped and Chrome offline, reloaded the app, added a sample person and reloaded again. Both the original and offline records were still present.
 - [x] **Wi-Fi preview server** — Verified that the Windows LAN server serves the app at the computer’s private HTTP address. Phone-sized Chrome completed setup and retained a sample person after reloading that address. Reachability from a physical phone depends on the network and Windows firewall.
-- [x] **Phone-sized design and navigation review** — Reviewed onboarding, Home, occasion plans, People and gift ideas, Lists, household settings, and backup and restore. The latest Chrome check opened People and Shopping, and verified that hiding Life Admin from Lists persisted after reload.
+- [x] **Phone-sized design and navigation review** — Reviewed onboarding, Home, occasion plans, People and gift ideas, household settings, and backup and restore. Flutter checks the new dock and preset picker at 390 × 844.
 
 ### Next
 
@@ -79,9 +80,9 @@ Cancelling a change from the three-day schedule to weekly in the native folder p
 
 The browser preview supports personal onboarding and saves records locally
 through Drift. People, Occasions, Gifts, Shopping List, and Life Admin can
-be used without signing in. Home shows birthdays and occasions for the next
-90 days, including progress on occasion checklists. Life Admin reminders
-appear according to their chosen lead time. Tap a birthday or occasion to
+be used without signing in. Home shows the next birthday for each person,
+open occasions and incomplete renewals ordered by date. Occasion cards include
+checklist and gift progress. Tap a birthday or occasion to
 open its checklist. A birthday plan shows gifts for the upcoming birthday,
 keeps earlier gifts in its history and opens the person’s profile from the
 person icon. Christmas includes an optional starter checklist.
@@ -94,7 +95,7 @@ When you record a renewal, confirm the provider, amount, reference, link and
 notes. The app keeps the earlier details in history and proposes an editable
 future date for recurring renewals. Shopping
 List supports quantities, notes, aisle view, undo, and a searchable catalogue.
-Tap **+** to add an item. Select a suggested past item as you type to reuse
+Tap **+ → Shopping list item** to add an item. Select a suggested past item as you type to reuse
 its saved aisle, quantity and notes.
 Use the pencil on the list or catalogue to change a name, aisle, quantity
 or note. Editing keeps the item’s collected status. Open **Collected** to
@@ -151,12 +152,12 @@ browser uses the in-app Coming up list.
 
 ### Back up your personal data in the browser
 
-On localhost or HTTPS, open **More → Backup and restore** from personal Home.
+On localhost or HTTPS, open **Settings → Backup and restore** from personal Home.
 Use **On this device** to download a password-protected `.rybackup` file.
 On browsers that support **Choose another location**, you can save the same
 file directly to a local folder or a synced folder available on the device.
 The backup contains people, occasions, gift links, shopping, aisle order,
-the tools shown in Lists, and renewal history. The password is required to
+and renewal history. The password is required to
 restore the file.
 
 In a fresh browser profile, select **Get started → Restore data** on the setup
@@ -166,7 +167,8 @@ for its sync token.
 
 ### Schedule personal backups on Android
 
-Open **More → Backup and restore → Scheduled backups**. Choose **Every day**,
+Open **Settings → Backup and restore → Scheduled backups**. The dev.2 APK labels
+the menu **More**. Choose **Every day**,
 **Every 3 days** or **Weekly**, set a backup password and choose a writable
 folder. Google Drive or OneDrive can be chosen if the provider exposes a
 writable folder in Android’s picker. Android decides when to run each job
@@ -207,6 +209,29 @@ appears under the selected cadence.
 3. After 9 a.m. local time on the test date, check that Android posted the
    reminder for the test occasion. Record the device model, Android version,
    and actual delivery time. Android can defer delivery, so record any delay.
+
+### dev.3 phone test checklist
+
+1. On an existing install, export a personal backup to a folder outside the
+   app and keep the password before changing builds. If Android refuses the
+   update because the APK signatures differ, uninstall the old build only
+   after confirming the backup file is there. Install dev.3 and use
+   **Get started → Restore data → Restore from a backup**.
+2. In personal mode, add a person with an upcoming birthday and add Easter
+   from **+ → Occasion**. Check that Home shows the cake and Easter artwork
+   and that tapping either card opens its plan. Complete a task and confirm
+   that Home updates.
+3. Try each centre **+** action. Verify the bottom bar stays available on
+   People and Life Admin under **Settings**, on Shopping, and inside an
+   occasion plan. Add and collect a shopping item, then re-add it from
+   **Collected** and check its aisle and quantity.
+4. Try the [physical backup test](#verify-backups-on-a-physical-android-device)
+   and [phone reminder test](#verify-reminders-on-a-physical-android-device).
+   For cloud backup, record whether OneDrive or Google Drive appears in the
+   folder picker and whether a dated backup reaches that provider.
+
+For any issue, report the phone model, Android version, the steps taken, and
+what happened. A screenshot helps with visual layout issues.
 
 ## Run the browser preview
 

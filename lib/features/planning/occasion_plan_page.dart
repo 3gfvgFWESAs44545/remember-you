@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'occasion_art.dart';
 
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
@@ -359,8 +360,11 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       );
       final left = progress.left;
       final total = progress.total;
-      final isChristmas = title.trim().toLowerCase() == 'christmas';
-      final bannerText = birthday == null ? warmWhite : ink;
+      final art = birthday == null
+          ? OccasionArt.forRecord(record.fields)
+          : OccasionArt.birthday;
+      final isChristmas = art == OccasionArt.christmas;
+      const bannerText = warmWhite;
       return Scaffold(
         appBar: AppBar(
           title: Text(pageTitle),
@@ -409,18 +413,16 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
               children: [
                 FeatureBanner(
                   title: title,
-                  artwork: isChristmas ? 'assets/art/christmas-plan.png' : null,
+                  artwork: isChristmas
+                      ? 'assets/art/christmas-plan.png'
+                      : art.assetPath,
                   subtitle: date == null
                       ? ''
                       : MaterialLocalizations.of(context).formatFullDate(date),
-                  icon: birthday != null
-                      ? Icons.cake_outlined
-                      : isChristmas
-                      ? Icons.park_outlined
-                      : Icons.event_outlined,
-                  background: birthday == null ? plum : const Color(0xffffe4dc),
+                  icon: art.icon,
+                  background: art.color,
                   foreground: bannerText,
-                  artColor: birthday == null ? const Color(0xffd9bc89) : coral,
+                  artColor: const Color(0xffffd8ba),
                   footer: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -431,9 +433,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                             value: (total - left) / total,
                             minHeight: 5,
                             borderRadius: BorderRadius.circular(5),
-                            color: birthday == null
-                                ? const Color(0xffd9bc89)
-                                : coral,
+                            color: const Color(0xffffd8ba),
                             backgroundColor: bannerText.withValues(alpha: 0.2),
                             semanticsLabel:
                                 'Plan progress, ${total - left} of $total done',

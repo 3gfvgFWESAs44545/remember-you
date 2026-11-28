@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'occasion_art.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/design.dart';
@@ -101,6 +102,8 @@ class PlanningPage extends StatefulWidget {
     this.openPersonId,
     this.openBirthdayId,
     this.giftRecipient,
+    this.addOnOpen = false,
+    this.showAddButton = true,
   });
 
   final ShoppingDatabase database;
@@ -114,6 +117,8 @@ class PlanningPage extends StatefulWidget {
   final int? openPersonId;
   final int? openBirthdayId;
   final HouseholdRecord? giftRecipient;
+  final bool addOnOpen;
+  final bool showAddButton;
 
   @override
   State<PlanningPage> createState() => _PlanningPageState();
@@ -156,6 +161,11 @@ class _PlanningPageState extends State<PlanningPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.addOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _addRecord();
+      });
+    }
     _sharedChanges = widget.database.sharedUpdates.listen((_) {
       if (mounted) {
         setState(() {
@@ -326,6 +336,8 @@ class _PlanningPageState extends State<PlanningPage> {
       record?.fields ??
           {
             if (template != null) 'title': template,
+            if (widget.kind == RecordKind.occasions && template != null)
+              'occasionArt': OccasionArt.forTitle(template).name,
             if (recipient != null) ...{
               'person': recipient.fields['title']!,
               'personId': '${recipient.id}',
@@ -380,6 +392,78 @@ class _PlanningPageState extends State<PlanningPage> {
         );
       }),
     );
+  }
+
+  Future<void> _addRecord() async {
+    if (widget.kind != RecordKind.occasions) {
+      await _edit();
+      return;
+    }
+    final template = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: FractionallySizedBox(
+          heightFactor: .78,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text(
+                  'Add an occasion',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  key: const ValueKey('occasion-presets'),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.add_circle_outline),
+                      title: const Text('Custom occasion'),
+                      onTap: () => Navigator.pop(context, ''),
+                    ),
+                    for (final title in _templates)
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          leading: SizedBox(
+                            width: 64,
+                            height: 42,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: OccasionArtwork(
+                                art: OccasionArt.forTitle(title),
+                              ),
+                            ),
+                          ),
+                          title: Text(title),
+                          subtitle: Text(
+                            OccasionPreset.values
+                                    .where((preset) => preset.title == title)
+                                    .firstOrNull
+                                    ?.description ??
+                                'Choose a date',
+                          ),
+                          onTap: () => Navigator.pop(context, title),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted && template != null) {
+      await _edit(null, template.isEmpty ? null : template);
+    }
   }
 
   Future<Map<String, String>?> _showEditor(
@@ -1317,10 +1401,12 @@ class _PlanningPageState extends State<PlanningPage> {
       };
 
   Widget? _addButton() {
-    if (widget.openRenewalId != null || widget.openPersonId != null)
+    if (!widget.showAddButton ||
+        widget.openRenewalId != null ||
+        widget.openPersonId != null)
       return null;
     final button = FloatingActionButton(
-      onPressed: _saving ? null : () => _edit(),
+      onPressed: _saving ? null : _addRecord,
       tooltip: 'Add $_singular',
       shape: const CircleBorder(),
       child: const Icon(Icons.add),
@@ -1486,7 +1572,9 @@ class _PlanningPageState extends State<PlanningPage> {
                           : 'This renewal has been removed.',
                     ),
                   ),
-                if (detailId == null && sorted.isEmpty && _templates.isNotEmpty)
+                if (detailId == null &&
+                    sorted.isEmpty &&
+                    widget.kind == RecordKind.renewals)
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -1532,26 +1620,6 @@ class _PlanningPageState extends State<PlanningPage> {
                                   : null,
                             ),
                     ),
-                if (widget.kind == RecordKind.occasions && sorted.isNotEmpty)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final preset in OccasionPreset.values)
-                        if (!sorted.any(
-                          (record) =>
-                              record.fields['title']?.trim().toLowerCase() ==
-                              preset.title.toLowerCase(),
-                        ))
-                          ActionChip(
-                            avatar: const Icon(Icons.add, size: 16),
-                            label: Text('Add ${preset.title}'),
-                            onPressed: _saving
-                                ? null
-                                : () => _edit(null, preset.title),
-                          ),
-                    ],
-                  ),
               ],
             ),
           ),
@@ -1689,6 +1757,7 @@ class _RecordEditorState extends State<_RecordEditor> {
                     : field.choices.isNotEmpty
                     ? DropdownButtonFormField<String>(
                         initialValue: _values[field.key] ?? field.choices.first,
+                        isExpanded: true,
                         decoration: InputDecoration(
                           labelText: field.label,
                           helperText: _visibilityHint(field),
@@ -1698,7 +1767,10 @@ class _RecordEditorState extends State<_RecordEditor> {
                           for (final choice in field.choices)
                             DropdownMenuItem(
                               value: choice,
-                              child: Text(choice),
+                              child: Text(
+                                choice,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
                         onChanged: (value) {

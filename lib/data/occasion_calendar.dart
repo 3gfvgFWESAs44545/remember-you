@@ -6,7 +6,18 @@ enum OccasionPreset {
   christmas('Christmas', '25 December · yearly', 'Yearly'),
   easter('Easter', 'Western Easter Sunday · date varies', easterRecurrence),
   mothersDay('Mother’s Day', 'UK · Fourth Sunday of Lent', 'UK Mother’s Day'),
-  fathersDay('Father’s Day', 'UK · Third Sunday of June', 'UK Father’s Day');
+  fathersDay('Father’s Day', 'UK · Third Sunday of June', 'UK Father’s Day'),
+  newYear('New Year’s Day', '1 January · yearly', 'Yearly'),
+  valentines('Valentine’s Day', '14 February · yearly', 'Yearly'),
+  stPatricks('St Patrick’s Day', '17 March · yearly', 'Yearly'),
+  halloween('Halloween', '31 October · yearly', 'Yearly'),
+  bonfireNight('Bonfire Night', '5 November · yearly', 'Yearly'),
+  thanksgiving(
+    'Thanksgiving',
+    'US · Fourth Thursday of November',
+    'US Thanksgiving',
+  ),
+  boxingDay('Boxing Day', '26 December · yearly', 'Yearly');
 
   const OccasionPreset(this.title, this.description, this.recurrence);
 
@@ -16,7 +27,7 @@ enum OccasionPreset {
 
   static final calendarRules = Map<String, OccasionPreset>.unmodifiable({
     for (final preset in values)
-      if (preset != christmas) preset.recurrence: preset,
+      if (preset.recurrence != 'Yearly') preset.recurrence: preset,
   });
 
   DateTime inYear(int year) => switch (this) {
@@ -28,6 +39,17 @@ enum OccasionPreset {
       6,
       15 + (7 - DateTime(year, 6, 1).weekday) % 7,
     ),
+    newYear => DateTime(year, 1, 1),
+    valentines => DateTime(year, 2, 14),
+    stPatricks => DateTime(year, 3, 17),
+    halloween => DateTime(year, 10, 31),
+    bonfireNight => DateTime(year, 11, 5),
+    thanksgiving => DateTime(
+      year,
+      11,
+      22 + (DateTime.thursday - DateTime(year, 11, 1).weekday) % 7,
+    ),
+    boxingDay => DateTime(year, 12, 26),
   };
 
   DateTime nextDate(DateTime now) {

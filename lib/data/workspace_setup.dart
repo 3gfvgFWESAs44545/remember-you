@@ -40,6 +40,7 @@ Future<void> finishWorkspaceSetup(
     if (existing.contains(preset.title.toLowerCase())) continue;
     await database.saveRecord(RecordKind.occasions, {
       'title': preset.title,
+      'occasionArt': preset.name,
       'date': dateValue(preset.nextDate(now)),
       'recurrence': preset.recurrence,
       'lead': '30 days before',

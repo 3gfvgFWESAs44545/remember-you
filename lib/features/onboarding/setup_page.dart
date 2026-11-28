@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import '../planning/occasion_art.dart';
 
 import '../../app/design.dart';
-import '../../app/extra_tools_choices.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/workspace_setup.dart';
@@ -36,7 +36,6 @@ class _SetupPageState extends State<SetupPage> {
   String? _repository;
   final _presets = {OccasionPreset.christmas};
   DateTime? _anniversary;
-  ExtraTools _tools = allExtraTools;
   bool _saving = false;
 
   @override
@@ -94,7 +93,7 @@ class _SetupPageState extends State<SetupPage> {
       people: List.unmodifiable(_people),
       presets: Set.unmodifiable(_presets),
       anniversary: _anniversary,
-      tools: _tools,
+      tools: allExtraTools,
     ), _repository),
   );
 
@@ -471,22 +470,6 @@ class _SetupPageState extends State<SetupPage> {
                     ),
                     const SizedBox(height: 24),
                     _readySummary(),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Show in Lists',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Card(
-                      child: ExtraToolsChoices(
-                        tools: _tools,
-                        onChanged: _saving
-                            ? null
-                            : (tools) => setState(() => _tools = tools),
-                      ),
-                    ),
                   ],
                   _Step.welcome => const <Widget>[],
                 },
@@ -571,12 +554,10 @@ class _SetupPageState extends State<SetupPage> {
     clipBehavior: Clip.antiAlias,
     child: CheckboxListTile(
       activeColor: pine,
-      secondary: Icon(switch (preset) {
-        OccasionPreset.christmas => Icons.park_rounded,
-        OccasionPreset.easter => Icons.egg_outlined,
-        OccasionPreset.mothersDay => Icons.local_florist_outlined,
-        OccasionPreset.fathersDay => Icons.card_giftcard_outlined,
-      }, color: preset == OccasionPreset.christmas ? pine : coral),
+      secondary: Icon(
+        OccasionArt.forTitle(preset.title).icon,
+        color: preset == OccasionPreset.christmas ? pine : coral,
+      ),
       title: Text(
         preset.title,
         style: const TextStyle(fontWeight: FontWeight.w700),
