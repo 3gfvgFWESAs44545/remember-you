@@ -70,9 +70,8 @@ def verify_scheduled_backup():
         adb("shell", "input", "text", "FictionalBackupSmokePassword")
     tap("Choose folder")
 
-    # Open the local Downloads provider and grant access to a test subfolder.
-    tap("Show roots")
-    tap("Downloads")
+    # The fresh emulator opens its internal storage root for folder selection.
+    tap("Download")
     tap("RememberYouSmoke")
     tap("Use this folder")
     tap("Allow")
