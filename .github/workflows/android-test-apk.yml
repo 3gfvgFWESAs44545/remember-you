@@ -40,6 +40,8 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter test --no-pub
           flutter build apk --release --no-pub
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump resources build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-resources.txt"
+          grep -F 'drawable/remember_you_notification' "$RUNNER_TEMP/apk-resources.txt"
       - name: Keep the compiled candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
