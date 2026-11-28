@@ -1,5 +1,7 @@
 """Exercise a fresh Remember You installation on the CI Android emulator."""
 
+import base64
+import json
 import re
 import subprocess
 import time
@@ -8,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 PACKAGE = "app.rememberyou.remember_you"
 WINDOW = "/data/local/tmp/remember-you-window.xml"
+BACKUP_FOLDER = "/sdcard/Download/RememberYouSmoke"
 
 
 def adb(*args, timeout=30):
@@ -28,14 +31,14 @@ def visible_node(label, *, edit_index=None):
             nodes = fields[edit_index : edit_index + 1]
         for node in nodes:
             labels = [
-                value.strip()
+                value.strip().casefold()
                 for attribute in ("text", "content-desc", "hint")
                 for value in node.get(attribute, "").splitlines()
             ]
             bounds = re.fullmatch(
                 r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", "")
             )
-            if (edit_index is not None or label in labels) and bounds:
+            if (edit_index is not None or label.casefold() in labels) and bounds:
                 left, top, right, bottom = map(int, bounds.groups())
                 if left < right and top < bottom:
                     return (left + right) // 2, (top + bottom) // 2
@@ -56,6 +59,44 @@ def launch():
 def open_shopping():
     tap("Lists")
     tap("Shopping List")
+
+
+def verify_scheduled_backup():
+    adb("shell", "mkdir", "-p", BACKUP_FOLDER)
+    for label in ("More", "Backup and restore", "Scheduled backups", "Every day"):
+        tap(label)
+    for index in range(2):
+        tap("Backup password", edit_index=index)
+        adb("shell", "input", "text", "FictionalBackupSmokePassword")
+    tap("Choose folder")
+
+    # Open the local Downloads provider and grant access to a test subfolder.
+    tap("Show roots")
+    tap("Downloads")
+    tap("RememberYouSmoke")
+    tap("Use this folder")
+    tap("Allow")
+    visible_node("Waiting for the first backup")
+
+    # Exercise the real Android job without waiting for the daily interval.
+    adb("shell", "cmd", "jobscheduler", "run", "-f", PACKAGE, "7252")
+    for _ in range(45):
+        files = adb("shell", "ls", "-1", BACKUP_FOLDER).splitlines()
+        for name in files:
+            if not re.fullmatch(r"remember-you-[\d_-]+\.rybackup", name):
+                continue
+            contents = adb("shell", "cat", f"{BACKUP_FOLDER}/{name}")
+            try:
+                envelope = json.loads(contents)
+            except json.JSONDecodeError:
+                continue
+            assert envelope["format"] == "remember-you-personal-backup-1"
+            assert len(base64.b64decode(envelope["data"], validate=True)) > 16
+            assert "BackupSmokeBread" not in contents
+            print("Scheduled backup wrote an encrypted file to the chosen Android folder.")
+            return
+        time.sleep(2)
+    raise AssertionError("The scheduled Android job did not produce a backup file")
 
 
 def main():
@@ -86,6 +127,8 @@ def main():
     open_shopping()
     visible_node("BackupSmokeBread")
     print("Personal setup, Christmas checklist and shopping persistence passed.")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    verify_scheduled_backup()
 
 
 if __name__ == "__main__":
