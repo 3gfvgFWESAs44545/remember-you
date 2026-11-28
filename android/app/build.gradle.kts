@@ -37,6 +37,15 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    providers.environmentVariable("ANDROID_DEV_KEYSTORE_PATH").orNull?.let { path ->
+        signingConfigs.getByName("debug").apply {
+            storeFile = file(path)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
 }
 
 dependencies {

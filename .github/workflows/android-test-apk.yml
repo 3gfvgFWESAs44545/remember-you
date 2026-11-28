@@ -36,10 +36,24 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           bash tool/install_android_ci_sdk.sh 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - name: Test and build
+        env:
+          ANDROID_DEV_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEV_KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_DEV_KEYSTORE_BASE64:-}" ]]; then
+            echo 'The ANDROID_DEV_KEYSTORE_BASE64 repository secret is required.'
+            exit 1
+          fi
+          umask 077
+          export ANDROID_DEV_KEYSTORE_PATH="$RUNNER_TEMP/remember-you-dev.keystore"
+          trap 'rm -f -- "$ANDROID_DEV_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_DEV_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_DEV_KEYSTORE_PATH"
+          unset ANDROID_DEV_KEYSTORE_BASE64
           flutter pub get --enforce-lockfile
           flutter test --no-pub
           flutter build apk --release --no-pub
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-signers.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: d50664eba0b9a2f77c523e2ef34c66e6541f600a18e6ae36e7f77dbe91201bee' "$RUNNER_TEMP/apk-signers.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump resources build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-resources.txt"
           grep -F 'drawable/remember_you_notification' "$RUNNER_TEMP/apk-resources.txt"
       - name: Keep the compiled candidate
