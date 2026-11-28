@@ -118,6 +118,8 @@ class _RememberYouAppState extends State<RememberYouApp> {
   Future<void> _restorePersonal(BuildContext context) async {
     final restored = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
+        // The setup artwork uses a shader mask. Keep it live during this transition.
+        allowSnapshotting: false,
         builder: (_) => BackupPage(
           database: _database,
           restoreOnly: true,
