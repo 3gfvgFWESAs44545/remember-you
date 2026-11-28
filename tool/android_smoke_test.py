@@ -21,7 +21,7 @@ def adb(*args, timeout=30):
     return subprocess.check_output(["adb", *args], text=True, timeout=timeout)
 
 
-def visible_node(label, *, edit_index=None):
+def visible_node(label, *, edit_index=None, fail_on=()):
     for _ in range(10):
         try:
             # A failed Android dump can leave the previous screen's XML in place.
@@ -41,6 +41,9 @@ def visible_node(label, *, edit_index=None):
                 for attribute in ("text", "content-desc", "hint")
                 for value in node.get(attribute, "").splitlines()
             ]
+            for error in fail_on:
+                if error.casefold() in labels:
+                    raise AssertionError(f"Android restore reported: {error}")
             bounds = re.fullmatch(
                 r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", "")
             )
@@ -124,7 +127,13 @@ def verify_restore(backup):
     tap("Backup password", edit_index=0)
     adb("shell", "input", "text", BACKUP_PASSWORD)
     tap("Restore")
-    visible_node("2 things left to do")
+    visible_node(
+        "2 things left to do",
+        fail_on=(
+            "Could not restore this backup. Check the file and password.",
+            "Restore needs an empty personal workspace. Your current data is safe.",
+        ),
+    )
     open_shopping()
     visible_node("BackupSmokeBread")
     print("Restored the scheduled file in a fresh app workspace.")

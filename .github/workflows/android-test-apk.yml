@@ -94,6 +94,19 @@ jobs:
           backup="$RUNNER_TEMP/remember-you-restore-smoke.rybackup"
           start_emulator swiftshader
           python3 tool/android_smoke_test.py create "$backup"
+          node --input-type=commonjs - "$backup" <<'NODE'
+          const { readFileSync } = require('node:fs');
+          const { createDecipheriv, pbkdf2Sync } = require('node:crypto');
+          const envelope = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          const key = pbkdf2Sync('FictionalBackupSmokePassword', Buffer.from(envelope.salt, 'base64'), 600000, 32, 'sha256');
+          const ciphertext = Buffer.from(envelope.data, 'base64');
+          const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.nonce, 'base64'));
+          decipher.setAAD(Buffer.from(envelope.format));
+          decipher.setAuthTag(ciphertext.subarray(-16));
+          const payload = JSON.parse(Buffer.concat([decipher.update(ciphertext.subarray(0, -16)), decipher.final()]));
+          if (!payload.items.some((row) => row.name === 'BackupSmokeBread')) throw Error('Scheduled backup lacked the test shopping item');
+          console.log('The scheduled file authenticated and decrypted with the test password.');
+          NODE
           adb emu kill
           wait "$emulator_pid" || true
           start_emulator swiftshader
