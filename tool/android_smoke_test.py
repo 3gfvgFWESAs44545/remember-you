@@ -20,6 +20,8 @@ def adb(*args, timeout=30):
 def visible_node(label, *, edit_index=None):
     for _ in range(10):
         try:
+            # A failed Android dump can leave the previous screen's XML in place.
+            adb("shell", "rm", "-f", WINDOW)
             adb("shell", "uiautomator", "dump", WINDOW)
             root = ET.fromstring(adb("shell", "cat", WINDOW))
         except (subprocess.SubprocessError, ET.ParseError):
@@ -59,6 +61,7 @@ def launch():
 def open_shopping():
     tap("Lists")
     tap("Shopping List")
+    visible_node("Add item")
 
 
 def verify_scheduled_backup():
