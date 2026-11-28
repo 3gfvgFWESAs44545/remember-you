@@ -28,6 +28,7 @@ Check off an item when its stated verification is complete.
 - [x] **Life Admin on Android** — In the dev.2 APK on Android 14, a car insurance renewal advanced from November 28, 2026 to November 28, 2027. The detail screen showed the updated provider and amount alongside the previous policy.
 - [x] **Personal backup and restore** — Verified in a phone-sized Chrome preview that the app downloads an encrypted backup, rejects a wrong password, and restores the same file into a fresh browser profile with the test person intact. Restore errors stay visible until retry, verified in Chrome and a Flutter widget test. Automated tests cover record links, private records, shopping details, renewal history, and rollback of invalid imports.
 - [x] **Backup preferences** — Personal backups preserve which tools are shown in Lists. The restore code accepts older backups without those preferences.
+- [x] **Android restore safeguards** — The dev.2 APK rejected an incorrect password on Android 14. A retry with the correct password reached the empty-workspace check and preserved the existing shopping data.
 - [x] **Restore during setup** — The illustrated Restore screen offers GitHub household restore and encrypted personal-file restore. A 390 × 844 widget check verified that both choices are visible and **Start fresh instead** returns to setup.
 - [x] **Household groundwork** — Separate offline workspaces, member and invite screens, and GitHub sync with a session token. Simulated two-workspace tests cover changes made offline, checklist progress, renewals, and privacy.
 - [x] **Household repository check** — Sync checks that the target is private and active. A regression test verifies that the development repository is rejected before any household data is read or written, even after a rename.
@@ -40,6 +41,8 @@ Check off an item when its stated verification is complete.
 ### Next
 
 The Android QA image has the system file picker but has neither the Play Store nor a Google Drive or OneDrive document provider. Cloud-folder verification needs a device that exposes a writable provider in Android’s folder picker.
+
+Cancelling a change from the three-day schedule to weekly in the native folder picker preserved the three-day interval in both Android JobScheduler and the dev.2 backup settings after reopening the app.
 
 - [ ] **Backup destinations** — The browser download and import round trip passed. An isolated Chrome check verified alternate-save cancellation and writing an encrypted backup to a real browser file handle supplied by a test picker. On Android 14, the dev.2 native save picker wrote an encrypted backup to a local folder. The exact file authenticated and contained the test occasion. The published dev.2 APK restored that file through the welcome screen in an empty emulator workspace and recovered Christmas. Save to a cloud folder exposed by the device still needs verification.
 - [ ] **Scheduled Android backups** — An Android 14 emulator granted folder access, saved a daily schedule, and wrote an encrypted backup to the chosen local folder when Android JobScheduler was triggered. The widget test also covers cadence selection, status and stopping. A Flutter widget test also verifies that the Android restore screen imports a payload supplied by the mocked native picker and decryptor. The exact scheduled file authenticated and decrypted independently. The hosted emulator crashed during restore. A separate Windows-hosted Android 14 emulator successfully restored the exact scheduled file through the welcome screen, recovering the shopping item and Christmas checklist progress. On the Windows-hosted Android 14 emulator, Android ran the first daily backup while dev.2 was in the background, without a forced job. The file authenticated and contained the test occasion. Android retained the daily registration after reboot. The native JobScheduler registered the three-day and weekly intervals, and turning the schedule off removed its job. Multi-day execution and cloud-provider folders still need verification.
@@ -189,6 +192,21 @@ second device, Android user profile, or an otherwise empty personal workspace.
    if the provider exposes it in Android's folder picker.
 4. Restore a scheduled file into an empty workspace and compare its records
    with those on the source installation. Turn off the schedule when done.
+
+For the cloud check, confirm the dated file also appears in the provider’s own
+app or on a second device. Record the provider and the time it appeared. To
+verify a recurring run, leave the schedule enabled until a second dated file
+appears under the selected cadence.
+
+### Verify reminders on a physical Android device
+
+1. In the dev.2 APK, add a one-off test occasion for tomorrow and set **Remind
+   me** to **On the day**.
+2. Turn on **Phone reminders** in app settings, grant Android notification
+   permission, and leave the app in the background.
+3. After 9 a.m. local time on the test date, check that Android posted the
+   reminder for the test occasion. Record the device model, Android version,
+   and actual delivery time. Android can defer delivery, so record any delay.
 
 ## Run the browser preview
 
