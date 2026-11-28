@@ -7,12 +7,13 @@ on:
     paths:
       - .github/workflows/android-test-apk.yml
       - tool/android_smoke_test.py
+      - tool/install_android_ci_sdk.sh
 
 permissions:
   contents: read
 
 jobs:
-  build-and-smoke-test:
+  build-apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -32,18 +33,7 @@ jobs:
           git -C "$RUNNER_TEMP/flutter" checkout --detach 3.50.0
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = ab2912035e160d9cad6306df307576da6128ebdb
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-          sdk_root="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          sdk_manager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -1 || true)"
-          if [[ -z "$sdk_manager" ]]; then
-            archive="$RUNNER_TEMP/android-tools.zip"
-            curl --fail --location --silent --show-error https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o "$archive"
-            echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  $archive" | sha256sum --check
-            unzip -q "$archive" -d "$RUNNER_TEMP/android-tools"
-            sdk_manager="$RUNNER_TEMP/android-tools/cmdline-tools/bin/sdkmanager"
-          fi
-          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
-          printf '%s\n' "$(dirname "$sdk_manager")" "$sdk_root/emulator" "$sdk_root/platform-tools" >> "$GITHUB_PATH"
-          "$sdk_manager" --sdk_root="$sdk_root" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          bash tool/install_android_ci_sdk.sh 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - name: Test and build
         run: |
           flutter pub get --enforce-lockfile
@@ -56,11 +46,25 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 7
+  android-smoke-test:
+    needs: build-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Download the compiled candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --name remember-you-test-apk --dir "$RUNNER_TEMP/apk"
+      - name: Install the Android emulator
+        run: bash tool/install_android_ci_sdk.sh 'emulator' 'platform-tools' 'system-images;android-34;default;x86_64'
       - name: Verify installation and local workflows
         shell: bash
         run: |
           image='system-images;android-34;default;x86_64'
-          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' 'platform-tools' "$image"
           df -h "$RUNNER_TEMP"
           echo 'KERNEL=="kvm", MODE="0666", GROUP="kvm"' | sudo tee /etc/udev/rules.d/99-remember-you-kvm.rules
           sudo udevadm control --reload-rules
@@ -84,5 +88,5 @@ jobs:
           [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
-          adb install build/app/outputs/flutter-apk/app-release.apk
+          adb install "$RUNNER_TEMP/apk/app-release.apk"
           python3 tool/android_smoke_test.py
