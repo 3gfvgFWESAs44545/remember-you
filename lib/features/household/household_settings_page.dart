@@ -107,7 +107,7 @@ class HouseholdSettingsPage extends StatelessWidget {
                               sync.failed
                                   ? 'Last sync failed. Your offline records are available.'
                                   : lastSynced == null
-                                  ? 'No successful sync this session'
+                                  ? 'No successful sync recorded'
                                   : 'Last synced ${localizations.formatShortDate(lastSynced)} at ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(lastSynced))}',
                             ),
                             trailing: sync.syncing

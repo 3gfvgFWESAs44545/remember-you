@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
 import '../household/household_shopping_page.dart';
+import 'backup_status.dart';
 import 'backup_platform.dart' if (dart.library.js_interop) 'backup_web.dart';
 
 export 'backup_platform.dart'
@@ -16,11 +17,13 @@ class BackupPage extends StatefulWidget {
     super.key,
     required this.database,
     this.restoreOnly = false,
+    this.startBackup = false,
     this.onRestoreHousehold,
   });
 
   final ShoppingDatabase database;
   final bool restoreOnly;
+  final bool startBackup;
   final Future<void> Function(String repository)? onRestoreHousehold;
 
   @override
@@ -42,6 +45,11 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
     if (!widget.restoreOnly && scheduledBackupAvailable) {
       WidgetsBinding.instance.addObserver(this);
       _loadSchedule();
+    }
+    if (!widget.restoreOnly && widget.startBackup) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _run(_BackupAction.download);
+      });
     }
   }
 
@@ -184,11 +192,7 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
         if (!mounted) return;
         if (action == _BackupAction.download) {
           if (await downloadBackup(contents)) {
-            _message(
-              scheduledBackupAvailable
-                  ? 'Encrypted backup saved.'
-                  : 'Encrypted backup download started.',
-            );
+            await _recordBackup(downloadStarted: !scheduledBackupAvailable);
           }
         } else {
           await _chooseLocation(contents);
@@ -243,12 +247,31 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
     if (pick != null) {
       switch (await pick) {
         case true:
-          _message('Encrypted backup saved.');
+          await _recordBackup(downloadStarted: false);
         case null:
           _message('Could not save the backup. Try again.');
         case false:
           break;
       }
+    }
+  }
+
+  Future<void> _recordBackup({required bool downloadStarted}) async {
+    var message = downloadStarted
+        ? 'Encrypted backup download started.'
+        : 'Encrypted backup saved.';
+    try {
+      await widget.database.writeSetting(
+        downloadStarted ? lastBackupDownloadKey : lastBackupSavedKey,
+        DateTime.now().toUtc().toIso8601String(),
+      );
+    } catch (_) {
+      message = '$message The backup time could not be recorded.';
+    }
+    _message(message);
+    if (mounted && widget.startBackup) {
+      setState(() => _working = false);
+      Navigator.pop(context);
     }
   }
 

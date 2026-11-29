@@ -209,6 +209,32 @@ void main() {
     expect(frozen.notes, 'Gluten free');
   });
 
+  testWidgets('collecting an item offers Undo for about ten seconds', (
+    tester,
+  ) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.addItem('Chips', 'Treats & Snacks', '', '');
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: ShoppingPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Chips'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Chips collected'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 9));
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Undo'), findsNothing);
+    expect((await database.loadItems()).single.checked, isTrue);
+  });
+
   testWidgets('confirmed catalogue deletion removes the past item', (
     tester,
   ) async {

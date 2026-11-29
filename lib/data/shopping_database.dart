@@ -14,6 +14,8 @@ part 'shared_planning.dart';
 part 'personal_backup.dart';
 part 'debug_data.dart';
 
+const lastHouseholdSyncKey = 'lastSuccessfulHouseholdSyncAt';
+
 typedef ShoppingItem = ({
   int id,
   String name,

@@ -72,7 +72,7 @@ def open_shopping():
 
 def verify_scheduled_backup():
     adb("shell", "mkdir", "-p", BACKUP_FOLDER)
-    for label in ("Settings", "Backup and restore", "Scheduled backups", "Every day"):
+    for label in ("More", "Settings", "Sync & backup", "Backup and restore", "Scheduled backups", "Every day"):
         tap(label)
     for index in range(2):
         tap("Backup password", edit_index=index)
@@ -113,7 +113,7 @@ def verify_restore(backup):
     for label in ("Get started", "Just for me", "Next", "Christmas", "Next", "Go to my home"):
         tap(label)
     visible_node("Nothing coming up yet")
-    for label in ("Settings", "Backup and restore", "Restore from a backup"):
+    for label in ("More", "Settings", "Sync & backup", "Backup and restore", "Restore from a backup"):
         tap(label)
     # The file picker can reopen in the backup folder or show it in Recents.
     try:

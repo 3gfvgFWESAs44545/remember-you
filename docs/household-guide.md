@@ -12,11 +12,11 @@ Each member needs their own GitHub account. One person owns the household reposi
 
 ## 1. Create the household on the owner’s phone
 
-1. Open Remember You and choose **Get started → With my household**. If you’ve already set up personal mode, open **Settings → Personal mode → Open household**.
+1. Open Remember You and choose **Get started → With my household**. If you’ve already set up personal mode, open **More → Settings → Personal mode → Open household**.
 2. Tap **Create a private repository**. Name it something you’ll recognise, such as remember-you-household.
 3. Enter your own GitHub access token. Expand **How do I get an access token?** for a direct link and instructions.
 4. During onboarding, leave **Use this token for the first sync** selected if you want Remember You to reuse your token for that one sync. Tap **Create private repository**. The app fills in the household address.
-5. Choose **Set up a new household**, add any people and occasions you want, and go to Home. If you started from Settings, open the household and use **Sync now**. You can also sync manually later from **Settings → Household settings**.
+5. Choose **Set up a new household**, add any people and occasions you want, and go to Home. If you started from Settings, open the household and use **Sync now**. You can also sync manually later from **More → Settings → Sync & backup**.
 6. In **Household settings**, look for **Private at last sync** and the last sync time. If the automatic first sync needs a different token, use the sync prompt to enter one with access to the repository’s contents.
 
 <img src="screenshots/household-create.png" width="290" alt="Create a private repository and optionally reuse the token for first sync">
@@ -29,7 +29,7 @@ A classic token with **repo** scope can access other repositories your account c
 
 ## 2. Invite a member from the app
 
-1. On the owner’s phone, open **Settings → Household settings → Invite a household member**.
+1. On the owner’s phone, open **More → Settings → Household settings → Invite a household member**.
 2. Tap **Invite with GitHub username**. Enter the other person’s username and your GitHub access token, then tap **Send invitation**. The recipient gets write access after accepting, so they can sync their own changes.
 3. Tap **Copy joining instructions** and send the copied text to your partner. It includes the GitHub acceptance link and the household address. **Copy address only** copies the short address.
 4. If the app’s invitation request fails, use **Open GitHub Collaborators** on the same screen to manage access on GitHub.

@@ -127,7 +127,7 @@ class HouseholdWorkspace extends StatefulWidget {
 
 class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
   late final _database = ShoppingDatabase.household(widget.repository);
-  late Future<void> _ready = _database.initialize();
+  late Future<void> _ready = _openDatabase();
   String? _automaticToken;
   Timer? _automaticTimer;
   Future<bool>? _activeSync;
@@ -139,6 +139,14 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
     syncing: false,
     failed: false,
   ));
+
+  Future<void> _openDatabase() async {
+    await _database.initialize();
+    final stored = await _database.readSetting(lastHouseholdSyncKey);
+    if (mounted && stored != null) {
+      _publishSyncStatus(lastSynced: DateTime.tryParse(stored)?.toLocal());
+    }
+  }
 
   @override
   void dispose() {
@@ -192,7 +200,11 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
   }
 
   Future<void> _synchronise() async {
-    if (_promptingSync) return;
+    if (_promptingSync || _activeSync != null) return;
+    if (_automaticToken case final token?) {
+      if (!await _runSync(token) && mounted) _stopAutomaticSync();
+      return;
+    }
     _promptingSync = true;
     try {
       final settings = await showDialog<({String token, bool automatic})>(
@@ -283,7 +295,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
           body: Center(
             child: OutlinedButton(
               onPressed: () => setState(() {
-                _ready = _database.initialize();
+                _ready = _openDatabase();
               }),
               child: const Text('Could not open this list. Retry'),
             ),

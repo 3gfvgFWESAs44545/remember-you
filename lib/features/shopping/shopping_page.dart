@@ -375,13 +375,54 @@ class _ShoppingPageState extends State<ShoppingPage> {
       saved = true;
     }, sound: 'collect');
     if (!mounted || !saved) return;
+    const undoDuration = Duration(seconds: 10);
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
+      ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text('${item.name} collected'),
+          duration: undoDuration,
+          persist: false,
+          backgroundColor: pine,
+          content: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 1, end: 0),
+            duration: undoDuration,
+            child: Text(
+              '${item.name} collected',
+              style: const TextStyle(color: warmWhite),
+            ),
+            builder: (context, remaining, label) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                label!,
+                const SizedBox(height: 7),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: SizedBox(
+                    height: 3,
+                    width: double.infinity,
+                    child: ColoredBox(
+                      color: const Color(0x33ffffff),
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: remaining,
+                        child: const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xffb7dbc8), Color(0xffefd6a4)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           action: SnackBarAction(
             label: 'Undo',
+            textColor: warmWhite,
             onPressed: () =>
                 _save(() => widget.database.setChecked(item.id, false)),
           ),

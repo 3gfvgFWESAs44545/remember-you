@@ -17,6 +17,9 @@ import '../planning/life_admin_artwork.dart';
 import '../planning/reminder_notifications.dart';
 import '../planning/notification_settings_page.dart';
 import '../recommendations/recommendations_page.dart';
+import '../settings/dock_editor_page.dart';
+import '../settings/more_page.dart';
+import '../settings/sync_settings_page.dart';
 import '../shopping/shopping_page.dart';
 
 enum Area {
@@ -54,6 +57,12 @@ enum Area {
     'Recommendations',
     'Save suggestions from friends.',
     Icons.movie_outlined,
+    Color(0xffe6eee7),
+  ),
+  more(
+    'More',
+    'Open your other areas and lists.',
+    Icons.grid_view_rounded,
     Color(0xffe6eee7),
   );
 
@@ -109,6 +118,7 @@ class _HomePageState extends State<HomePage> {
   bool _syncing = false;
   final _sectionNavigator = GlobalKey<NavigatorState>();
   Area? _activeArea;
+  List<DockDestination> _dock = defaultDock;
   final _homeChanges = ValueNotifier(0);
   bool get _household => widget.householdRepository != null;
   StreamSubscription<void>? _sharedChanges;
@@ -116,6 +126,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_refreshDock());
     if (_household) {
       _sharedChanges = widget.database.sharedUpdates.listen((_) {
         if (!mounted) return;
@@ -260,6 +271,15 @@ class _HomePageState extends State<HomePage> {
             database: widget.database,
             addOnOpen: add,
           ),
+          Area.more => MorePage(
+            database: widget.database,
+            openPeople: () => _open(Area.people),
+            openGifts: () => _open(Area.gifts),
+            openLifeAdmin: () => _open(Area.admin),
+            openRecommendations: () => _open(Area.recommendations),
+            editOptionalLists: _showOptionalLists,
+            openSettings: _showAppSettings,
+          ),
           _ => PlanningPage(
             database: widget.database,
             kind: switch (area) {
@@ -267,9 +287,9 @@ class _HomePageState extends State<HomePage> {
               Area.occasions => RecordKind.occasions,
               Area.gifts => RecordKind.gifts,
               Area.admin => RecordKind.renewals,
-              Area.shopping || Area.recommendations => throw StateError(
-                'This area opens its own page',
-              ),
+              Area.shopping ||
+              Area.recommendations ||
+              Area.more => throw StateError('This area opens its own page'),
             },
             title: area.title,
             icon: area.icon,
@@ -301,13 +321,82 @@ class _HomePageState extends State<HomePage> {
     if (area != null) unawaited(_open(area));
   }
 
-  Future<void> _showActions({required bool adding}) async {
-    if (adding) ScaffoldMessenger.of(context).clearSnackBars();
+  Future<void> _refreshDock() async {
+    try {
+      final layout = await loadDock(
+        widget.database,
+        recommendationsEnabled: await widget.database.recommendationsEnabled(),
+      );
+      if (mounted) setState(() => _dock = layout);
+    } catch (_) {
+      // Keep the available dock when local preference storage is unavailable.
+    }
+  }
+
+  Future<void> _editDock() async {
+    try {
+      final enabled = await widget.database.recommendationsEnabled();
+      if (!mounted) return;
+      final layout = await _sectionNavigator.currentState!
+          .push<List<DockDestination>>(
+            MaterialPageRoute(
+              builder: (_) => DockEditorPage(
+                layout: _dock,
+                recommendationsEnabled: enabled,
+              ),
+            ),
+          );
+      if (!mounted || layout == null) return;
+      await saveDock(widget.database, layout);
+      if (mounted) setState(() => _dock = layout);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not change bottom navigation.')),
+        );
+      }
+    }
+  }
+
+  DockDestination get _dockSelection {
+    final active = switch (_activeArea) {
+      null => DockDestination.home,
+      Area.occasions => DockDestination.occasions,
+      Area.shopping => DockDestination.shopping,
+      Area.more => DockDestination.more,
+      Area.people => DockDestination.people,
+      Area.gifts => DockDestination.gifts,
+      Area.admin => DockDestination.lifeAdmin,
+      Area.recommendations => DockDestination.recommendations,
+    };
+    return _dock.contains(active) ? active : DockDestination.more;
+  }
+
+  void _selectDock(DockDestination destination) {
+    if (destination == DockDestination.add) {
+      unawaited(_showQuickAdd());
+      return;
+    }
+    _select(switch (destination) {
+      DockDestination.home => null,
+      DockDestination.occasions => Area.occasions,
+      DockDestination.shopping => Area.shopping,
+      DockDestination.more => Area.more,
+      DockDestination.people => Area.people,
+      DockDestination.gifts => Area.gifts,
+      DockDestination.lifeAdmin => Area.admin,
+      DockDestination.recommendations => Area.recommendations,
+      DockDestination.add => throw StateError('Quick add opens a menu'),
+    });
+  }
+
+  Future<void> _showQuickAdd() async {
+    ScaffoldMessenger.of(context).clearSnackBars();
     var recommendationsEnabled = false;
     try {
       recommendationsEnabled = await widget.database.recommendationsEnabled();
     } catch (_) {
-      // The core destinations remain available if the setting cannot load.
+      // Core destinations remain available if the setting cannot load.
     }
     if (!mounted) return;
     final area = await showModalBottomSheet<Area>(
@@ -324,90 +413,25 @@ class _HomePageState extends State<HomePage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(
-                  adding ? 'Quick add' : 'Settings',
-                  style: Theme.of(sheetContext).textTheme.headlineSmall,
+                  'Quick add',
+                  style: pageHeading.copyWith(fontSize: 24),
                 ),
               ),
-              for (final area
-                  in adding
-                      ? [
-                          Area.shopping,
-                          Area.gifts,
-                          Area.people,
-                          Area.occasions,
-                          Area.admin,
-                          if (recommendationsEnabled) Area.recommendations,
-                        ]
-                      : [
-                          Area.people,
-                          Area.admin,
-                          Area.gifts,
-                          if (recommendationsEnabled) Area.recommendations,
-                        ])
+              for (final (area, label) in [
+                (Area.shopping, 'Shopping list item'),
+                (Area.gifts, 'Gift idea'),
+                (Area.people, 'Person'),
+                (Area.occasions, 'Occasion'),
+                (Area.admin, 'Life Admin reminder'),
+                if (recommendationsEnabled)
+                  (Area.recommendations, 'Recommendation'),
+              ])
                 ListTile(
                   leading: _AreaIcon(area: area),
-                  title: Text(
-                    adding
-                        ? switch (area) {
-                            Area.shopping => 'Shopping list item',
-                            Area.gifts => 'Gift idea',
-                            Area.people => 'Person',
-                            Area.occasions => 'Occasion',
-                            Area.admin => 'Life Admin reminder',
-                            Area.recommendations => 'Recommendation',
-                          }
-                        : area.title,
-                  ),
+                  title: Text(label),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.pop(sheetContext, area),
                 ),
-              if (!adding) ...[
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.playlist_add_outlined),
-                  title: const Text('Optional lists'),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _showOptionalLists(recommendationsEnabled);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.settings_outlined),
-                  title: Text(
-                    _household ? 'Household settings' : 'Personal mode',
-                  ),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _showSettings();
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.notifications_outlined),
-                  title: const Text('Notifications'),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _notificationSettings();
-                  },
-                ),
-                if (!_household && backupAvailable)
-                  ListTile(
-                    leading: const Icon(Icons.cloud_upload_outlined),
-                    title: const Text('Backup and restore'),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      _showBackups();
-                    },
-                  ),
-                if (!_household)
-                  ListTile(
-                    leading: const Icon(Icons.bug_report_outlined),
-                    title: const Text('Debug'),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      _showDebug();
-                    },
-                  ),
-              ],
             ],
           ),
         ),
@@ -415,7 +439,7 @@ class _HomePageState extends State<HomePage> {
     );
     if (area != null && mounted) {
       _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
-      await _open(area, add: adding);
+      await _open(area, add: true);
     }
   }
 
@@ -452,6 +476,7 @@ class _HomePageState extends State<HomePage> {
     if (selection == null || selection == enabled || !mounted) return;
     try {
       await widget.database.setRecommendationsEnabled(selection);
+      await _refreshDock();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -461,9 +486,12 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _showBackups() async {
+  Future<void> _showBackups({bool startBackup = false}) async {
     final restored = await _sectionNavigator.currentState!.push<bool>(
-      MaterialPageRoute(builder: (_) => BackupPage(database: widget.database)),
+      MaterialPageRoute(
+        builder: (_) =>
+            BackupPage(database: widget.database, startBackup: startBackup),
+      ),
     );
     if (restored == true && mounted) {
       _refreshHome(() {
@@ -474,7 +502,6 @@ class _HomePageState extends State<HomePage> {
 
   void _showDebug() {
     final navigator = _sectionNavigator.currentState!;
-    navigator.popUntil((route) => route.isFirst);
     navigator.push<void>(
       MaterialPageRoute(
         builder: (_) => DebugPage(
@@ -490,7 +517,34 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Future<void> _showSettings() async {
+  void _showAppSettings() => _sectionNavigator.currentState!.push<void>(
+    MaterialPageRoute(
+      builder: (_) => AppSettingsPage(
+        household: _household,
+        openSync: _showSyncSettings,
+        openWorkspace: _showWorkspaceSettings,
+        openNotifications: _notificationSettings,
+        editDock: _editDock,
+        openDebug: _household ? null : _showDebug,
+      ),
+    ),
+  );
+
+  void _showSyncSettings() => _sectionNavigator.currentState!.push<void>(
+    MaterialPageRoute(
+      builder: (_) => SyncSettingsPage(
+        database: widget.database,
+        backupNow: () => _showBackups(startBackup: true),
+        openBackups: _showBackups,
+        repository: widget.householdRepository,
+        syncStatus: widget.syncStatus,
+        onSync: _household ? _syncHousehold : null,
+        stopAutomaticSync: widget.onStopAutomaticSync,
+      ),
+    ),
+  );
+
+  Future<void> _showWorkspaceSettings() async {
     if (_household) {
       final leave = await _sectionNavigator.currentState!.push<bool>(
         MaterialPageRoute(
@@ -694,11 +748,10 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       bottomNavigationBar: _BottomDock(
-        area: _activeArea,
+        layout: _dock,
+        current: _dockSelection,
         enabled: !_syncing,
-        onSelect: _select,
-        onAdd: () => _showActions(adding: true),
-        onSettings: () => _showActions(adding: false),
+        onSelect: _selectDock,
       ),
     ),
   );
@@ -809,18 +862,16 @@ class _HomePageState extends State<HomePage> {
 
 class _BottomDock extends StatelessWidget {
   const _BottomDock({
-    required this.area,
+    required this.layout,
+    required this.current,
     required this.enabled,
     required this.onSelect,
-    required this.onAdd,
-    required this.onSettings,
   });
 
-  final Area? area;
+  final List<DockDestination> layout;
+  final DockDestination current;
   final bool enabled;
-  final ValueChanged<Area?> onSelect;
-  final VoidCallback onAdd;
-  final VoidCallback onSettings;
+  final ValueChanged<DockDestination> onSelect;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -839,46 +890,31 @@ class _BottomDock extends StatelessWidget {
             height: 64,
             child: Row(
               children: [
-                _destination(
-                  'Home',
-                  Icons.home_rounded,
-                  area == null,
-                  () => onSelect(null),
-                ),
-                _destination(
-                  'Occasions',
-                  Icons.event_outlined,
-                  area == Area.occasions,
-                  () => onSelect(Area.occasions),
-                ),
-                Expanded(
-                  child: Center(
-                    child: IconButton.filled(
-                      tooltip: 'Quick add',
-                      onPressed: enabled ? onAdd : null,
-                      style: IconButton.styleFrom(
-                        backgroundColor: const Color(0xff7043ad),
-                        foregroundColor: Colors.white,
-                        fixedSize: const Size.square(46),
+                for (final destination in layout)
+                  if (destination == DockDestination.add)
+                    Expanded(
+                      child: Center(
+                        child: IconButton.filled(
+                          tooltip: destination.label,
+                          onPressed: enabled
+                              ? () => onSelect(destination)
+                              : null,
+                          style: IconButton.styleFrom(
+                            backgroundColor: const Color(0xff7043ad),
+                            foregroundColor: Colors.white,
+                            fixedSize: const Size.square(46),
+                          ),
+                          icon: Icon(destination.icon, size: 30),
+                        ),
                       ),
-                      icon: const Icon(Icons.add_rounded, size: 30),
+                    )
+                  else
+                    _destination(
+                      destination.label,
+                      destination.icon,
+                      destination == current,
+                      () => onSelect(destination),
                     ),
-                  ),
-                ),
-                _destination(
-                  'Shopping',
-                  Icons.shopping_basket_outlined,
-                  area == Area.shopping,
-                  () => onSelect(Area.shopping),
-                ),
-                _destination(
-                  'Settings',
-                  Icons.settings_outlined,
-                  area != null &&
-                      area != Area.shopping &&
-                      area != Area.occasions,
-                  onSettings,
-                ),
               ],
             ),
           ),

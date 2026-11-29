@@ -21,6 +21,6 @@ If you already use Remember You, make a personal backup before updating. Builds 
 
 ## 4. Set reminders or make a backup
 
-Use **Settings → Notifications** to turn on Android phone reminders and choose when they arrive. In personal mode, use **Settings → Backup and restore** to save a password-protected backup.
+Use **More → Settings → Notifications** to turn on Android phone reminders and choose when they arrive. In personal mode, use **More → Settings → Sync & backup** to save a password-protected backup.
 
 [Full user guide](user-guide.md)

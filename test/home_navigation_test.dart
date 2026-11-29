@@ -6,8 +6,49 @@ import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/data/shopping_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/recommendations/recommendations_page.dart';
+import 'package:remember_you/features/settings/dock_editor_page.dart';
 
 void main() {
+  testWidgets('the navigation editor can pin a list and reorder the dock', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(database.initialize);
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
+    for (final label in ['More', 'Settings', 'Bottom navigation']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    final list = tester.widget<ReorderableListView>(
+      find.byType(ReorderableListView),
+    );
+    // Pin Gifts ahead of Shopping. More must stay available.
+    list.onReorder!(6, 3);
+    await tester.pumpAndSettle();
+    list.onReorder!(2, 0);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(await loadDock(database, recommendationsEnabled: false), [
+      DockDestination.add,
+      DockDestination.home,
+      DockDestination.occasions,
+      DockDestination.gifts,
+      DockDestination.more,
+    ]);
+    await tester.tap(find.text('Gifts'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Keep ideas, budgets and surprises in one place.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'recommendation categories filter both unfinished and finished items',
     (tester) async {
@@ -76,7 +117,7 @@ void main() {
       );
       await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
       expect(find.text('Recommendations'), findsNothing);
       await tester.tap(find.text('Optional lists'));
@@ -130,7 +171,7 @@ void main() {
     expect(OccasionPreset.stPatricks.inYear(2027), DateTime(2027, 3, 17));
   });
 
-  testWidgets('persistent dock opens Settings, People and quick-add forms', (
+  testWidgets('persistent dock opens More, Settings and quick-add forms', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -142,9 +183,15 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.text('Life Admin'), findsOneWidget);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sync & backup'), findsOneWidget);
+    expect(find.text('Life Admin'), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);

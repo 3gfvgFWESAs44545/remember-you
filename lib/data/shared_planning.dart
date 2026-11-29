@@ -143,7 +143,13 @@ extension SharedPlanningStorage on ShoppingDatabase {
       token: token,
       local: local,
     );
-    if (isOpen()) await applySharedHousehold(merged);
+    if (isOpen()) {
+      await applySharedHousehold(merged);
+      await writeSetting(
+        lastHouseholdSyncKey,
+        DateTime.now().toUtc().toIso8601String(),
+      );
+    }
   }
 
   Future<void> applySharedHousehold(Iterable<SharedEntry> incoming) async {
