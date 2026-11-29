@@ -1,7 +1,7 @@
 name: remember_you
 description: An offline-first household organiser.
 publish_to: none
-version: 0.1.0-dev.4+4
+version: 0.1.0-dev.12+12
 
 environment:
   sdk: ^3.10.0
@@ -28,6 +28,7 @@ flutter:
   assets:
     - assets/fonts/InstrumentSerif-OFL.txt
     - assets/art/
+    - assets/sounds/
   fonts:
     - family: Instrument Serif
       fonts:

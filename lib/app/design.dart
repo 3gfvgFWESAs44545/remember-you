@@ -2,19 +2,27 @@ import 'package:flutter/material.dart';
 
 const pine = Color(0xff203e33);
 const ink = Color(0xff21192e);
-const paper = Color(0xfffff5f1);
-const porcelain = Color(0xfffffaf8);
-const rule = Color(0xffeddbdf);
+const paper = Color(0xfff7f7f1);
+const porcelain = Color(0xfffffefa);
+const rule = Color(0xffdce2da);
 const warmWhite = Color(0xfffff7f5);
 const coral = Color(0xffb62850);
 const plum = Color(0xff46335f);
+const sage = Color(0xff365e4e);
+const softSage = Color(0xffe5eee7);
 const christmasArt = 'assets/art/christmas.png';
 
 const editorial = TextStyle(fontFamily: 'Instrument Serif', height: 1);
 const blushWash = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xfffff8f3), Color(0xffffede8), Color(0xfff3e7f4)],
+  colors: [Color(0xfffcfaf4), Color(0xfff4f6ef), Color(0xffeaf1eb)],
+);
+
+const _fieldRadius = BorderRadius.all(Radius.circular(12));
+const _fieldBorder = OutlineInputBorder(
+  borderRadius: _fieldRadius,
+  borderSide: BorderSide(color: Color(0xffcbd5cc)),
 );
 
 class HouseholdIllustration extends StatelessWidget {
@@ -82,8 +90,8 @@ class LandscapeBackdrop extends StatelessWidget {
 
 ThemeData rememberYouTheme() {
   final colors = ColorScheme.fromSeed(
-    seedColor: coral,
-    primary: coral,
+    seedColor: sage,
+    primary: sage,
     onPrimary: warmWhite,
     surface: porcelain,
     onSurface: ink,
@@ -114,16 +122,22 @@ ThemeData rememberYouTheme() {
       ),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: coral,
+      backgroundColor: sage,
       foregroundColor: warmWhite,
       elevation: 2,
     ),
     inputDecorationTheme: const InputDecorationTheme(
       filled: true,
-      fillColor: porcelain,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
+      fillColor: Color(0xfffcfdf9),
+      contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+      border: _fieldBorder,
+      enabledBorder: _fieldBorder,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: _fieldRadius,
+        borderSide: BorderSide(color: sage, width: 1.6),
       ),
+      floatingLabelStyle: TextStyle(color: sage, fontWeight: FontWeight.w600),
+      hintStyle: TextStyle(color: Color(0xff626c66)),
     ),
   );
 }

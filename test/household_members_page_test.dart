@@ -1,8 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:remember_you/features/household/household_invite_page.dart';
 import 'package:remember_you/features/household/household_members_page.dart';
 
 void main() {
+  testWidgets('joining instructions include the acceptance link and address', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    String? copied;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: HouseholdInvitePage(repository: 'example-household/data'),
+      ),
+    );
+    final inviteList = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    ).first;
+    final instructions = find.text('Copy joining instructions');
+    await tester.scrollUntilVisible(instructions, 250, scrollable: inviteList);
+    await tester.pumpAndSettle();
+    await tester.tap(instructions);
+    await tester.pumpAndSettle();
+    expect(
+      copied,
+      contains('https://github.com/example-household/data/invitations'),
+    );
+    expect(copied, contains('Join an existing household'));
+    expect(copied, contains('your own GitHub access token'));
+    final address = find.text('Copy address only');
+    await tester.scrollUntilVisible(address, 150, scrollable: inviteList);
+    await tester.pumpAndSettle();
+    await tester.tap(address);
+    await tester.pumpAndSettle();
+    expect(copied, 'example-household/data');
+  });
+
   testWidgets('members appear only after an explicit authenticated lookup', (
     tester,
   ) async {

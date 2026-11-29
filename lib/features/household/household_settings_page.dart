@@ -41,7 +41,12 @@ class HouseholdSettingsPage extends StatelessWidget {
                 final lastSynced = sync.lastSynced;
                 final localizations = MaterialLocalizations.of(context);
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    20,
+                    20,
+                    36 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   children: [
                     const HouseholdIllustration(height: 96),
                     const SizedBox(height: 10),

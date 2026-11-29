@@ -82,7 +82,12 @@ class _HouseholdMembersPageState extends State<HouseholdMembersPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 22, 22, 32),
+                padding: EdgeInsets.fromLTRB(
+                  22,
+                  22,
+                  22,
+                  32 + MediaQuery.paddingOf(context).bottom,
+                ),
                 children: [
                   const CircleAvatar(
                     radius: 37,

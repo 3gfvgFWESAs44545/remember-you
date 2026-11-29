@@ -5,7 +5,9 @@ import 'package:http/http.dart' as http;
 import '../../data/shopping_database.dart';
 import '../../sync/household_sync.dart';
 import '../home/home_page.dart';
+import 'create_household_repository.dart';
 import 'household_settings_page.dart';
+import 'household_setup_guide.dart';
 
 Future<void> openHousehold(
   BuildContext context, {
@@ -56,21 +58,29 @@ class _HouseholdRepositoryDialogState
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Open an offline household workspace that syncs with a separate private GitHub data repository.',
-          ),
+          const HouseholdSetupGuide(),
           const SizedBox(height: 16),
           TextFormField(
             controller: _repository,
             decoration: const InputDecoration(
-              labelText: 'GitHub repository',
+              labelText: 'Household address or GitHub link',
               hintText: 'owner/household-data',
             ),
             autocorrect: false,
             validator: (value) =>
-                GitHubHouseholdSync.validRepository(value ?? '')
+                GitHubHouseholdSync.repositoryFromAddress(value ?? '') != null
                 ? null
-                : 'Enter a separate data repository as owner/name',
+                : 'Enter a household address or a GitHub invitation link.',
+          ),
+          TextButton.icon(
+            onPressed: () async {
+              final created = await createHouseholdRepository(context);
+              if (created != null && mounted) {
+                _repository.text = created.repository;
+              }
+            },
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Create a private repository'),
           ),
         ],
       ),
@@ -83,7 +93,10 @@ class _HouseholdRepositoryDialogState
       FilledButton(
         onPressed: () {
           if (_form.currentState!.validate()) {
-            Navigator.pop(context, _repository.text.trim().toLowerCase());
+            Navigator.pop(
+              context,
+              GitHubHouseholdSync.repositoryFromAddress(_repository.text),
+            );
           }
         },
         child: const Text('Open household'),
@@ -97,12 +110,16 @@ class HouseholdWorkspace extends StatefulWidget {
     super.key,
     required this.repository,
     this.syncOnOpen = false,
+    this.firstSyncedAt,
     this.onLeave,
+    this.notificationSettingsDatabase,
   });
 
   final String repository;
   final bool syncOnOpen;
+  final DateTime? firstSyncedAt;
   final Future<void> Function()? onLeave;
+  final ShoppingDatabase? notificationSettingsDatabase;
 
   @override
   State<HouseholdWorkspace> createState() => _HouseholdWorkspaceState();
@@ -116,8 +133,8 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
   Future<bool>? _activeSync;
   bool _promptingSync = false;
   bool _offeredInitialSync = false;
-  final _syncStatus = ValueNotifier<HouseholdSyncStatus>((
-    lastSynced: null,
+  late final _syncStatus = ValueNotifier<HouseholdSyncStatus>((
+    lastSynced: widget.firstSyncedAt,
     automatic: false,
     syncing: false,
     failed: false,
@@ -284,6 +301,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
       }
       return HomePage(
         database: _database,
+        notificationSettingsDatabase: widget.notificationSettingsDatabase,
         householdRepository: widget.repository,
         onSync: _synchronise,
         syncStatus: _syncStatus,
@@ -342,6 +360,7 @@ class _SyncDialogState extends State<_SyncDialog> {
                 ? 'Enter a GitHub access token'
                 : null,
           ),
+          const HouseholdTokenHelp(),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _automatic,

@@ -1,7 +1,10 @@
 package app.rememberyou.remember_you
 
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
+import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -11,9 +14,42 @@ import java.io.ByteArrayOutputStream
 class MainActivity : FlutterActivity() {
     private data class Picker(val call: MethodCall, val result: MethodChannel.Result)
     private var picker: Picker? = null
+    private val shoppingPlayers = mutableSetOf<MediaPlayer>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "remember_you/shopping_sounds")
+            .setMethodCallHandler { call, result ->
+                val effect = call.arguments as? String
+                if (call.method != "play" || effect !in setOf("add", "collect")) {
+                    result.notImplemented()
+                } else {
+                    val player = MediaPlayer()
+                    shoppingPlayers.add(player)
+                    try {
+                        val path = FlutterInjector.instance().flutterLoader()
+                            .getLookupKeyForAsset("assets/sounds/$effect.wav")
+                        assets.openFd(path).use { asset ->
+                            player.setDataSource(asset.fileDescriptor, asset.startOffset, asset.length)
+                        }
+                        player.setAudioAttributes(AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build())
+                        player.setOnCompletionListener(::releaseShoppingPlayer)
+                        player.setOnErrorListener { media, _, _ ->
+                            releaseShoppingPlayer(media)
+                            true
+                        }
+                        player.setOnPreparedListener { it.start() }
+                        player.prepareAsync()
+                        result.success(null)
+                    } catch (_: Exception) {
+                        releaseShoppingPlayer(player)
+                        result.error("audio_unavailable", "Could not play the shopping sound.", null)
+                    }
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backupChannel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "scheduleStatus" -> result.success(ScheduledBackupJob.scheduleStatus(this))
@@ -28,6 +64,15 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun releaseShoppingPlayer(player: MediaPlayer) {
+        if (shoppingPlayers.remove(player)) player.release()
+    }
+
+    override fun onDestroy() {
+        shoppingPlayers.toList().forEach(::releaseShoppingPlayer)
+        super.onDestroy()
     }
 
     private fun perform(result: MethodChannel.Result, action: () -> Any?) {

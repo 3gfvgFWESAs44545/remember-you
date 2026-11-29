@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
+import 'shopping_sound_platform.dart'
+    if (dart.library.js_interop) 'shopping_sound_web.dart';
 
 typedef _ShoppingDraft = ({
   String name,
@@ -13,6 +15,128 @@ typedef _ShoppingDraft = ({
   String notes,
 });
 typedef _ShoppingChoice = ({_ShoppingDraft? draft, int? restoreId});
+
+enum _AislePreset {
+  fresh(
+    'Fruit & Veg',
+    Icons.eco_outlined,
+    Color(0xffdef0e1),
+    Color(0xff235440),
+    'fresh',
+  ),
+  meat(
+    'Meat & Fish',
+    Icons.set_meal_outlined,
+    Color(0xfff9e0e2),
+    Color(0xff803941),
+    'meat',
+  ),
+  dairy(
+    'Dairy',
+    Icons.egg_alt_outlined,
+    Color(0xffffefcf),
+    Color(0xff6e5224),
+    'dairy',
+  ),
+  worldFood(
+    'World Food',
+    Icons.public_rounded,
+    Color(0xffe4e8fa),
+    Color(0xff454c83),
+    'world-food',
+  ),
+  cupboard(
+    'Food Cupboard',
+    Icons.inventory_2_outlined,
+    Color(0xfff6e6d6),
+    Color(0xff70462b),
+    'cupboard',
+  ),
+  bakery(
+    'Bakery',
+    Icons.bakery_dining_outlined,
+    Color(0xffffead7),
+    Color(0xff76482c),
+    'bakery',
+  ),
+  snacks(
+    'Treats & Snacks',
+    Icons.cookie_outlined,
+    Color(0xfff9e4d7),
+    Color(0xff85492f),
+    'snacks',
+  ),
+  drinks(
+    'Drinks',
+    Icons.local_drink_outlined,
+    Color(0xffeee3f8),
+    Color(0xff674582),
+    'drinks',
+  ),
+  alcohol(
+    'Beer, Wine & Spirits',
+    Icons.wine_bar_outlined,
+    Color(0xfff3e2eb),
+    Color(0xff723c5a),
+    'alcohol',
+  ),
+  household(
+    'Household',
+    Icons.cleaning_services_outlined,
+    Color(0xffdbf0ec),
+    Color(0xff2f5d55),
+    'household',
+  ),
+  beauty(
+    'Health & Beauty',
+    Icons.spa_outlined,
+    Color(0xfff8e2ec),
+    Color(0xff794766),
+    'beauty',
+  ),
+  baby(
+    'Baby & Toddler',
+    Icons.child_care_rounded,
+    Color(0xffffefda),
+    Color(0xff82562d),
+    'baby',
+  ),
+  pets(
+    'Pets',
+    Icons.pets_outlined,
+    Color(0xffe6edda),
+    Color(0xff4f6337),
+    'pets',
+  ),
+  frozen(
+    'Frozen',
+    Icons.ac_unit_rounded,
+    Color(0xffdceefa),
+    Color(0xff244f72),
+    'frozen',
+  );
+
+  const _AislePreset(this.label, this.icon, this.tint, this.ink, this.art);
+
+  final String label;
+  final IconData icon;
+  final Color tint;
+  final Color ink;
+  final String art;
+
+  static _AislePreset? forName(String name) =>
+      switch (name.trim().toLowerCase()) {
+        'fresh' || 'fresh & chilled' || 'produce' => fresh,
+        'pantry' => cupboard,
+        'toiletries' => beauty,
+        'freezer' => frozen,
+        'beverages' => drinks,
+        final normalized =>
+          values
+              .where((aisle) => aisle.label.toLowerCase() == normalized)
+              .firstOrNull,
+      };
+}
 
 class ShoppingPage extends StatefulWidget {
   const ShoppingPage({
@@ -140,11 +264,12 @@ class _ShoppingPageState extends State<ShoppingPage> {
     );
   }
 
-  Future<void> _save(Future<void> Function() change) async {
+  Future<void> _save(Future<void> Function() change, {String? sound}) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
       await change();
+      if (sound != null) unawaited(playShoppingSound(sound));
       if (mounted) _reload();
     } catch (_) {
       if (mounted) {
@@ -160,9 +285,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
   Future<void> _addItem() async {
     List<ShoppingItem> catalogue;
     try {
-      catalogue = (await _shopping).items
-          .where((item) => item.checked)
-          .toList();
+      catalogue = (await _shopping).items;
     } catch (_) {
       catalogue = [];
     }
@@ -173,7 +296,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
     );
     if (item == null || !mounted) return;
     if (item.restoreId case final int id) {
-      await _save(() => widget.database.setChecked(id, false));
+      await _restoreItem(id);
     } else if (item.draft case final draft?) {
       await _save(
         () => widget.database.addItem(
@@ -182,9 +305,13 @@ class _ShoppingPageState extends State<ShoppingPage> {
           draft.quantity,
           draft.notes,
         ),
+        sound: 'add',
       );
     }
   }
+
+  Future<void> _restoreItem(int id) =>
+      _save(() => widget.database.setChecked(id, false), sound: 'add');
 
   Future<void> _editItem(ShoppingItem item) async {
     final result = await showDialog<_ShoppingChoice>(
@@ -215,7 +342,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
     await _save(() async {
       await widget.database.setChecked(item.id, true);
       saved = true;
-    });
+    }, sound: 'collect');
     if (!mounted || !saved) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -240,7 +367,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
           title: Text(
             item.quantity.isEmpty
                 ? item.name
-                : '${item.quantity} × ${item.name}',
+                : '${item.name} × ${item.quantity}',
           ),
           subtitle: !_byAisle
               ? Text(
@@ -266,26 +393,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
     clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
-        if (aisle != null)
-          ColoredBox(
-            color: const Color(0xffe4eee5),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-              minTileHeight: 45,
-              dense: true,
-              leading: Icon(_aisleIcon(aisle), color: pine, size: 21),
-              title: Text(
-                aisle,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: pine,
-                ),
-              ),
-              trailing: Text(
-                '${items.length} ${items.length == 1 ? 'item' : 'items'}',
-              ),
-            ),
-          ),
+        if (aisle != null) _AisleHeader(name: aisle, count: items.length),
         for (var index = 0; index < items.length; index++) ...[
           if (index > 0) const Divider(height: 1, indent: 18, endIndent: 18),
           _activeItem(items[index]),
@@ -293,14 +401,6 @@ class _ShoppingPageState extends State<ShoppingPage> {
       ],
     ),
   );
-
-  IconData _aisleIcon(String aisle) => switch (aisle.trim().toLowerCase()) {
-    'bakery' => Icons.bakery_dining_outlined,
-    'fresh' || 'fresh & chilled' || 'produce' => Icons.eco_outlined,
-    'frozen' || 'freezer' => Icons.ac_unit_rounded,
-    'drinks' || 'beverages' => Icons.local_drink_outlined,
-    _ => Icons.local_offer_outlined,
-  };
 
   Widget _catalogueCard(List<ShoppingItem> catalogue) => Card(
     margin: EdgeInsets.zero,
@@ -373,12 +473,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                           tooltip: 'Re-add ${item.name}',
                           onPressed: _saving
                               ? null
-                              : () => _save(
-                                  () => widget.database.setChecked(
-                                    item.id,
-                                    false,
-                                  ),
-                                ),
+                              : () => _restoreItem(item.id),
                         ),
                       ],
                     ),
@@ -391,7 +486,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                         : () => _save(() async {
                             await widget.database.restoreShoppingItems();
                             if (mounted) _catalogueSearch.clear();
-                          }),
+                          }, sound: 'add'),
                     icon: const Icon(Icons.restore_rounded, size: 18),
                     label: const Text('Restore all'),
                   ),
@@ -595,6 +690,74 @@ class _ShoppingSummary extends StatelessWidget {
   );
 }
 
+class _AisleHeader extends StatelessWidget {
+  const _AisleHeader({required this.name, required this.count});
+
+  final String name;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final preset = _AislePreset.forName(name);
+    final tint = preset?.tint ?? const Color(0xffe4eee5);
+    final foreground = preset?.ink ?? pine;
+    return ColoredBox(
+      color: tint,
+      child: Stack(
+        children: [
+          if (preset?.art case final art?) ...[
+            Positioned.fill(
+              child: Image.asset(
+                'assets/art/aisle-$art.jpg',
+                fit: BoxFit.cover,
+                alignment: const Alignment(1, 0),
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      tint,
+                      tint.withValues(alpha: .93),
+                      tint.withValues(alpha: 0),
+                    ],
+                    stops: const [0, .46, .93],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 4,
+            ),
+            minTileHeight: 57,
+            dense: true,
+            leading: CircleAvatar(
+              radius: 17,
+              backgroundColor: Colors.white.withValues(alpha: .66),
+              foregroundColor: foreground,
+              child: Icon(preset?.icon ?? Icons.local_offer_outlined, size: 19),
+            ),
+            title: Text(
+              name,
+              style: TextStyle(fontWeight: FontWeight.w800, color: foreground),
+            ),
+            subtitle: Text(
+              '$count ${count == 1 ? 'item' : 'items'}',
+              style: TextStyle(color: foreground),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ShoppingItemDialog extends StatefulWidget {
   const _ShoppingItemDialog({
     this.catalogue = const [],
@@ -619,6 +782,28 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
   String _query = '';
   String? _error;
   bool _saving = false;
+  late bool _showDetails = widget.item != null;
+
+  List<ShoppingItem> get _matches {
+    if (_query.isEmpty) return const [];
+    final matches = widget.catalogue
+        .where((item) => item.name.toLowerCase().contains(_query))
+        .toList();
+    matches.sort((a, b) {
+      final exactA = a.name.toLowerCase() == _query;
+      final exactB = b.name.toLowerCase() == _query;
+      if (exactA != exactB) return exactA ? -1 : 1;
+      if (a.checked != b.checked) return a.checked ? -1 : 1;
+      return a.name.compareTo(b.name);
+    });
+    return matches.take(6).toList();
+  }
+
+  void _continue() {
+    if (_query.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _showDetails = true);
+  }
 
   @override
   void dispose() {
@@ -664,6 +849,55 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
     }
   }
 
+  Future<void> _pickAisle() async {
+    FocusScope.of(context).unfocus();
+    final selected = _AislePreset.forName(_aisle.text);
+    final aisle = await showModalBottomSheet<_AislePreset>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: FractionallySizedBox(
+          heightFactor: .8,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                child: Text(
+                  'Choose an aisle',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  children: [
+                    for (final preset in _AislePreset.values)
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: preset.tint,
+                          foregroundColor: preset.ink,
+                          child: Icon(preset.icon, size: 20),
+                        ),
+                        title: Text(preset.label),
+                        selected: selected == preset,
+                        trailing: selected == preset
+                            ? const Icon(Icons.check_rounded)
+                            : null,
+                        onTap: () => Navigator.pop(context, preset),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted && aisle != null) _aisle.text = aisle.label;
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
@@ -682,10 +916,29 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
               MergeSemantics(
                 child: TextFormField(
                   controller: _name,
-                  autofocus: widget.item == null,
+                  textCapitalization: TextCapitalization.sentences,
+                  autofocus: widget.item == null && !_showDetails,
                   enabled: !_saving,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Item'),
+                  textInputAction: _showDetails
+                      ? TextInputAction.next
+                      : TextInputAction.search,
+                  onFieldSubmitted: _showDetails
+                      ? null
+                      : (_) {
+                          if (_matches.isEmpty)
+                            _continue();
+                          else
+                            FocusScope.of(context).unfocus();
+                        },
+                  decoration: InputDecoration(
+                    labelText: 'Item',
+                    hintText: _showDetails
+                        ? null
+                        : 'Search previous items or enter a new one',
+                    prefixIcon: _showDetails
+                        ? null
+                        : const Icon(Icons.search_rounded),
+                  ),
                   onChanged: (value) =>
                       setState(() => _query = value.trim().toLowerCase()),
                   validator: (value) => value == null || value.trim().isEmpty
@@ -693,47 +946,65 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
                       : null,
                 ),
               ),
-              if (widget.item == null && _query.isNotEmpty)
-                for (final match
-                    in widget.catalogue
-                        .where(
-                          (item) => item.name.toLowerCase().contains(_query),
-                        )
-                        .take(4))
+              if (!_showDetails)
+                for (final match in _matches)
                   ListTile(
                     title: Text(match.name),
-                    subtitle: Text(match.aisle),
-                    trailing: const Icon(Icons.add_shopping_cart),
-                    onTap: () => Navigator.pop<_ShoppingChoice>(context, (
-                      draft: null,
-                      restoreId: match.id,
-                    )),
+                    subtitle: Text(
+                      match.checked
+                          ? match.aisle
+                          : '${match.aisle} · Already on list',
+                    ),
+                    trailing: Icon(
+                      match.checked
+                          ? Icons.add_shopping_cart
+                          : Icons.check_rounded,
+                    ),
+                    enabled: match.checked,
+                    onTap: !match.checked
+                        ? null
+                        : () => Navigator.pop<_ShoppingChoice>(context, (
+                            draft: null,
+                            restoreId: match.id,
+                          )),
                   ),
-              const SizedBox(height: 10),
-              MergeSemantics(
-                child: TextFormField(
-                  controller: _aisle,
+              if (_showDetails) ...[
+                const SizedBox(height: 10),
+                MergeSemantics(
+                  child: TextFormField(
+                    controller: _aisle,
+                    textCapitalization: TextCapitalization.sentences,
+                    enabled: !_saving,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(labelText: 'Aisle'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter an aisle'
+                        : null,
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _saving ? null : _pickAisle,
+                    icon: const Icon(Icons.grid_view_rounded),
+                    label: const Text('Choose an aisle'),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _quantity,
                   enabled: !_saving,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Aisle'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Enter an aisle'
-                      : null,
+                  decoration: const InputDecoration(labelText: 'Quantity'),
                 ),
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _quantity,
-                enabled: !_saving,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Quantity'),
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _notes,
-                enabled: !_saving,
-                decoration: const InputDecoration(labelText: 'Notes'),
-              ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: _notes,
+                  textCapitalization: TextCapitalization.sentences,
+                  enabled: !_saving,
+                  decoration: const InputDecoration(labelText: 'Notes'),
+                ),
+              ],
               if (_error case final message?)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -757,8 +1028,20 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _saving ? null : _submit,
-          child: Text(widget.item == null ? 'Add' : 'Save'),
+          onPressed: _saving
+              ? null
+              : _showDetails
+              ? _submit
+              : _query.isEmpty
+              ? null
+              : _continue,
+          child: Text(
+            !_showDetails
+                ? 'Add new item'
+                : widget.item == null
+                ? 'Add'
+                : 'Save',
+          ),
         ),
       ],
     ),

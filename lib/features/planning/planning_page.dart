@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'gift_idea_flow.dart';
+import 'life_admin_artwork.dart';
+import 'notification_settings_page.dart';
+import 'reminder_rules.dart';
 import 'occasion_art.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -97,6 +101,7 @@ class PlanningPage extends StatefulWidget {
     required this.icon,
     required this.tint,
     this.onRecordsChanged,
+    this.reminderPreferences,
     this.openOccasionId,
     this.openRenewalId,
     this.openPersonId,
@@ -104,6 +109,7 @@ class PlanningPage extends StatefulWidget {
     this.giftRecipient,
     this.addOnOpen = false,
     this.showAddButton = true,
+    this.showAppBar = true,
   });
 
   final ShoppingDatabase database;
@@ -112,6 +118,7 @@ class PlanningPage extends StatefulWidget {
   final IconData icon;
   final Color tint;
   final Future<void> Function()? onRecordsChanged;
+  final ShoppingDatabase? reminderPreferences;
   final int? openOccasionId;
   final int? openRenewalId;
   final int? openPersonId;
@@ -119,6 +126,7 @@ class PlanningPage extends StatefulWidget {
   final HouseholdRecord? giftRecipient;
   final bool addOnOpen;
   final bool showAddButton;
+  final bool showAppBar;
 
   @override
   State<PlanningPage> createState() => _PlanningPageState();
@@ -238,6 +246,7 @@ class _PlanningPageState extends State<PlanningPage> {
         field('person', 'Recipient', relation: RecordKind.people),
         field('occasion', 'Occasion', relation: RecordKind.occasions),
         field('cost', 'Budget or price'),
+        field('shop', 'Shop'),
         field(
           'status',
           'Status',
@@ -330,35 +339,45 @@ class _PlanningPageState extends State<PlanningPage> {
         .where((item) => item.title == template)
         .firstOrNull;
     final recipient = widget.giftRecipient;
-    final values = await _showEditor(
-      record == null ? 'Add $_singular' : 'Edit $_singular',
-      _fields,
-      record?.fields ??
-          {
-            if (template != null) 'title': template,
-            if (widget.kind == RecordKind.occasions && template != null)
-              'occasionArt': OccasionArt.forTitle(template).name,
-            if (recipient != null) ...{
-              'person': recipient.fields['title']!,
-              'personId': '${recipient.id}',
-            },
-            if (preset != null) ...{
-              'date': dateValue(preset.nextDate(DateTime.now())),
-              'recurrence': preset.recurrence,
-            },
-          },
-    );
+    final values = widget.kind == RecordKind.gifts && record == null
+        ? await _showGiftIdea(recipient: recipient)
+        : await _showEditor(
+            record == null ? 'Add $_singular' : 'Edit $_singular',
+            _fields.where((field) => field.key != 'lead').toList(),
+            record?.fields ??
+                {
+                  if (template != null) 'title': template,
+                  if (widget.kind == RecordKind.occasions && template != null)
+                    'occasionArt': OccasionArt.forTitle(template).name,
+                  if (recipient != null) ...{
+                    'person': recipient.fields['title']!,
+                    'personId': '${recipient.id}',
+                  },
+                  if (preset != null) ...{
+                    'date': dateValue(preset.nextDate(DateTime.now())),
+                    'recurrence': preset.recurrence,
+                  },
+                },
+            schedule: widget.kind == RecordKind.gifts
+                ? null
+                : (fields) => reminderStages(
+                    widget.reminderPreferences ?? widget.database,
+                    widget.kind,
+                    fields,
+                  ),
+          );
     if (values == null || !mounted) return;
     await _change(
       () => widget.database.transaction(() async {
         if (widget.kind == RecordKind.gifts) {
-          if (values.containsKey('birthdayGiftYear') &&
-              (values['personId'] != record?.fields['personId'] ||
-                  values['occasion'] != record?.fields['occasion'] ||
+          if (record != null &&
+              values.containsKey('birthdayGiftYear') &&
+              (values['personId'] != record.fields['personId'] ||
+                  values['occasion'] != record.fields['occasion'] ||
                   (values['occasionId'] ?? '').isNotEmpty)) {
             values.remove('birthdayGiftYear');
             values.remove('occasionDate');
-            if (values['occasion'] == record?.fields['occasion'] &&
+            if (values['occasion'] == record.fields['occasion'] &&
                 (values['occasionId'] ?? '').isEmpty) {
               values.remove('occasion');
             }
@@ -382,6 +401,13 @@ class _PlanningPageState extends State<PlanningPage> {
             )).where((record) => record.id == id).firstOrNull;
             if (person == null) throw const StaleRecordException();
             values['person'] = person.fields['title']!;
+            if (record == null && values.containsKey('birthdayGiftYear')) {
+              final birthday = birthdayPlanDate(person, DateTime.now());
+              if (birthday == null ||
+                  dateValue(birthday) != values['occasionDate']) {
+                throw const StaleRecordException();
+              }
+            }
           }
         }
         await widget.database.saveRecord(
@@ -395,10 +421,51 @@ class _PlanningPageState extends State<PlanningPage> {
   }
 
   Future<void> _addRecord() async {
-    if (widget.kind != RecordKind.occasions) {
+    final isRenewal = widget.kind == RecordKind.renewals;
+    if (isRenewal) {
+      final template = await showModalBottomSheet<String>(
+        context: context,
+        useRootNavigator: true,
+        showDragHandle: true,
+        isScrollControlled: true,
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .8,
+        ),
+        builder: (context) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            children: [
+              Text(
+                'Add a Life Admin reminder',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              ListTile(
+                leading: const Icon(Icons.add_circle_outline),
+                title: const Text('Custom reminder'),
+                onTap: () => Navigator.pop(context, ''),
+              ),
+              for (final title in _templates)
+                ListTile(
+                  leading: LifeAdminArtwork(title: title),
+                  title: Text(title),
+                  onTap: () => Navigator.pop(context, title),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (mounted && template != null) {
+        await _edit(null, template.isEmpty ? null : template);
+      }
+    } else if (widget.kind != RecordKind.occasions) {
       await _edit();
-      return;
+    } else {
+      await _pickOccasion();
     }
+  }
+
+  Future<void> _pickOccasion() async {
     final template = await showModalBottomSheet<String>(
       context: context,
       useRootNavigator: true,
@@ -469,8 +536,9 @@ class _PlanningPageState extends State<PlanningPage> {
   Future<Map<String, String>?> _showEditor(
     String title,
     List<Field> fields,
-    Map<String, String> values,
-  ) async {
+    Map<String, String> values, {
+    Future<List<int>> Function(Map<String, String>)? schedule,
+  }) async {
     final kinds = fields.map((field) => field.relation).nonNulls.toSet();
     final linked = <RecordKind, List<HouseholdRecord>>{};
     try {
@@ -496,6 +564,45 @@ class _PlanningPageState extends State<PlanningPage> {
         initial: values,
         linked: linked,
         household: widget.database.sharedShopping,
+        schedule: schedule,
+      ),
+    );
+  }
+
+  Future<Map<String, String>?> _showGiftIdea({
+    HouseholdRecord? recipient,
+    String? occasionLabel,
+  }) async {
+    final List<HouseholdRecord> people;
+    final List<HouseholdRecord> occasions;
+    try {
+      people = recipient == null
+          ? await widget.database.loadRecords(RecordKind.people)
+          : const [];
+      occasions = occasionLabel == null
+          ? await widget.database.loadRecords(RecordKind.occasions)
+          : const [];
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not load gift choices. Try again.'),
+          ),
+        );
+      }
+      return null;
+    }
+    if (!mounted) return null;
+    return Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<Map<String, String>>(
+        fullscreenDialog: true,
+        builder: (_) => GiftIdeaFlow(
+          people: people,
+          occasions: occasions,
+          household: widget.database.sharedShopping,
+          recipient: recipient,
+          occasionLabel: occasionLabel,
+        ),
       ),
     );
   }
@@ -753,6 +860,7 @@ class _PlanningPageState extends State<PlanningPage> {
           tint: widget.tint,
           openRenewalId: id,
           onRecordsChanged: widget.onRecordsChanged,
+          reminderPreferences: widget.reminderPreferences,
         ),
       ),
     );
@@ -767,7 +875,7 @@ class _PlanningPageState extends State<PlanningPage> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       FeatureBanner(
-        title: 'Coming up',
+        title: widget.title,
         subtitle: upcoming == 0
             ? 'No renewals due in the next 60 days.'
             : '$upcoming ${upcoming == 1 ? 'renewal' : 'renewals'} due in the next 60 days.',
@@ -811,15 +919,17 @@ class _PlanningPageState extends State<PlanningPage> {
     final cost = values['cost'];
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      leading: CircleAvatar(
-        backgroundColor: overdue
-            ? const Color(0xffffe3e6)
-            : const Color(0xffefe2f5),
-        foregroundColor: overdue ? coral : plum,
-        child: Icon(
-          completed ? Icons.check_rounded : Icons.event_repeat_rounded,
-        ),
-      ),
+      leading: completed || overdue
+          ? CircleAvatar(
+              backgroundColor: overdue
+                  ? const Color(0xffffe3e6)
+                  : const Color(0xffefe2f5),
+              foregroundColor: overdue ? coral : plum,
+              child: Icon(
+                completed ? Icons.check_rounded : Icons.event_repeat_rounded,
+              ),
+            )
+          : LifeAdminArtwork(title: values['title']!),
       title: Text(
         values['title']!,
         style: const TextStyle(fontWeight: FontWeight.w800),
@@ -996,6 +1106,7 @@ class _PlanningPageState extends State<PlanningPage> {
   Widget _occasionPlan(int id) => OccasionPlanPage(
     database: widget.database,
     occasionId: id,
+    onRecordsChanged: widget.onRecordsChanged,
     onEdit: _edit,
     onComplete: _complete,
     onDelete: _delete,
@@ -1005,6 +1116,7 @@ class _PlanningPageState extends State<PlanningPage> {
   Widget _birthdayPlan(int id) => OccasionPlanPage.birthday(
     database: widget.database,
     personId: id,
+    onRecordsChanged: widget.onRecordsChanged,
     onOpenPerson: (person) => Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => PlanningPage(
@@ -1015,6 +1127,7 @@ class _PlanningPageState extends State<PlanningPage> {
           tint: widget.tint,
           openPersonId: person.id,
           onRecordsChanged: widget.onRecordsChanged,
+          reminderPreferences: widget.reminderPreferences,
         ),
       ),
     ),
@@ -1022,12 +1135,9 @@ class _PlanningPageState extends State<PlanningPage> {
   );
 
   Future<void> _addGiftToBirthday(HouseholdRecord person, DateTime date) async {
-    final gift = await _showEditor(
-      'Add birthday gift',
-      _fieldsFor(RecordKind.gifts)
-          .where((field) => field.key != 'occasion' && field.key != 'person')
-          .toList(),
-      const {},
+    final gift = await _showGiftIdea(
+      recipient: person,
+      occasionLabel: 'Birthday',
     );
     if (gift == null || !mounted) return;
     await widget.database.transaction(() async {
@@ -1050,13 +1160,7 @@ class _PlanningPageState extends State<PlanningPage> {
   }
 
   Future<void> _addGiftToOccasion(HouseholdRecord occasion) async {
-    final gift = await _showEditor(
-      'Add gift idea',
-      _fieldsFor(
-        RecordKind.gifts,
-      ).where((field) => field.key != 'occasion').toList(),
-      const {},
-    );
+    final gift = await _showGiftIdea(occasionLabel: occasion.fields['title']!);
     if (gift == null || !mounted) return;
     await widget.database.transaction(() async {
       final current = (await widget.database.loadRecords(
@@ -1066,6 +1170,12 @@ class _PlanningPageState extends State<PlanningPage> {
           occasionOccurrence(current.fields) !=
               occasionOccurrence(occasion.fields)) {
         throw const StaleRecordException();
+      }
+      if (int.tryParse(gift['personId'] ?? '') case final int personId) {
+        final people = await widget.database.loadRecords(RecordKind.people);
+        final person = people.where((item) => item.id == personId).firstOrNull;
+        if (person == null) throw const StaleRecordException();
+        gift['person'] = person.fields['title']!;
       }
       await widget.database.saveRecord(RecordKind.gifts, {
         ...gift,
@@ -1123,7 +1233,7 @@ class _PlanningPageState extends State<PlanningPage> {
             const SizedBox(height: 5),
             ExcludeSemantics(
               child: LinearProgressIndicator(
-                value: (total - left) / total,
+                value: progress.completedFraction,
                 minHeight: 4,
                 borderRadius: BorderRadius.circular(4),
                 color: pine,
@@ -1263,12 +1373,7 @@ class _PlanningPageState extends State<PlanningPage> {
       'Anniversary',
       ...OccasionPreset.values.map((item) => item.title),
     ],
-    RecordKind.renewals => [
-      'Car insurance',
-      'Home insurance',
-      'MOT',
-      'Subscription',
-    ],
+    RecordKind.renewals => lifeAdminPresets.keys.toList(),
     _ => const [],
   };
 
@@ -1405,11 +1510,16 @@ class _PlanningPageState extends State<PlanningPage> {
         widget.openRenewalId != null ||
         widget.openPersonId != null)
       return null;
-    final button = FloatingActionButton(
-      onPressed: _saving ? null : _addRecord,
-      tooltip: 'Add $_singular',
-      shape: const CircleBorder(),
-      child: const Icon(Icons.add),
+    final button = SafeArea(
+      top: false,
+      left: false,
+      right: false,
+      child: FloatingActionButton(
+        onPressed: _saving ? null : _addRecord,
+        tooltip: 'Add $_singular',
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add),
+      ),
     );
     final recipient = widget.giftRecipient;
     if (recipient == null) return button;
@@ -1423,14 +1533,17 @@ class _PlanningPageState extends State<PlanningPage> {
   }
 
   Widget _buildList(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(switch (widget.kind) {
-        RecordKind.renewals when widget.openRenewalId != null =>
-          'Renewal details',
-        RecordKind.people when widget.openPersonId != null => 'Person details',
-        _ => widget.title,
-      }),
-    ),
+    appBar: !widget.showAppBar
+        ? null
+        : AppBar(
+            title: Text(switch (widget.kind) {
+              RecordKind.renewals when widget.openRenewalId != null =>
+                'Renewal details',
+              RecordKind.people when widget.openPersonId != null =>
+                'Person details',
+              _ => widget.title,
+            }),
+          ),
     floatingActionButton: _addButton(),
     body: FutureBuilder(
       future: _records,
@@ -1581,7 +1694,7 @@ class _PlanningPageState extends State<PlanningPage> {
                     children: [
                       for (final template in _templates)
                         ActionChip(
-                          avatar: const Icon(Icons.add, size: 16),
+                          avatar: LifeAdminArtwork(title: template, size: 26),
                           label: Text(template),
                           onPressed: _saving
                               ? null
@@ -1626,7 +1739,15 @@ class _PlanningPageState extends State<PlanningPage> {
         );
         return DecoratedBox(
           decoration: const BoxDecoration(gradient: blushWash),
-          child: SizedBox.expand(child: content),
+          child: SizedBox.expand(
+            child: SafeArea(
+              top: !widget.showAppBar,
+              bottom: false,
+              left: false,
+              right: false,
+              child: content,
+            ),
+          ),
         );
       },
     ),
@@ -1642,6 +1763,7 @@ class _RecordEditor extends StatefulWidget {
     required this.initial,
     required this.linked,
     required this.household,
+    this.schedule,
   });
 
   final String title;
@@ -1649,6 +1771,7 @@ class _RecordEditor extends StatefulWidget {
   final Map<String, String> initial;
   final Map<RecordKind, List<HouseholdRecord>> linked;
   final bool household;
+  final Future<List<int>> Function(Map<String, String>)? schedule;
 
   @override
   State<_RecordEditor> createState() => _RecordEditorState();
@@ -1657,6 +1780,37 @@ class _RecordEditor extends StatefulWidget {
 class _RecordEditorState extends State<_RecordEditor> {
   final _form = GlobalKey<FormState>();
   late final _values = {...widget.initial};
+
+  Future<void> _editReminderSchedule() async {
+    final load = widget.schedule!;
+    final initial = await load({
+      ..._values,
+      'title': _controllers['title']!.text,
+    });
+    if (!mounted) return;
+    final selection = await showReminderStagesEditor(
+      context,
+      title: 'Reminder schedule',
+      initial: initial,
+      inheritLabel: 'Use global schedule',
+    );
+    if (selection != null && mounted) {
+      setState(() => _values['reminderStages'] = selection);
+    }
+  }
+
+  String get _scheduleSummary {
+    final value = _values['reminderStages'];
+    final stages = parseReminderStages(value);
+    if (stages == null)
+      return value == null && _values['lead'] != null
+          ? 'Previous reminder · ${_values['lead']}'
+          : 'Uses global schedule';
+    if (stages.isEmpty) return 'Off';
+    return stages
+        .map((days) => days == 0 ? 'On the day' : '$days days before')
+        .join(' · ');
+  }
 
   String? _visibilityHint(Field field) {
     if (!widget.household || field.key != 'visibility') return null;
@@ -1786,6 +1940,20 @@ class _RecordEditorState extends State<_RecordEditor> {
                       )
                     : TextFormField(
                         controller: _controllers[field.key],
+                        textCapitalization: switch (field.key) {
+                          'title' when field.label == 'Name' =>
+                            TextCapitalization.words,
+                          'title' ||
+                          'notes' ||
+                          'interests' ||
+                          'relationship' ||
+                          'provider' ||
+                          'shop' => TextCapitalization.sentences,
+                          _ => TextCapitalization.none,
+                        },
+                        keyboardType: field.key == 'link'
+                            ? TextInputType.url
+                            : null,
                         decoration: InputDecoration(
                           labelText: field.label,
                           suffixIcon: field.date
@@ -1813,6 +1981,15 @@ class _RecordEditorState extends State<_RecordEditor> {
                           return null;
                         },
                       ),
+              ),
+            if (widget.schedule != null)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.notifications_outlined),
+                title: const Text('Reminder schedule'),
+                subtitle: Text(_scheduleSummary),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: _editReminderSchedule,
               ),
           ],
         ),

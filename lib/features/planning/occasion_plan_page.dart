@@ -61,6 +61,10 @@ String occasionRemainingLabel(int left) =>
 
 typedef OccasionProgress = ({int total, int left, int gifts, int bought});
 
+extension OccasionCompletion on OccasionProgress {
+  double get completedFraction => total == 0 ? 0 : (total - left) / total;
+}
+
 OccasionProgress occasionProgress(
   List<OccasionTask> tasks, {
   required int gifts,
@@ -81,6 +85,7 @@ class OccasionPlanPage extends StatefulWidget {
     required this.onComplete,
     required this.onDelete,
     required this.onAddGift,
+    this.onRecordsChanged,
   }) : recordId = occasionId,
        onOpenPerson = null,
        isBirthday = false;
@@ -91,6 +96,7 @@ class OccasionPlanPage extends StatefulWidget {
     required int personId,
     required this.onOpenPerson,
     required this.onAddGift,
+    this.onRecordsChanged,
   }) : recordId = personId,
        onEdit = null,
        onComplete = null,
@@ -105,6 +111,7 @@ class OccasionPlanPage extends StatefulWidget {
   final Future<void> Function(HouseholdRecord)? onDelete;
   final Future<void> Function(HouseholdRecord)? onOpenPerson;
   final Future<void> Function(HouseholdRecord, DateTime?) onAddGift;
+  final Future<void> Function()? onRecordsChanged;
 
   @override
   State<OccasionPlanPage> createState() => _OccasionPlanPageState();
@@ -159,6 +166,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
     setState(() => _saving = true);
     try {
       await operation();
+      await widget.onRecordsChanged?.call();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -430,7 +438,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 230),
                           child: LinearProgressIndicator(
-                            value: (total - left) / total,
+                            value: progress.completedFraction,
                             minHeight: 5,
                             borderRadius: BorderRadius.circular(5),
                             color: const Color(0xffffd8ba),
@@ -580,11 +588,16 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
             ),
           ),
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: _saving ? null : () => _addTask(tasks, saveTasks),
-          tooltip: 'Add task',
-          shape: const CircleBorder(),
-          child: const Icon(Icons.add),
+        floatingActionButton: SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: FloatingActionButton(
+            onPressed: _saving ? null : () => _addTask(tasks, saveTasks),
+            tooltip: 'Add task',
+            shape: const CircleBorder(),
+            child: const Icon(Icons.add),
+          ),
         ),
       );
     },
@@ -618,6 +631,7 @@ class _TaskDialogState extends State<_TaskDialog> {
     title: Text(widget.initial == null ? 'Add task' : 'Edit task'),
     content: TextField(
       controller: _title,
+      textCapitalization: TextCapitalization.sentences,
       autofocus: true,
       decoration: const InputDecoration(labelText: 'Task'),
       onSubmitted: (_) => _save(),

@@ -17,7 +17,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SetupPage(
-          onFinish: (_, _) async => finished = true,
+          onFinish: (_, _, _) async => finished = true,
           onJoinHousehold: (_) async {},
         ),
       ),

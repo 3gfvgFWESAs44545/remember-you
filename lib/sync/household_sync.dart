@@ -31,6 +31,7 @@ class SharedEntry {
       'notes',
       'birthdayTaskYear',
       'birthdayTasks',
+      'reminderStages',
     },
     'occasions': {
       'title',
@@ -43,6 +44,7 @@ class SharedEntry {
       'complete',
       'tasks',
       'occasionOccurrence',
+      'reminderStages',
     },
     'gifts': {
       'title',
@@ -74,6 +76,7 @@ class SharedEntry {
       'notes',
       'complete',
       'history',
+      'reminderStages',
     },
   };
 
@@ -191,6 +194,7 @@ class GitHubHouseholdSync {
   static const _developmentRepositoryId = 1464170095;
   static const _timeout = Duration(seconds: 20);
   static const _maxSnapshotBytes = 700000;
+  static int _readSequence = 0;
   static final _owner = RegExp(r'^[A-Za-z0-9][A-Za-z0-9-]{0,38}$');
   static final _repo = RegExp(r'^[A-Za-z0-9_.-]{1,100}$');
 
@@ -200,6 +204,81 @@ class GitHubHouseholdSync {
         _owner.hasMatch(parts.first) &&
         _repo.hasMatch(parts.last) &&
         !{'.', '..', 'remember-you'}.contains(parts.last.toLowerCase());
+  }
+
+  static bool validNewRepositoryName(String name) =>
+      validRepository('household/${name.trim()}');
+
+  static String? repositoryFromAddress(String address) {
+    final value = address.trim();
+    if (validRepository(value)) return value.toLowerCase();
+    final url = Uri.tryParse(value);
+    if (url == null ||
+        url.scheme != 'https' ||
+        url.host != 'github.com' ||
+        url.userInfo.isNotEmpty ||
+        url.port != 443) {
+      return null;
+    }
+    final segments = url.pathSegments.toList();
+    if (segments.isNotEmpty && segments.last.isEmpty) segments.removeLast();
+    if (segments.length != 2 &&
+        !(segments.length == 3 && segments.last == 'invitations')) {
+      return null;
+    }
+    if (segments.take(2).any((segment) => segment.contains('/'))) return null;
+    final repository = segments.take(2).join('/');
+    return validRepository(repository) ? repository.toLowerCase() : null;
+  }
+
+  Map<String, String> _headers(String token) => {
+    'Accept': 'application/vnd.github+json',
+    'Authorization': 'Bearer ${token.trim()}',
+    'Content-Type': 'application/json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+
+  Future<String> createPrivateRepository({
+    required String name,
+    required String token,
+  }) async {
+    if (!validNewRepositoryName(name) || token.trim().isEmpty) {
+      throw const HouseholdSyncException(
+        'Enter a separate repository name and a GitHub access token.',
+      );
+    }
+    final response = await _request(
+      'POST',
+      '/user/repos',
+      _headers(token),
+      body: {
+        'name': name.trim(),
+        'description': 'Private household data for Remember You.',
+        'private': true,
+        'auto_init': true,
+      },
+    );
+    if (response.statusCode == 422) {
+      throw const HouseholdSyncException(
+        'GitHub rejected this name or it is already in use. Choose a different name.',
+      );
+    }
+    if (response.statusCode != 201) {
+      throw const HouseholdSyncException(
+        'GitHub could not create the repository. Check that the token can create private repositories.',
+      );
+    }
+    final repo = _object(response.body);
+    final fullName = repo['full_name'];
+    if (repo['private'] != true ||
+        repo['id'] == _developmentRepositoryId ||
+        fullName is! String ||
+        !validRepository(fullName)) {
+      throw const HouseholdSyncException(
+        'GitHub could not confirm the new private household repository.',
+      );
+    }
+    return fullName.toLowerCase();
   }
 
   Future<({String path, Map<String, String> headers})> _privateRepository(
@@ -217,14 +296,9 @@ class GitHubHouseholdSync {
         'Enter a GitHub access token for this household repository.',
       );
     }
-    final headers = {
-      'Accept': 'application/vnd.github+json',
-      'Authorization': 'Bearer ${token.trim()}',
-      'Content-Type': 'application/json',
-      'X-GitHub-Api-Version': '2022-11-28',
-    };
+    final headers = _headers(token);
     final prefix = '/repos/${parts.first}/${parts.last}';
-    final metadata = await _request('GET', prefix, headers);
+    final metadata = await _readFresh(prefix, headers);
     if (metadata.statusCode != 200) {
       throw const HouseholdSyncException(
         'GitHub could not open the household repository. Check access and the repository name.',
@@ -242,6 +316,30 @@ class GitHubHouseholdSync {
       );
     }
     return (path: prefix, headers: headers);
+  }
+
+  Future<bool> inviteMember({
+    required String repository,
+    required String token,
+    required String username,
+  }) async {
+    final login = username.trim();
+    if (!_owner.hasMatch(login)) {
+      throw const HouseholdSyncException('Enter a valid GitHub username.');
+    }
+    final target = await _privateRepository(repository, token);
+    final response = await _request(
+      'PUT',
+      '${target.path}/collaborators/$login',
+      target.headers,
+      body: {'permission': 'push'},
+    );
+    if (response.statusCode == 201) return true;
+    if (response.statusCode == 204) return false;
+    throw const HouseholdSyncException(
+      'GitHub could not send the invitation. Check the username and use a token '
+      'from an account that can manage access to this private repository.',
+    );
   }
 
   Future<List<HouseholdMember>> listMembers({
@@ -292,7 +390,7 @@ class GitHubHouseholdSync {
     final headers = target.headers;
     final path = '${target.path}/contents/$_path';
     for (var attempt = 0; attempt < 3; attempt++) {
-      final read = await _request('GET', path, headers);
+      final read = await _readFresh(path, headers);
       final List<SharedEntry> remote;
       String? sha;
       if (read.statusCode == 404) {
@@ -367,6 +465,18 @@ class GitHubHouseholdSync {
 
   Map<String, dynamic> _object(String value) =>
       Map<String, dynamic>.from(jsonDecode(value) as Map);
+
+  Future<http.Response> _readFresh(String path, Map<String, String> headers) =>
+      _request(
+        'GET',
+        path,
+        headers,
+        // The browser can otherwise reuse a fresh response after a partner
+        // syncs or the owner changes the repository's visibility.
+        query: {
+          '_': '${DateTime.now().microsecondsSinceEpoch}-${_readSequence++}',
+        },
+      );
 
   Future<http.Response> _request(
     String method,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import 'app/design.dart';
 import 'data/shopping_database.dart';
@@ -8,8 +9,14 @@ import 'features/backup/backup_page.dart';
 import 'features/home/home_page.dart';
 import 'features/household/household_shopping_page.dart';
 import 'features/onboarding/setup_page.dart';
+import 'sync/household_sync.dart';
 
-typedef _Startup = ({bool personal, String? household, bool syncOnOpen});
+typedef _Startup = ({
+  bool personal,
+  String? household,
+  bool syncOnOpen,
+  DateTime? firstSyncedAt,
+});
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -54,6 +61,7 @@ class _RememberYouAppState extends State<RememberYouApp> {
         personal: await _database.readSetting('mode') == 'personal',
         household: household == '' ? null : household,
         syncOnOpen: false,
+        firstSyncedAt: null,
       );
     } catch (error) {
       debugPrint('Remember You database startup failed: $error');
@@ -61,7 +69,11 @@ class _RememberYouAppState extends State<RememberYouApp> {
     }
   }
 
-  Future<void> _startWorkspace(WorkspaceSetup setup, String? household) async {
+  Future<void> _startWorkspace(
+    WorkspaceSetup setup,
+    String? household,
+    String? firstSyncToken,
+  ) async {
     if (household == null) {
       await finishWorkspaceSetup(_database, setup);
       if (mounted) {
@@ -70,24 +82,47 @@ class _RememberYouAppState extends State<RememberYouApp> {
             personal: true,
             household: null,
             syncOnOpen: false,
+            firstSyncedAt: null,
           ));
         });
       }
       return;
     }
     final database = ShoppingDatabase.household(household);
+    DateTime? firstSyncedAt;
     try {
       await database.initialize();
       await finishWorkspaceSetup(database, setup);
+      if (firstSyncToken != null) {
+        final client = http.Client();
+        try {
+          await database.syncHousehold(
+            service: GitHubHouseholdSync(client: client),
+            repository: household,
+            token: firstSyncToken,
+            isOpen: () => mounted,
+          );
+          firstSyncedAt = DateTime.now();
+        } catch (_) {
+          // The local setup is complete. Offer a manual sync in the workspace.
+        } finally {
+          client.close();
+        }
+      }
     } finally {
       await database.close();
     }
-    await _activateHousehold(household);
+    await _activateHousehold(
+      household,
+      firstSyncedAt: firstSyncedAt,
+      syncOnOpen: firstSyncToken != null && firstSyncedAt == null,
+    );
   }
 
   Future<void> _activateHousehold(
     String house, {
     bool syncOnOpen = false,
+    DateTime? firstSyncedAt,
   }) async {
     await _database.writeSetting('activeHousehold', house);
     if (mounted) {
@@ -96,6 +131,7 @@ class _RememberYouAppState extends State<RememberYouApp> {
           personal: false,
           household: house,
           syncOnOpen: syncOnOpen,
+          firstSyncedAt: firstSyncedAt,
         ));
       });
     }
@@ -131,6 +167,7 @@ class _RememberYouAppState extends State<RememberYouApp> {
           personal: true,
           household: null,
           syncOnOpen: false,
+          firstSyncedAt: null,
         ));
       });
     }
@@ -166,7 +203,9 @@ class _RememberYouAppState extends State<RememberYouApp> {
           return HouseholdWorkspace(
             key: ValueKey(household),
             repository: household,
+            notificationSettingsDatabase: _database,
             syncOnOpen: startup.syncOnOpen,
+            firstSyncedAt: startup.firstSyncedAt,
             onLeave: _leaveHousehold,
           );
         }

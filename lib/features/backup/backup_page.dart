@@ -272,7 +272,12 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 25, 20, 36),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  25,
+                  20,
+                  36 + MediaQuery.paddingOf(context).bottom,
+                ),
                 children: [
                   Icon(
                     widget.restoreOnly

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/features/planning/planning_page.dart';
 import 'package:remember_you/features/planning/birthday_dates.dart';
 import 'package:remember_you/features/planning/reminder_notifications.dart';
+import 'package:remember_you/features/planning/reminder_rules.dart';
 import 'package:remember_you/data/shopping_database.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:timezone/data/latest.dart' as timezone_data;
@@ -13,6 +14,97 @@ import 'package:timezone/timezone.dart' as timezone;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('a complete birthday checklist skips remaining stages this year', () {
+    timezone_data.initializeTimeZones();
+    final zone = timezone.getLocation('Europe/London');
+    final now = timezone.TZDateTime(zone, 2027, 4, 10);
+    final person = (
+      id: 14,
+      fields: {
+        'date': '1990-04-30',
+        'birthdayTaskYear': '2027',
+        'birthdayTasks': '[{"title":"Write card","done":true}]',
+      },
+    );
+    final gift = (
+      id: 26,
+      fields: {
+        'personId': '14',
+        'birthdayGiftYear': '2027',
+        'status': 'Bought',
+      },
+    );
+    expect(
+      reminderPlanComplete(RecordKind.people, person, [gift], now),
+      isTrue,
+    );
+    expect(
+      reminderPlanComplete(RecordKind.people, person, [
+        (id: gift.id, fields: {...gift.fields, 'status': 'To buy'}),
+      ], now),
+      isFalse,
+    );
+    expect(
+      stagedReminderTimes(RecordKind.people, person.fields, now, [
+        30,
+        14,
+        7,
+      ], planComplete: true).map((date) => date.year),
+      [2028, 2028, 2028],
+    );
+  });
+
+  test(
+    'reminder stages use an item override before its category defaults',
+    () async {
+      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      addTearDown(database.close);
+      await database.initialize();
+      await database.writeSetting('reminderStages.renewals', '14');
+      await database.writeSetting('reminderStages.mot', '30,14,7');
+      final fields = {'title': 'MOT', 'date': '2027-04-30'};
+      expect(await reminderStages(database, RecordKind.renewals, fields), [
+        30,
+        14,
+        7,
+      ]);
+      expect(
+        await reminderStages(database, RecordKind.renewals, {
+          ...fields,
+          'reminderStages': '2,0',
+        }),
+        [2, 0],
+      );
+      expect(
+        await reminderStages(database, RecordKind.renewals, {
+          ...fields,
+          'reminderStages': 'off',
+        }),
+        isEmpty,
+      );
+      timezone_data.initializeTimeZones();
+      final london = timezone.getLocation('Europe/London');
+      final now = timezone.TZDateTime(london, 2027, 4, 7);
+      expect(
+        stagedReminderTimes(RecordKind.renewals, fields, now, [
+          30,
+          14,
+          7,
+        ]).map((date) => date.day),
+        [16, 23],
+      );
+      expect(
+        stagedReminderTimes(
+          RecordKind.renewals,
+          {...fields, 'complete': 'yes'},
+          now,
+          [30, 14, 7],
+        ),
+        isEmpty,
+      );
+    },
+  );
 
   test(
     'phone reminders can retry Android initialization and turn off',
@@ -44,6 +136,7 @@ void main() {
       );
       var attempts = 0;
       final calls = <MethodCall>[];
+      var active = <Map<String, Object>>[];
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
         if (call.method == 'initialize' && ++attempts == 1) {
@@ -52,6 +145,7 @@ void main() {
         return switch (call.method) {
           'initialize' || 'requestNotificationsPermission' => true,
           'pendingNotificationRequests' => [],
+          'getActiveNotifications' => active,
           _ => null,
         };
       });
@@ -66,9 +160,68 @@ void main() {
         (call) => call.method == 'zonedSchedule',
       );
       expect(scheduled.arguments['body'], 'Sample insurance');
+      final reminderId = scheduled.arguments['id'] as int;
+      active = [
+        {'id': reminderId, 'channelId': 'remember_you_reminders'},
+        {'id': 2147483647, 'channelId': 'remember_you_reminders'},
+      ];
+      calls.clear();
+      await notifications.refresh();
+      expect(
+        calls
+            .singleWhere((call) => call.method == 'zonedSchedule')
+            .arguments['id'],
+        reminderId,
+      );
+      expect(calls.any((call) => call.method == 'cancel'), isFalse);
+      final reminder = (await database.loadRecords(RecordKind.renewals)).single;
+      await database.saveRecord(RecordKind.renewals, {
+        ...reminder.fields,
+        'complete': 'yes',
+      }, id: reminder.id);
+      calls.clear();
+      await notifications.refresh();
+      expect(
+        calls.singleWhere((call) => call.method == 'cancel').arguments['id'],
+        reminderId,
+      );
+      await database.saveRecord(
+        RecordKind.renewals,
+        reminder.fields,
+        id: reminder.id,
+      );
+      active = [];
       expect(await notifications.setEnabled(false), isTrue);
       expect(calls.last.method, 'cancelAll');
       expect(await notifications.enabled(), isFalse);
+      expect(await notifications.showTestNotification(), isTrue);
+      expect(calls.last.method, 'show');
+      expect(calls.last.arguments['title'], 'Remember You test notification');
+      expect(await notifications.enabled(), isFalse);
+
+      final household = ShoppingDatabase.withExecutor(
+        NativeDatabase.memory(),
+        sharedShopping: true,
+      );
+      addTearDown(household.close);
+      await household.initialize();
+      await household.saveRecord(RecordKind.occasions, {
+        'title': 'Shared dinner',
+        'date': '${DateTime.now().year + 1}-12-15',
+        'recurrence': 'One-off',
+      });
+      await database.writeSetting('reminderStages.occasions', '7,2');
+      final both = ReminderNotifications(household, settingsDatabase: database);
+      calls.clear();
+      expect(await both.setEnabled(true), isTrue);
+      final bodies = calls
+          .where((call) => call.method == 'zonedSchedule')
+          .map((call) => call.arguments['body']);
+      expect(
+        bodies,
+        unorderedEquals(['Sample insurance', 'Shared dinner', 'Shared dinner']),
+      );
+      expect(await household.readSetting('notifications'), isNull);
     },
   );
 

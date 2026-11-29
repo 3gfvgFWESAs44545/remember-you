@@ -105,7 +105,7 @@ void main() {
     await tester.tap(restore);
     await tester.pumpAndSettle();
     expect(collected, findsNothing);
-    expect(find.text('3 × Bread'), findsOneWidget);
+    expect(find.text('Bread × 3'), findsOneWidget);
     expect(
       (await database.loadItems())
           .singleWhere((item) => item.id == frozen.id)
@@ -136,6 +136,15 @@ void main() {
     );
     await tester.tap(find.byTooltip('Add item'));
     await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsOneWidget);
+    expect(find.text('Aisle'), findsNothing);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Item'),
+      'Lemonade',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Add new item'));
+    await tester.pumpAndSettle();
     final semantics = tester.ensureSemantics();
     try {
       await tester.pump();
@@ -149,21 +158,21 @@ void main() {
     } finally {
       semantics.dispose();
     }
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Item'),
-      'Lemonade',
-    );
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     expect(find.text('Enter an aisle'), findsOneWidget);
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Aisle'),
-      'Drinks',
-    );
+    await tester.tap(find.text('Choose an aisle'));
+    await tester.pumpAndSettle();
+    final drinks = find.text('Drinks');
+    await tester.ensureVisible(drinks);
+    await tester.pumpAndSettle();
+    await tester.tap(drinks);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     expect(find.text('Drinks'), findsOneWidget);
     expect(find.text('Lemonade'), findsOneWidget);
+    expect((await database.loadItems()).single.aisle, 'Drinks');
   });
 
   testWidgets('saved items with the same name can be re-added by aisle', (
@@ -226,7 +235,7 @@ void main() {
       find.descendant(of: dialog, matching: find.text('Sourdough')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2 × Sourdough'), findsOneWidget);
+    expect(find.text('Sourdough × 2'), findsOneWidget);
     expect(find.text('Bakery'), findsOneWidget);
     expect(find.text('Sliced'), findsOneWidget);
   });

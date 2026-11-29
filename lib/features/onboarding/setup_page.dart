@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../household/create_household_repository.dart';
+import '../household/household_setup_guide.dart';
 import '../planning/occasion_art.dart';
 
 import '../../app/design.dart';
@@ -17,7 +19,11 @@ class SetupPage extends StatefulWidget {
     this.onRestore,
   });
 
-  final Future<void> Function(WorkspaceSetup setup, String? repository)
+  final Future<void> Function(
+    WorkspaceSetup setup,
+    String? repository,
+    String? firstSyncToken,
+  )
   onFinish;
   final Future<void> Function(String repository) onJoinHousehold;
   final Future<void> Function(BuildContext)? onRestore;
@@ -34,6 +40,7 @@ class _SetupPageState extends State<SetupPage> {
   final _githubForm = GlobalKey<FormState>();
   final _githubRepository = TextEditingController();
   String? _repository;
+  CreatedHousehold? _createdHousehold;
   final _presets = {OccasionPreset.christmas};
   DateTime? _anniversary;
   bool _saving = false;
@@ -48,7 +55,10 @@ class _SetupPageState extends State<SetupPage> {
 
   void _go(_Step step) => setState(() {
     _step = step;
-    if (step == _Step.mode) _repository = null;
+    if (step == _Step.mode) {
+      _repository = null;
+      _createdHousehold = null;
+    }
   });
 
   void _addPerson() {
@@ -76,7 +86,9 @@ class _SetupPageState extends State<SetupPage> {
 
   Future<void> _selectHousehold({required bool join}) async {
     if (_saving || !_githubForm.currentState!.validate()) return;
-    final repository = _githubRepository.text.trim().toLowerCase();
+    final repository = GitHubHouseholdSync.repositoryFromAddress(
+      _githubRepository.text,
+    )!;
     FocusScope.of(context).unfocus();
     if (join) {
       await _saveSetup(() => widget.onJoinHousehold(repository));
@@ -88,13 +100,21 @@ class _SetupPageState extends State<SetupPage> {
     }
   }
 
+  String? get _firstSyncToken => _repository == _createdHousehold?.repository
+      ? _createdHousehold?.firstSyncToken
+      : null;
+
   Future<void> _finish() => _saveSetup(
-    () => widget.onFinish((
-      people: List.unmodifiable(_people),
-      presets: Set.unmodifiable(_presets),
-      anniversary: _anniversary,
-      tools: allExtraTools,
-    ), _repository),
+    () => widget.onFinish(
+      (
+        people: List.unmodifiable(_people),
+        presets: Set.unmodifiable(_presets),
+        anniversary: _anniversary,
+        tools: allExtraTools,
+      ),
+      _repository,
+      _firstSyncToken,
+    ),
   );
 
   Future<void> _saveSetup(Future<void> Function() save) async {
@@ -322,10 +342,12 @@ class _SetupPageState extends State<SetupPage> {
                     const Icon(Icons.cloud_sync_outlined, color: ink, size: 58),
                     const SizedBox(height: 13),
                     _heading(
-                      'Connect with GitHub',
-                      'Use a private GitHub repository to sync your household across devices.',
+                      'Set up your household',
+                      'Share plans and shopping with a partner or family.',
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 18),
+                    const HouseholdSetupGuide(),
+                    const SizedBox(height: 18),
                     Form(
                       key: _githubForm,
                       child: TextFormField(
@@ -334,30 +356,34 @@ class _SetupPageState extends State<SetupPage> {
                         autocorrect: false,
                         enableSuggestions: false,
                         decoration: const InputDecoration(
-                          labelText: 'GitHub repository',
+                          labelText: 'Household address or GitHub link',
                           hintText: 'owner/household-data',
                           prefixIcon: Icon(Icons.lock_outline_rounded),
                         ),
                         validator: (value) =>
-                            GitHubHouseholdSync.validRepository(value ?? '')
+                            GitHubHouseholdSync.repositoryFromAddress(
+                                  value ?? '',
+                                ) !=
+                                null
                             ? null
-                            : 'Enter a separate data repository as owner/name',
+                            : 'Enter a household address or a GitHub invitation link.',
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    const ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.check_circle_rounded, color: pine),
-                      title: Text(
-                        'Use a separate repository for household data.',
-                      ),
-                    ),
-                    const ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.check_circle_rounded, color: pine),
-                      title: Text(
-                        'Start planning offline and sync when you’re ready.',
-                      ),
+                    TextButton.icon(
+                      onPressed: _saving
+                          ? null
+                          : () async {
+                              final created = await createHouseholdRepository(
+                                context,
+                                offerFirstSync: true,
+                              );
+                              if (created != null && mounted) {
+                                _createdHousehold = created;
+                                _githubRepository.text = created.repository;
+                              }
+                            },
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Create a private repository'),
                     ),
                   ],
                   _Step.people => [
@@ -462,12 +488,15 @@ class _SetupPageState extends State<SetupPage> {
                   _Step.ready => [
                     const HouseholdIllustration(height: 118),
                     const SizedBox(height: 10),
-                    _heading(
-                      'You’re all set!',
-                      _repository == null
-                          ? 'Your personal space is ready.'
-                          : 'Your household can start planning. Sync from Settings when you’re ready.',
-                    ),
+                    _heading('You’re all set!', switch ((
+                      _repository,
+                      _firstSyncToken,
+                    )) {
+                      (null, _) => 'Your personal space is ready.',
+                      (_, null) =>
+                        'Your household can start planning. Sync from Settings when you’re ready.',
+                      _ => 'We’ll sync your household when you go to Home.',
+                    }),
                     const SizedBox(height: 24),
                     _readySummary(),
                   ],

@@ -168,6 +168,7 @@ def main():
     visible_node("Add shopping item")
     tap("Item", edit_index=0)
     adb("shell", "input", "text", "BackupSmokeBread")
+    tap("Add new item")
     tap("Aisle", edit_index=1)
     adb("shell", "input", "text", "Bakery")
     tap("Add")

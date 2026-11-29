@@ -31,6 +31,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Shopping'), findsOneWidget);
+    expect(find.text('People'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+
+    await tester.tap(find.text('Occasions'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Give yourself time to plan for the dates that matter.'),
+      findsOneWidget,
+    );
+    expect(find.byType(BackButton), findsNothing);
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Quick add'));
     await tester.pumpAndSettle();
@@ -41,7 +53,7 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final (action, editor) in [
-      ('Gift idea', 'Add gift idea'),
+      ('Gift idea', 'What’s the gift idea?'),
       ('Person', 'Add person'),
     ]) {
       await tester.tap(find.byTooltip('Quick add'));
@@ -49,9 +61,27 @@ void main() {
       await tester.tap(find.text(action));
       await tester.pumpAndSettle();
       expect(find.text(editor), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
+      if (action == 'Gift idea') {
+        await tester.tap(find.byTooltip('Cancel gift idea'));
+      } else {
+        await tester.tap(find.text('Cancel'));
+      }
       await tester.pumpAndSettle();
     }
+
+    await tester.tap(find.byTooltip('Quick add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Life Admin reminder'));
+    await tester.pumpAndSettle();
+    expect(find.text('Custom reminder'), findsOneWidget);
+    await tester.tap(find.text('Boiler service').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(TextFormField, 'Boiler service'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Quick add'));
     await tester.pumpAndSettle();

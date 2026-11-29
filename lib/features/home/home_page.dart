@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'debug_page.dart';
 
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
@@ -11,7 +12,9 @@ import '../household/household_settings_page.dart';
 import '../planning/planning_page.dart';
 import '../planning/occasion_plan_page.dart';
 import '../planning/occasion_art.dart';
+import '../planning/life_admin_artwork.dart';
 import '../planning/reminder_notifications.dart';
+import '../planning/notification_settings_page.dart';
 import '../shopping/shopping_page.dart';
 
 enum Area {
@@ -67,6 +70,7 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.database,
     this.householdRepository,
+    this.notificationSettingsDatabase,
     this.onSync,
     this.syncStatus,
     this.onStopAutomaticSync,
@@ -75,6 +79,7 @@ class HomePage extends StatefulWidget {
   });
 
   final ShoppingDatabase database;
+  final ShoppingDatabase? notificationSettingsDatabase;
   final String? householdRepository;
   final Future<void> Function()? onSync;
   final ValueListenable<HouseholdSyncStatus>? syncStatus;
@@ -88,8 +93,11 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late var _upcoming = _loadUpcoming();
-  late final _notifications = ReminderNotifications(widget.database);
-  bool _changingNotifications = false;
+  late final _notifications = ReminderNotifications(
+    widget.database,
+    settingsDatabase: widget.notificationSettingsDatabase,
+    workspaceId: widget.householdRepository ?? "personal",
+  );
   bool _syncing = false;
   final _sectionNavigator = GlobalKey<NavigatorState>();
   Area? _activeArea;
@@ -102,14 +110,12 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     if (_household) {
       _sharedChanges = widget.database.sharedUpdates.listen((_) {
-        if (mounted)
-          _refreshHome(() {
-            _upcoming = _loadUpcoming();
-          });
+        if (!mounted) return;
+        _refreshHome(() => _upcoming = _loadUpcoming());
+        unawaited(_refreshNotifications());
       });
-    } else {
-      _refreshNotifications();
     }
+    unawaited(_refreshNotifications());
   }
 
   @override
@@ -155,54 +161,15 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _notificationSettings() async {
-    setState(() => _changingNotifications = true);
-    try {
-      final enabled = await _notifications.enabled();
-      if (!mounted) return;
-      final change = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Phone reminders'),
-          content: Text(
-            enabled
-                ? 'Phone reminders are on for birthdays, occasions and Life Admin.'
-                : 'Get a phone notification around 9 am on the reminder day you choose.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, !enabled),
-              child: Text(enabled ? 'Turn off' : 'Turn on'),
-            ),
-          ],
+  void _notificationSettings() {
+    _sectionNavigator.currentState!.push<void>(
+      MaterialPageRoute(
+        builder: (_) => NotificationSettingsPage(
+          database: _notifications.settingsDatabase,
+          notifications: _notifications,
         ),
-      );
-      if (change == null || !mounted) return;
-      final changed = await _notifications.setEnabled(change);
-      if (!changed && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Allow notifications in Android settings to receive phone reminders.',
-            ),
-          ),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not update phone reminders. Try again.'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _changingNotifications = false);
-    }
+      ),
+    );
   }
 
   Future<List<_Upcoming>> _loadUpcoming() async {
@@ -296,16 +263,12 @@ class _HomePageState extends State<HomePage> {
                 tint: area.tint,
                 addOnOpen: add,
                 showAddButton: false,
+                showAppBar: recordId != null,
                 openOccasionId: area == Area.occasions ? recordId : null,
                 openRenewalId: area == Area.admin ? recordId : null,
                 openBirthdayId: area == Area.people ? recordId : null,
-                onRecordsChanged:
-                    !_household &&
-                        (area == Area.admin ||
-                            area == Area.occasions ||
-                            area == Area.people)
-                    ? _refreshNotifications
-                    : null,
+                onRecordsChanged: _refreshNotifications,
+                reminderPreferences: _notifications.settingsDatabase,
               ),
       ),
     );
@@ -325,6 +288,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _showActions({required bool adding}) async {
+    if (adding) ScaffoldMessenger.of(context).clearSnackBars();
     final area = await showModalBottomSheet<Area>(
       context: context,
       isScrollControlled: true,
@@ -381,6 +345,14 @@ class _HomePageState extends State<HomePage> {
                     _showSettings();
                   },
                 ),
+                ListTile(
+                  leading: const Icon(Icons.notifications_outlined),
+                  title: const Text('Notifications'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _notificationSettings();
+                  },
+                ),
                 if (!_household && backupAvailable)
                   ListTile(
                     leading: const Icon(Icons.cloud_upload_outlined),
@@ -388,6 +360,15 @@ class _HomePageState extends State<HomePage> {
                     onTap: () {
                       Navigator.pop(sheetContext);
                       _showBackups();
+                    },
+                  ),
+                if (!_household)
+                  ListTile(
+                    leading: const Icon(Icons.bug_report_outlined),
+                    title: const Text('Debug'),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _showDebug();
                     },
                   ),
               ],
@@ -411,6 +392,24 @@ class _HomePageState extends State<HomePage> {
         _upcoming = _loadUpcoming();
       });
     }
+  }
+
+  void _showDebug() {
+    final navigator = _sectionNavigator.currentState!;
+    navigator.popUntil((route) => route.isFirst);
+    navigator.push<void>(
+      MaterialPageRoute(
+        builder: (_) => DebugPage(
+          database: widget.database,
+          notifications: _notifications,
+          onDataChanged: () {
+            if (!mounted) return;
+            _refreshHome(() => _upcoming = _loadUpcoming());
+            unawaited(_refreshNotifications());
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _showSettings() async {
@@ -441,39 +440,7 @@ class _HomePageState extends State<HomePage> {
       }
       return;
     }
-    if (!ReminderNotifications.supported) {
-      await _showModes(context, open: widget.onOpenHousehold);
-      return;
-    }
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('Personal mode'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _showModes(context, open: widget.onOpenHousehold);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.notifications_outlined),
-              title: const Text('Phone reminders'),
-              onTap: _changingNotifications
-                  ? null
-                  : () {
-                      Navigator.pop(sheetContext);
-                      _notificationSettings();
-                    },
-            ),
-          ],
-        ),
-      ),
-    );
+    await _showModes(context, open: widget.onOpenHousehold);
   }
 
   Widget _upcomingCard(_Upcoming item) {
@@ -597,17 +564,14 @@ class _HomePageState extends State<HomePage> {
                               ],
                               if (hasProgress) ...[
                                 const SizedBox(height: 8),
-                                ExcludeSemantics(
-                                  child: LinearProgressIndicator(
-                                    value: giftCount == null
-                                        ? (progress.total - progress.left) /
-                                              progress.total
-                                        : progress.bought / progress.gifts,
-                                    borderRadius: BorderRadius.circular(8),
-                                    minHeight: 7,
-                                    backgroundColor: const Color(0xffeadbdc),
-                                    color: const Color(0xff568459),
-                                  ),
+                                LinearProgressIndicator(
+                                  value: progress.completedFraction,
+                                  semanticsLabel:
+                                      'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
+                                  borderRadius: BorderRadius.circular(8),
+                                  minHeight: 7,
+                                  backgroundColor: const Color(0xffeadbdc),
+                                  color: const Color(0xff568459),
                                 ),
                               ],
                             ],
@@ -621,7 +585,7 @@ class _HomePageState extends State<HomePage> {
               ),
             )
           : ListTile(
-              leading: const _AreaIcon(area: Area.admin),
+              leading: LifeAdminArtwork(title: item.title, size: 44),
               title: Text(
                 item.title,
                 style: const TextStyle(fontWeight: FontWeight.w800),
@@ -637,6 +601,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_syncing,
     child: Scaffold(
+      extendBody: true,
       body: NavigatorPopHandler(
         onPopWithResult: (result) =>
             _sectionNavigator.currentState!.pop(result),
@@ -799,9 +764,7 @@ class _BottomDock extends StatelessWidget {
           color: porcelain,
           elevation: 6,
           shadowColor: const Color(0x4883546e),
-          shape: const StadiumBorder(
-            side: BorderSide(color: Color(0xfff0dde6)),
-          ),
+          shape: const StadiumBorder(side: BorderSide(color: rule)),
           child: SizedBox(
             height: 64,
             child: Row(

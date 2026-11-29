@@ -13,7 +13,10 @@ void main() {
     late final int rowanId;
     await tester.runAsync(() async {
       await database.initialize();
-      await database.saveRecord(RecordKind.people, {'title': 'Rowan'});
+      await database.saveRecord(RecordKind.people, {
+        'title': 'Rowan',
+        'date': '1990-12-15',
+      });
       rowanId = (await database.loadRecords(RecordKind.people)).single.id;
       await database.saveRecord(RecordKind.people, {'title': 'Morgan'});
       await database.saveRecord(RecordKind.gifts, {
@@ -55,16 +58,38 @@ void main() {
     await tester.tap(find.byTooltip('Add gift idea'));
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Title'),
+      find.widgetWithText(TextFormField, 'Gift idea name'),
       'Sketchbook',
     );
-    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Is it for an occasion?'), findsOneWidget);
+    await tester.tap(find.text('Birthday'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add more details'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Which shop?'),
+      'Art shop',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'What’s the price?'),
+      '£12',
+    );
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save gift idea'));
     await tester.pumpAndSettle();
     final newGift = (await database.loadRecords(
       RecordKind.gifts,
     )).singleWhere((gift) => gift.fields['title'] == 'Sketchbook');
     expect(newGift.fields['personId'], '$rowanId');
     expect(newGift.fields['visibility'], 'Private surprise');
+    expect(newGift.fields['shop'], 'Art shop');
+    expect(newGift.fields['cost'], '£12');
+    expect(newGift.fields['occasion'], 'Birthday');
+    expect(newGift.fields['birthdayGiftYear'], isNotNull);
   });
 
   testWidgets('gift search matches a recipient or occasion and can be reset', (

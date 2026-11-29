@@ -12,6 +12,7 @@ import 'extra_tools.dart';
 part 'shared_shopping.dart';
 part 'shared_planning.dart';
 part 'personal_backup.dart';
+part 'debug_data.dart';
 
 typedef ShoppingItem = ({
   int id,

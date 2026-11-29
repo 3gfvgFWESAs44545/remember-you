@@ -58,7 +58,12 @@ void main() {
       await tester.tap(find.text('Add gift'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'New gift');
-      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Who’s it for?'), findsOneWidget);
+      expect(find.text('Private surprise'), findsOneWidget);
+      await tester.tap(find.text('Save gift idea'));
       await tester.pumpAndSettle();
       expect(find.text('1 thing left to do'), findsOneWidget);
       expect(find.widgetWithText(CheckboxListTile, 'New gift'), findsOneWidget);
@@ -173,6 +178,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 of 2 gifts purchased'), findsOneWidget);
     expect(find.text('2 things left to do'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is LinearProgressIndicator &&
+                  widget.semanticsLabel == 'Plan progress, 1 of 3 done',
+            ),
+          )
+          .value,
+      closeTo(1 / 3, .001),
+    );
     await tester.tap(find.text('Christmas'));
     await tester.pumpAndSettle();
     expect(find.text('2 things left to do'), findsOneWidget);
@@ -185,6 +202,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 of 2 gifts purchased'), findsOneWidget);
     expect(find.text('1 thing left to do'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is LinearProgressIndicator &&
+                  widget.semanticsLabel == 'Plan progress, 2 of 3 done',
+            ),
+          )
+          .value,
+      closeTo(2 / 3, .001),
+    );
   });
 
   testWidgets(
@@ -254,7 +283,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Private surprise'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).first, 'Garden gloves');
-      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.tap(find.text('Save gift idea'));
       await tester.pumpAndSettle();
       expect(find.text('2 things left to do'), findsOneWidget);
       await tester.tap(find.widgetWithText(CheckboxListTile, 'Garden gloves'));
@@ -338,9 +368,13 @@ void main() {
       await tester.ensureVisible(find.text('Add gift'));
       await tester.tap(find.text('Add gift'));
       await tester.pumpAndSettle();
-      expect(find.text('Private surprise'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).first, 'Book tokens');
-      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Who’s it for?'), findsOneWidget);
+      expect(find.text('Private surprise'), findsOneWidget);
+      await tester.tap(find.text('Save gift idea'));
       await tester.pumpAndSettle();
       expect(find.text('4 things left to do'), findsOneWidget);
       final gift = (await database.loadRecords(

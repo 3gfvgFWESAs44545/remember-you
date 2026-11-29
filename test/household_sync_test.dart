@@ -40,6 +40,49 @@ http.Response snapshot(List<SharedEntry> entries, String sha) => http.Response(
 
 void main() {
   test(
+    'household setup creates a private repository with an initial commit',
+    () async {
+      final client = MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url, Uri.https('api.github.com', '/user/repos'));
+        expect(request.headers['authorization'], 'Bearer fake');
+        expect(jsonDecode(request.body), containsPair('private', true));
+        expect(jsonDecode(request.body), containsPair('auto_init', true));
+        return http.Response(
+          '{"private":true,"full_name":"Avery/household-data"}',
+          201,
+        );
+      });
+      addTearDown(client.close);
+      final service = GitHubHouseholdSync(client: client);
+      expect(
+        await service.createPrivateRepository(
+          name: 'household-data',
+          token: 'fake',
+        ),
+        'avery/household-data',
+      );
+      await expectLater(
+        service.createPrivateRepository(name: 'remember-you', token: 'fake'),
+        throwsA(isA<HouseholdSyncException>()),
+      );
+    },
+  );
+
+  test(
+    'a failed repository creation does not attach an existing repository',
+    () async {
+      final client = MockClient((request) async => http.Response('{}', 422));
+      addTearDown(client.close);
+      await expectLater(
+        GitHubHouseholdSync(
+          client: client,
+        ).createPrivateRepository(name: 'taken', token: 'fake'),
+        throwsA(isA<HouseholdSyncException>()),
+      );
+    },
+  );
+  test(
     'an older journal recovers the gift date still saved on device',
     () async {
       final database = ShoppingDatabase.withExecutor(
@@ -228,16 +271,72 @@ void main() {
     );
   });
 
+  test(
+    'household invitations request write access on a private repository',
+    () async {
+      final service = GitHubHouseholdSync(
+        client: MockClient((request) async {
+          if (request.method == 'GET') {
+            expect(request.url.path, '/repos/owner/household-data');
+            return http.Response('{"private":true}', 200);
+          }
+          expect(request.method, 'PUT');
+          expect(
+            request.url.path,
+            '/repos/owner/household-data/collaborators/avery',
+          );
+          expect(jsonDecode(request.body), {'permission': 'push'});
+          return http.Response('{}', 201);
+        }),
+      );
+      expect(
+        await service.inviteMember(
+          repository: 'owner/household-data',
+          token: 'fixture-token',
+          username: 'avery',
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test('household setup accepts GitHub repository and invitation links', () {
+    for (final input in [
+      ' Avery/Family-Data ',
+      'https://github.com/Avery/Family-Data/',
+      'https://github.com/Avery/Family-Data/invitations?tracking=1',
+    ]) {
+      expect(
+        GitHubHouseholdSync.repositoryFromAddress(input),
+        'avery/family-data',
+      );
+    }
+    for (final input in [
+      'https://github.com.example.com/Avery/Family-Data/invitations',
+      'https://github.com@other.site/Avery/Family-Data',
+      'https://github.com:8443/Avery/Family-Data',
+      'http://github.com/Avery/Family-Data',
+      'https://github.com/Avery/Family-Data/settings',
+      'https://github.com/Avery/%2FFamily-Data',
+      'https://github.com/Avery/remember-you/invitations',
+    ]) {
+      expect(GitHubHouseholdSync.repositoryFromAddress(input), isNull);
+    }
+  });
+
   test('sync re-reads a collision and sends both devices’ items', () async {
     final writes = <Map<String, dynamic>>[];
+    final readUrls = <Uri>[];
     var reads = 0;
     final sync = GitHubHouseholdSync(
       client: MockClient((request) async {
         expect(request.url.host, 'api.github.com');
         if (request.method == 'PUT') {
+          expect(request.url.hasQuery, isFalse);
           writes.add(jsonDecode(request.body) as Map<String, dynamic>);
           return http.Response('{}', writes.length == 1 ? 409 : 200);
         }
+        readUrls.add(request.url);
         if (!request.url.path.contains('/contents/')) {
           return http.Response('{"private":true,"archived":false}', 200);
         }
@@ -253,6 +352,9 @@ void main() {
       local: [item('Bread')],
     );
     expect(merged.map((entry) => entry.id), ['Bread', 'Milk']);
+    expect(readUrls, hasLength(3));
+    expect(readUrls.every((url) => url.hasQuery), isTrue);
+    expect(readUrls.toSet(), hasLength(3));
     expect(writes.map((write) => write['sha']), ['old', 'new']);
     final contents = utf8.decode(
       base64Decode(writes.last['content'] as String),
