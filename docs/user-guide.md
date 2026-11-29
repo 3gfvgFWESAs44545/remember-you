@@ -34,6 +34,17 @@ In household mode, keep **Private surprise** on for gifts that should stay on th
 2. Choose a past match to reuse its saved details, or use **Add new item** and choose a preset aisle or enter one. Add a quantity or note if useful.
 3. Open **Shopping** and choose **By aisle** or the list view. In aisle view, drag the aisles into an order that matches your shop.
 4. Tick items off as you go. Open **Collected** to browse, edit or re-add past items. Use the pencil icon to edit a saved item.
+5. To remove a past item from your catalogue and from suggestions, tap the bin beside it in **Collected** and confirm. In household mode the deletion travels to the other phones on sync.
+
+## Recommendations
+
+Turn on **Recommendations** in **Settings → Optional lists**, then open **Settings → Recommendations** or use **+ → Recommendation**. Save a title, type, and who recommended it. Remember You records the date you added it.
+
+Use **Category** to see only movies, TV shows, games, books, podcasts or other suggestions. The filter applies to items still to try and finished items.
+
+Tick the item off when you finish it. If you saved a friend’s name, you’ll get a suggestion to let them know and can copy a ready-to-send message. Finished items stay in the list. You can untick them to return them to your list of things to try.
+
+Recommendations stay on this device, including in household mode. Personal backups include your personal Recommendations list. Turning the list off hides it from your menus and keeps the entries.
 
 ## Life Admin
 

@@ -209,6 +209,35 @@ void main() {
     expect(frozen.notes, 'Gluten free');
   });
 
+  testWidgets('confirmed catalogue deletion removes the past item', (
+    tester,
+  ) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.addItem('Sourdough', 'Bakery', '2', 'Sliced');
+      await database.setChecked((await database.loadItems()).single.id, true);
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: ShoppingPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Collected (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete Sourdough'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect((await database.loadItems()).single.name, 'Sourdough');
+    await tester.tap(find.byTooltip('Delete Sourdough'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete item'));
+    await tester.pumpAndSettle();
+    expect(await database.loadItems(), isEmpty);
+    expect(find.text('Collected (1)'), findsNothing);
+  });
+
   testWidgets('the add dialog restores a past item with its details', (
     tester,
   ) async {

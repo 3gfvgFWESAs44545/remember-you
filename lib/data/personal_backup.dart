@@ -10,6 +10,7 @@ extension PersonalBackup on ShoppingDatabase {
     RecordKind.occasions,
     RecordKind.gifts,
     RecordKind.renewals,
+    RecordKind.recommendations,
   ];
 
   Future<String> exportPersonalBackup() {
@@ -36,7 +37,11 @@ extension PersonalBackup on ShoppingDatabase {
             ],
         },
         'aisleOrder': await readSetting('aisleOrder'),
-        'listTools': {'shopping': tools.shopping, 'lifeAdmin': tools.lifeAdmin},
+        'listTools': {
+          'shopping': tools.shopping,
+          'lifeAdmin': tools.lifeAdmin,
+          'recommendations': await recommendationsEnabled(),
+        },
       });
     });
   }
@@ -62,6 +67,10 @@ extension PersonalBackup on ShoppingDatabase {
       ),
       _ => throw const FormatException('Invalid list tool settings.'),
     };
+    final recommendations = (toolSettings as Map?)?['recommendations'];
+    if (recommendations != null && recommendations is! bool) {
+      throw const FormatException('Invalid recommendations setting.');
+    }
     if (order != null) {
       final aisles = order is String ? jsonDecode(order) : null;
       if (aisles is! List || aisles.any((aisle) => aisle is! String)) {
@@ -80,6 +89,10 @@ extension PersonalBackup on ShoppingDatabase {
       final settings = await loadRecords(RecordKind.settings);
       final offset = settings.isEmpty ? 0 : settings.last.id;
       for (final kind in _recordKinds) {
+        if (kind == RecordKind.recommendations &&
+            !records.containsKey(kind.name)) {
+          continue;
+        }
         final entries = records[kind.name];
         if (entries is! List) {
           throw const FormatException('Missing personal records.');
@@ -96,7 +109,9 @@ extension PersonalBackup on ShoppingDatabase {
             // Shift the IDs past any local settings while keeping links intact.
             final restoredFields = {...fields};
             for (final key in [
-              if (kind != RecordKind.people) 'personId',
+              if (kind != RecordKind.people &&
+                  kind != RecordKind.recommendations)
+                'personId',
               if (kind == RecordKind.gifts) 'occasionId',
             ]) {
               final linkedId = int.tryParse(fields[key] as String? ?? '');
@@ -141,6 +156,9 @@ extension PersonalBackup on ShoppingDatabase {
       }
       if (order is String) await writeSetting('aisleOrder', order);
       if (tools != null) await writeExtraTools(tools);
+      if (recommendations is bool) {
+        await setRecommendationsEnabled(recommendations);
+      }
       await writeSetting('mode', 'personal');
     });
   }

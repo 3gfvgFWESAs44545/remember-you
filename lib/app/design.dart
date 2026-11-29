@@ -11,8 +11,15 @@ const plum = Color(0xff46335f);
 const sage = Color(0xff365e4e);
 const softSage = Color(0xffe5eee7);
 const christmasArt = 'assets/art/christmas.png';
+const cardRadius = BorderRadius.all(Radius.circular(22));
 
 const editorial = TextStyle(fontFamily: 'Instrument Serif', height: 1);
+const pageHeading = TextStyle(
+  fontSize: 30,
+  fontWeight: FontWeight.w800,
+  letterSpacing: -1.3,
+  height: 1.1,
+);
 const blushWash = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
@@ -115,10 +122,12 @@ ThemeData rememberYouTheme() {
     ),
     cardTheme: const CardThemeData(
       color: porcelain,
-      elevation: 0,
+      elevation: 2,
+      shadowColor: Color(0x40784058),
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: rule),
-        borderRadius: BorderRadius.all(Radius.circular(22)),
+        borderRadius: cardRadius,
       ),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
@@ -138,6 +147,114 @@ ThemeData rememberYouTheme() {
       ),
       floatingLabelStyle: TextStyle(color: sage, fontWeight: FontWeight.w600),
       hintStyle: TextStyle(color: Color(0xff626c66)),
+    ),
+  );
+}
+
+enum SectionArtwork {
+  occasions('occasions', Color(0xfff1edf4)),
+  shopping('shopping', Color(0xffedf2e7)),
+  lifeAdmin('life-admin', Color(0xfff5efe2)),
+  people('people', Color(0xffedf1e9)),
+  gifts('gifts', Color(0xfff2edf4)),
+  recommendations('recommendations', Color(0xffecf1ec)),
+  household('household', Color(0xffedf1e9));
+
+  const SectionArtwork(this.assetName, this.background);
+
+  final String assetName;
+  final Color background;
+}
+
+class SectionBanner extends StatelessWidget {
+  const SectionBanner({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.art,
+  });
+
+  final String title;
+  final String subtitle;
+  final SectionArtwork art;
+
+  Widget _artwork(double size) => Image.asset(
+    'assets/art/section-${art.assetName}.png',
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+    excludeFromSemantics: true,
+  );
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    color: art.background,
+    clipBehavior: Clip.antiAlias,
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final textScaler = MediaQuery.textScalerOf(context);
+        var artSize = textScaler.scale(30) > 42 && constraints.maxWidth < 360
+            ? 0.0
+            : (constraints.maxWidth * .32).clamp(76.0, 122.0).toDouble();
+        final heading = Semantics(
+          header: true,
+          child: Text(title, style: pageHeading),
+        );
+        if (artSize > 0 && !title.contains(' ')) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: title,
+              style: DefaultTextStyle.of(context).style.merge(pageHeading),
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: textScaler,
+          )..layout();
+          final room = constraints.maxWidth - 34 - painter.width;
+          painter.dispose();
+          if (room < 56) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 10, 5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  heading,
+                  Row(
+                    children: [
+                      Expanded(child: Text(subtitle)),
+                      _artwork(60),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }
+          artSize = artSize.clamp(0.0, room).toDouble();
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 6, 10, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      heading,
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(subtitle),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (artSize > 0) _artwork(artSize),
+            ],
+          ),
+        );
+      },
     ),
   );
 }
@@ -169,12 +286,10 @@ class FeatureBanner extends StatelessWidget {
     builder: (context, constraints) {
       final wide = constraints.maxWidth >= 480;
       final accent = artColor ?? foreground;
-      return Container(
+      return Card(
+        margin: EdgeInsets.zero,
+        color: background,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(26),
-        ),
         child: Stack(
           children: [
             if (artwork != null)
@@ -233,9 +348,9 @@ class FeatureBanner extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          style: editorial.copyWith(
+                          style: pageHeading.copyWith(
                             color: foreground,
-                            fontSize: wide ? 58 : 44,
+                            fontSize: wide ? 36 : 30,
                           ),
                         ),
                         if (subtitle.isNotEmpty) ...[

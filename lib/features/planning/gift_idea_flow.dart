@@ -140,9 +140,8 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
     required VoidCallback onTap,
   }) => Card(
     margin: const EdgeInsets.only(bottom: 10),
-    elevation: 0,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: cardRadius,
       side: BorderSide(color: selected ? sage : rule),
     ),
     child: ListTile(
@@ -159,7 +158,6 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
       Card(
         margin: const EdgeInsets.only(top: 8, bottom: 10),
         color: softSage,
-        elevation: 0,
         child: widget.household
             ? SwitchListTile(
                 secondary: Icon(

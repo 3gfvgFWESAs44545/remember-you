@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'debug_page.dart';
 
 import '../../app/design.dart';
+import '../../data/extra_tools.dart';
 import '../../data/shopping_database.dart';
 import '../backup/backup_page.dart';
 import '../household/household_shopping_page.dart';
@@ -15,6 +16,7 @@ import '../planning/occasion_art.dart';
 import '../planning/life_admin_artwork.dart';
 import '../planning/reminder_notifications.dart';
 import '../planning/notification_settings_page.dart';
+import '../recommendations/recommendations_page.dart';
 import '../shopping/shopping_page.dart';
 
 enum Area {
@@ -47,6 +49,12 @@ enum Area {
     'Track renewals, reminders and what you paid.',
     Icons.event_repeat,
     Color(0xffe3edf5),
+  ),
+  recommendations(
+    'Recommendations',
+    'Save suggestions from friends.',
+    Icons.movie_outlined,
+    Color(0xffe6eee7),
   );
 
   const Area(this.title, this.description, this.icon, this.tint);
@@ -239,37 +247,43 @@ class _HomePageState extends State<HomePage> {
     setState(() => _activeArea = area);
     final route = navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) => area == Area.shopping
-            ? ShoppingPage(
-                database: widget.database,
-                title: _household ? 'Household shopping' : 'Shopping List',
-                onSync: _household ? _syncHousehold : null,
-                addOnOpen: add,
-                showAddButton: false,
-              )
-            : PlanningPage(
-                database: widget.database,
-                kind: switch (area) {
-                  Area.people => RecordKind.people,
-                  Area.occasions => RecordKind.occasions,
-                  Area.gifts => RecordKind.gifts,
-                  Area.admin => RecordKind.renewals,
-                  Area.shopping => throw StateError(
-                    'Shopping opens its own page',
-                  ),
-                },
-                title: area.title,
-                icon: area.icon,
-                tint: area.tint,
-                addOnOpen: add,
-                showAddButton: false,
-                showAppBar: recordId != null,
-                openOccasionId: area == Area.occasions ? recordId : null,
-                openRenewalId: area == Area.admin ? recordId : null,
-                openBirthdayId: area == Area.people ? recordId : null,
-                onRecordsChanged: _refreshNotifications,
-                reminderPreferences: _notifications.settingsDatabase,
+        builder: (_) => switch (area) {
+          Area.shopping => ShoppingPage(
+            database: widget.database,
+            title: _household ? 'Household shopping' : 'Shopping List',
+            onSync: _household ? _syncHousehold : null,
+            addOnOpen: add,
+            showAddButton: false,
+            showAppBar: false,
+          ),
+          Area.recommendations => RecommendationsPage(
+            database: widget.database,
+            addOnOpen: add,
+          ),
+          _ => PlanningPage(
+            database: widget.database,
+            kind: switch (area) {
+              Area.people => RecordKind.people,
+              Area.occasions => RecordKind.occasions,
+              Area.gifts => RecordKind.gifts,
+              Area.admin => RecordKind.renewals,
+              Area.shopping || Area.recommendations => throw StateError(
+                'This area opens its own page',
               ),
+            },
+            title: area.title,
+            icon: area.icon,
+            tint: area.tint,
+            addOnOpen: add,
+            showAddButton: false,
+            showAppBar: recordId != null,
+            openOccasionId: area == Area.occasions ? recordId : null,
+            openRenewalId: area == Area.admin ? recordId : null,
+            openBirthdayId: area == Area.people ? recordId : null,
+            onRecordsChanged: _refreshNotifications,
+            reminderPreferences: _notifications.settingsDatabase,
+          ),
+        },
       ),
     );
     await route;
@@ -289,6 +303,13 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _showActions({required bool adding}) async {
     if (adding) ScaffoldMessenger.of(context).clearSnackBars();
+    var recommendationsEnabled = false;
+    try {
+      recommendationsEnabled = await widget.database.recommendationsEnabled();
+    } catch (_) {
+      // The core destinations remain available if the setting cannot load.
+    }
+    if (!mounted) return;
     final area = await showModalBottomSheet<Area>(
       context: context,
       isScrollControlled: true,
@@ -315,8 +336,14 @@ class _HomePageState extends State<HomePage> {
                           Area.people,
                           Area.occasions,
                           Area.admin,
+                          if (recommendationsEnabled) Area.recommendations,
                         ]
-                      : [Area.people, Area.admin, Area.gifts])
+                      : [
+                          Area.people,
+                          Area.admin,
+                          Area.gifts,
+                          if (recommendationsEnabled) Area.recommendations,
+                        ])
                 ListTile(
                   leading: _AreaIcon(area: area),
                   title: Text(
@@ -327,6 +354,7 @@ class _HomePageState extends State<HomePage> {
                             Area.people => 'Person',
                             Area.occasions => 'Occasion',
                             Area.admin => 'Life Admin reminder',
+                            Area.recommendations => 'Recommendation',
                           }
                         : area.title,
                   ),
@@ -335,6 +363,14 @@ class _HomePageState extends State<HomePage> {
                 ),
               if (!adding) ...[
                 const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.playlist_add_outlined),
+                  title: const Text('Optional lists'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _showOptionalLists(recommendationsEnabled);
+                  },
+                ),
                 ListTile(
                   leading: const Icon(Icons.settings_outlined),
                   title: Text(
@@ -380,6 +416,48 @@ class _HomePageState extends State<HomePage> {
     if (area != null && mounted) {
       _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
       await _open(area, add: adding);
+    }
+  }
+
+  Future<void> _showOptionalLists(bool enabled) async {
+    var recommendations = enabled;
+    final selection = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Optional lists'),
+          scrollable: true,
+          content: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Recommendations'),
+            subtitle: const Text(
+              'Keep track of what friends suggest watching, playing or reading.',
+            ),
+            value: recommendations,
+            onChanged: (value) => setDialogState(() => recommendations = value),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, recommendations),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selection == null || selection == enabled || !mounted) return;
+    try {
+      await widget.database.setRecommendationsEnabled(selection);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update optional lists.')),
+        );
+      }
     }
   }
 
@@ -472,9 +550,6 @@ class _HomePageState extends State<HomePage> {
         : () => _open(item.area, recordId: item.recordId);
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
-      elevation: 2,
-      shadowColor: const Color(0x40784058),
-      surfaceTintColor: Colors.transparent,
       clipBehavior: Clip.antiAlias,
       child: item.area != Area.admin
           ? InkWell(
@@ -723,12 +798,7 @@ class _HomePageState extends State<HomePage> {
                 < 18 => 'Good afternoon!',
                 _ => 'Good evening!',
               },
-        style: const TextStyle(
-          fontSize: 30,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -1.3,
-          height: 1.1,
-        ),
+        style: pageHeading,
       ),
       const SizedBox(height: 7),
       Text(widget.householdRepository ?? 'Here’s what’s coming up.'),

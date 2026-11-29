@@ -5,7 +5,8 @@ enum DebugSection {
   occasions('Occasions', RecordKind.occasions),
   gifts('Gift ideas', RecordKind.gifts),
   shopping('Shopping and catalogue'),
-  renewals('Life Admin', RecordKind.renewals);
+  renewals('Life Admin', RecordKind.renewals),
+  recommendations('Recommendations', RecordKind.recommendations);
 
   const DebugSection(this.label, [this.kind]);
 

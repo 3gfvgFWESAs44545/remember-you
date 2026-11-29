@@ -469,7 +469,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                   children: [
                     Text(
                       'What’s left to do',
-                      style: editorial.copyWith(fontSize: 33, color: ink),
+                      style: pageHeading.copyWith(fontSize: 22),
                     ),
                     TextButton.icon(
                       onPressed: _saving
@@ -507,7 +507,6 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                   ),
                 if (left > 0)
                   Card(
-                    elevation: 0,
                     clipBehavior: Clip.antiAlias,
                     child: Column(
                       children: [
@@ -519,12 +518,8 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                   ),
                 if (done.isNotEmpty || doneGifts.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  Text(
-                    'Done',
-                    style: editorial.copyWith(fontSize: 29, color: ink),
-                  ),
+                  Text('Done', style: pageHeading.copyWith(fontSize: 22)),
                   Card(
-                    elevation: 0,
                     color: const Color(0xffedf0e7),
                     clipBehavior: Clip.antiAlias,
                     child: Column(
@@ -578,10 +573,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                 if (birthday == null &&
                     record.fields['notes']?.isNotEmpty == true) ...[
                   const SizedBox(height: 18),
-                  Text(
-                    'Notes',
-                    style: editorial.copyWith(fontSize: 29, color: ink),
-                  ),
+                  Text('Notes', style: pageHeading.copyWith(fontSize: 22)),
                   Text(record.fields['notes']!),
                 ],
               ],

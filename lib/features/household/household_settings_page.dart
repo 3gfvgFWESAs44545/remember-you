@@ -48,24 +48,12 @@ class HouseholdSettingsPage extends StatelessWidget {
                     36 + MediaQuery.paddingOf(context).bottom,
                   ),
                   children: [
-                    const HouseholdIllustration(height: 96),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Our Household',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 31,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -1,
-                      ),
+                    SectionBanner(
+                      title: 'Our Household',
+                      subtitle: repository,
+                      art: SectionArtwork.household,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      repository,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: plum),
-                    ),
-                    const SizedBox(height: 27),
+                    const SizedBox(height: 12),
                     Card(
                       margin: EdgeInsets.zero,
                       clipBehavior: Clip.antiAlias,

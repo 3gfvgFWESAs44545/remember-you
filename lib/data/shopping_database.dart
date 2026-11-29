@@ -24,7 +24,14 @@ typedef ShoppingItem = ({
 });
 typedef HouseholdRecord = ({int id, Map<String, String> fields});
 
-enum RecordKind { people, occasions, gifts, renewals, settings }
+enum RecordKind {
+  people,
+  occasions,
+  gifts,
+  renewals,
+  recommendations,
+  settings,
+}
 
 class StaleRecordException implements Exception {
   const StaleRecordException();
@@ -164,7 +171,7 @@ class ShoppingDatabase extends GeneratedDatabase {
     int? id,
     Map<String, String>? expected,
   }) async {
-    final journal = sharedShopping && kind != RecordKind.settings;
+    final journal = _sharesPlanningKind(kind);
     if (journal || expected != null) {
       await transaction(() async {
         if (id != null && expected != null)
@@ -206,7 +213,7 @@ class ShoppingDatabase extends GeneratedDatabase {
     int id, {
     Map<String, String>? expected,
   }) async {
-    final journal = sharedShopping && kind != RecordKind.settings;
+    final journal = _sharesPlanningKind(kind);
     if (journal || expected != null) {
       await transaction(() async {
         if (expected != null) await _checkExpected(kind, id, expected);
@@ -236,6 +243,11 @@ class ShoppingDatabase extends GeneratedDatabase {
     'DELETE FROM household_records WHERE id = ? AND kind = ?',
     [id, kind.name],
   );
+
+  bool _sharesPlanningKind(RecordKind kind) =>
+      sharedShopping &&
+      kind != RecordKind.settings &&
+      kind != RecordKind.recommendations;
 
   Future<String?> readSetting(String key) async {
     for (final setting in await loadRecords(RecordKind.settings)) {
@@ -363,6 +375,25 @@ class ShoppingDatabase extends GeneratedDatabase {
       [checked ? 1 : 0, id],
     ),
   );
+
+  Future<void> deleteCollectedItem(ShoppingItem item) =>
+      _changeShopping(() async {
+        final removed = await customUpdate(
+          '''
+          DELETE FROM shopping_items
+          WHERE id = ? AND checked = 1 AND name COLLATE BINARY = ?
+            AND aisle COLLATE BINARY = ? AND quantity = ? AND notes = ?
+          ''',
+          variables: [
+            Variable(item.id),
+            Variable(item.name),
+            Variable(item.aisle),
+            Variable(item.quantity),
+            Variable(item.notes),
+          ],
+        );
+        if (removed != 1) throw const StaleRecordException();
+      });
 
   Future<void> restoreShoppingItems() => _changeShopping(
     () => customStatement(

@@ -195,7 +195,9 @@ class _PlanningPageState extends State<PlanningPage> {
     RecordKind.occasions => 'occasion',
     RecordKind.gifts => 'gift idea',
     RecordKind.renewals => 'reminder',
-    RecordKind.settings => throw StateError('Settings do not use the planner'),
+    RecordKind.settings || RecordKind.recommendations => throw StateError(
+      'This kind does not use the planner',
+    ),
   };
 
   String get _introduction => switch (widget.kind) {
@@ -206,7 +208,19 @@ class _PlanningPageState extends State<PlanningPage> {
     RecordKind.gifts => 'Keep ideas, budgets and surprises in one place.',
     RecordKind.renewals =>
       'See what is due and keep a record of past renewals.',
-    RecordKind.settings => throw StateError('Settings do not use the planner'),
+    RecordKind.settings || RecordKind.recommendations => throw StateError(
+      'This kind does not use the planner',
+    ),
+  };
+
+  SectionArtwork get _sectionArt => switch (widget.kind) {
+    RecordKind.people => SectionArtwork.people,
+    RecordKind.occasions => SectionArtwork.occasions,
+    RecordKind.gifts => SectionArtwork.gifts,
+    RecordKind.renewals => SectionArtwork.lifeAdmin,
+    RecordKind.settings || RecordKind.recommendations => throw StateError(
+      'This kind does not use the planner',
+    ),
   };
 
   List<Field> get _fields => _fieldsFor(widget.kind);
@@ -290,8 +304,8 @@ class _PlanningPageState extends State<PlanningPage> {
         field('person', 'Assigned to', relation: RecordKind.people),
         field('visibility', 'Visibility', choices: ['Private', 'Household']),
       ],
-      RecordKind.settings => throw StateError(
-        'Settings do not use the planner',
+      RecordKind.settings || RecordKind.recommendations => throw StateError(
+        'This kind does not use the planner',
       ),
     },
     field('notes', 'Notes'),
@@ -740,84 +754,78 @@ class _PlanningPageState extends State<PlanningPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 14),
-        Text(
-          'Renewal history',
-          style: editorial.copyWith(fontSize: 27, color: ink),
-        ),
+        Text('Renewal history', style: pageHeading.copyWith(fontSize: 22)),
         const SizedBox(height: 8),
         for (final entry in entries)
-          Container(
+          Card(
             margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: porcelain,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: rule),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.history_rounded, size: 18, color: plum),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        switch (DateTime.tryParse(
-                          entry['date']?.toString() ?? '',
-                        )) {
-                          final DateTime date =>
-                            'Recorded ${dates.formatShortDate(date)}',
-                          null =>
-                            entry['date']?.toString() ?? 'Earlier renewal',
-                        },
-                        style: const TextStyle(
-                          color: plum,
-                          fontWeight: FontWeight.w700,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.history_rounded, size: 18, color: plum),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          switch (DateTime.tryParse(
+                            entry['date']?.toString() ?? '',
+                          )) {
+                            final DateTime date =>
+                              'Recorded ${dates.formatShortDate(date)}',
+                            null =>
+                              entry['date']?.toString() ?? 'Earlier renewal',
+                          },
+                          style: const TextStyle(
+                            color: plum,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
+                    ],
+                  ),
+                  if ((entry['provider']?.toString() ?? '').isNotEmpty ||
+                      (entry['cost']?.toString() ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _policyTerms(
+                      entry['provider']?.toString(),
+                      entry['cost']?.toString(),
+                      current: false,
                     ),
+                    const SizedBox(height: 5),
                   ],
-                ),
-                if ((entry['provider']?.toString() ?? '').isNotEmpty ||
-                    (entry['cost']?.toString() ?? '').isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _policyTerms(
-                    entry['provider']?.toString(),
-                    entry['cost']?.toString(),
-                    current: false,
-                  ),
-                  const SizedBox(height: 5),
-                ],
-                if (DateTime.tryParse(entry['due']?.toString() ?? '')
-                    case final DateTime due)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Text(
-                      '${entry.containsKey('nextDue') ? 'Was due' : 'Due'} ${dates.formatShortDate(due)}',
+                  if (DateTime.tryParse(entry['due']?.toString() ?? '')
+                      case final DateTime due)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        '${entry.containsKey('nextDue') ? 'Was due' : 'Due'} ${dates.formatShortDate(due)}',
+                      ),
                     ),
-                  ),
-                if (DateTime.tryParse(entry['nextDue']?.toString() ?? '')
-                    case final DateTime nextDue)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Text('Next due ${dates.formatShortDate(nextDue)}'),
-                  ),
-                if (entry['reference'] case final String reference
-                    when reference.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Text('Reference: $reference'),
-                  ),
-                if (entry['notes'] case final String notes
-                    when notes.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Text(notes),
-                  ),
-                if (entry['link'] case final String link when link.isNotEmpty)
-                  _recordDetail(field('link', 'Link'), link),
-              ],
+                  if (DateTime.tryParse(entry['nextDue']?.toString() ?? '')
+                      case final DateTime nextDue)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text('Next due ${dates.formatShortDate(nextDue)}'),
+                    ),
+                  if (entry['reference'] case final String reference
+                      when reference.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text('Reference: $reference'),
+                    ),
+                  if (entry['notes'] case final String notes
+                      when notes.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(notes),
+                    ),
+                  if (entry['link'] case final String link when link.isNotEmpty)
+                    _recordDetail(field('link', 'Link'), link),
+                ],
+              ),
             ),
           ),
       ],
@@ -871,36 +879,20 @@ class _PlanningPageState extends State<PlanningPage> {
     }
   }
 
-  Widget _renewalOverview(int upcoming, int overdue) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _renewalFilters(int upcoming, int overdue) => Wrap(
+    spacing: 8,
+    runSpacing: 4,
     children: [
-      FeatureBanner(
-        title: widget.title,
-        subtitle: upcoming == 0
-            ? 'No renewals due in the next 60 days.'
-            : '$upcoming ${upcoming == 1 ? 'renewal' : 'renewals'} due in the next 60 days.',
-        icon: Icons.event_repeat_rounded,
-        background: const Color(0xffefe0f4),
-        foreground: ink,
-        artColor: plum,
-      ),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        children: [
-          for (final (filter, label) in [
-            (_RenewalFilter.all, 'All'),
-            (_RenewalFilter.upcoming, 'Due soon ($upcoming)'),
-            (_RenewalFilter.overdue, 'Overdue ($overdue)'),
-          ])
-            ChoiceChip(
-              label: Text(label),
-              selected: _renewalFilter == filter,
-              onSelected: (_) => setState(() => _renewalFilter = filter),
-            ),
-        ],
-      ),
+      for (final (filter, label) in [
+        (_RenewalFilter.all, 'All'),
+        (_RenewalFilter.upcoming, 'Due soon ($upcoming)'),
+        (_RenewalFilter.overdue, 'Overdue ($overdue)'),
+      ])
+        ChoiceChip(
+          label: Text(label),
+          selected: _renewalFilter == filter,
+          onSelected: (_) => setState(() => _renewalFilter = filter),
+        ),
     ],
   );
 
@@ -1010,13 +1002,10 @@ class _PlanningPageState extends State<PlanningPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FeatureBanner(
+        SectionBanner(
           title: values['title']!,
           subtitle: complete ? '$recurrence · Completed' : recurrence,
-          icon: Icons.event_repeat_rounded,
-          background: const Color(0xffefe0f4),
-          foreground: ink,
-          artColor: plum,
+          art: SectionArtwork.lifeAdmin,
         ),
         const SizedBox(height: 14),
         Card(
@@ -1639,29 +1628,34 @@ class _PlanningPageState extends State<PlanningPage> {
         final content = Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 740),
+            constraints: const BoxConstraints(maxWidth: 680),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 100),
               children: [
-                if (detailId == null &&
-                    widget.kind == RecordKind.renewals &&
-                    sorted.isNotEmpty) ...[
-                  _renewalOverview(upcoming.length, overdue.length),
-                  const SizedBox(height: 10),
-                ] else if (detailId == null) ...[
-                  FeatureBanner(
+                if (detailId == null) ...[
+                  SectionBanner(
                     title: giftScope == null
                         ? widget.title
                         : 'Gifts for ${recipientName ?? giftScope.fields['title']}',
-                    subtitle: giftScope == null ? _introduction : '',
-                    icon: widget.icon,
-                    background: widget.kind == RecordKind.renewals
-                        ? const Color(0xffefe0f4)
-                        : widget.tint,
-                    foreground: ink,
-                    artColor: widget.kind == RecordKind.renewals ? plum : null,
+                    subtitle: giftScope != null
+                        ? ''
+                        : widget.kind == RecordKind.renewals &&
+                              sorted.isNotEmpty
+                        ? switch (upcoming.length) {
+                            0 => 'No renewals due in the next 60 days.',
+                            1 => '1 renewal due in the next 60 days.',
+                            final count =>
+                              '$count renewals due in the next 60 days.',
+                          }
+                        : _introduction,
+                    art: _sectionArt,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
+                  if (widget.kind == RecordKind.renewals &&
+                      sorted.isNotEmpty) ...[
+                    _renewalFilters(upcoming.length, overdue.length),
+                    const SizedBox(height: 8),
+                  ],
                 ],
                 if (giftScope != null && recipient == null)
                   const Padding(
@@ -1716,7 +1710,7 @@ class _PlanningPageState extends State<PlanningPage> {
                     _renewalDetail(context, record)
                   else
                     Card(
-                      elevation: 0,
+                      margin: const EdgeInsets.only(bottom: 10),
                       child: widget.kind == RecordKind.occasions
                           ? _occasionRow(
                               context,

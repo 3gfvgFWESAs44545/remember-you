@@ -5,6 +5,12 @@ typedef ExtraTools = ({bool shopping, bool lifeAdmin});
 const allExtraTools = (shopping: true, lifeAdmin: true);
 
 extension ExtraToolsSettings on ShoppingDatabase {
+  Future<bool> recommendationsEnabled() async =>
+      await readSetting('showRecommendations') == 'yes';
+
+  Future<void> setRecommendationsEnabled(bool enabled) =>
+      writeSetting('showRecommendations', enabled ? 'yes' : 'no');
+
   Future<ExtraTools> readExtraTools() async {
     final settings = await loadRecords(RecordKind.settings);
     return (

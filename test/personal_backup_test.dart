@@ -50,6 +50,15 @@ void main() {
       await source.writeSetting('aisleOrder', '["bakery"]');
       await source.writeSetting('notifications', 'enabled');
       await source.writeExtraTools((shopping: false, lifeAdmin: true));
+      await source.setRecommendationsEnabled(true);
+      const recommendation = {
+        'title': 'The Iron Giant',
+        'recommendedBy': 'Avery',
+        'category': 'movie',
+        'addedAt': '2026-11-29T10:00:00.000Z',
+        'finished': 'yes',
+      };
+      await source.saveRecord(RecordKind.recommendations, recommendation);
       final backup = await source.exportPersonalBackup();
 
       await target.restorePersonalBackup(backup);
@@ -80,6 +89,11 @@ void main() {
       expect(await target.readSetting('aisleOrder'), '["bakery"]');
       expect(await target.readSetting('notifications'), isNull);
       expect(await target.readExtraTools(), (shopping: false, lifeAdmin: true));
+      expect(await target.recommendationsEnabled(), isTrue);
+      expect(
+        (await target.loadRecords(RecordKind.recommendations)).single.fields,
+        recommendation,
+      );
       await expectLater(
         target.restorePersonalBackup(backup),
         throwsA(isA<PersonalRestoreNotEmptyException>()),

@@ -146,6 +146,7 @@ class ShoppingPage extends StatefulWidget {
     this.onSync,
     this.addOnOpen = false,
     this.showAddButton = true,
+    this.showAppBar = true,
   });
 
   final ShoppingDatabase database;
@@ -153,6 +154,7 @@ class ShoppingPage extends StatefulWidget {
   final Future<void> Function()? onSync;
   final bool addOnOpen;
   final bool showAddButton;
+  final bool showAppBar;
 
   @override
   State<ShoppingPage> createState() => _ShoppingPageState();
@@ -337,6 +339,35 @@ class _ShoppingPageState extends State<ShoppingPage> {
     icon: const Icon(Icons.edit_outlined, size: 20),
   );
 
+  Future<void> _deleteCollected(ShoppingItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${item.name}?'),
+        content: Text(
+          widget.database.sharedShopping
+              ? 'This removes the item from your household catalogue when you sync.'
+              : 'This removes the item from Collected and from shopping suggestions.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete item'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _save(() async {
+      await widget.database.deleteCollectedItem(item);
+      if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    });
+  }
+
   Future<void> _collect(ShoppingItem item) async {
     var saved = false;
     await _save(() async {
@@ -465,6 +496,13 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _editItemButton(item),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                          tooltip: 'Delete ${item.name}',
+                          onPressed: _saving
+                              ? null
+                              : () => _deleteCollected(item),
+                        ),
                         IconButton.filledTonal(
                           icon: const Icon(
                             Icons.add_shopping_cart_outlined,
@@ -503,17 +541,18 @@ class _ShoppingPageState extends State<ShoppingPage> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
     child: Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title),
-        actions: [
-          if (widget.onSync != null)
-            IconButton(
-              tooltip: 'Sync household shopping',
-              onPressed: _saving ? null : () => _save(widget.onSync!),
-              icon: const Icon(Icons.sync),
-            ),
-        ],
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              actions: [
+                if (widget.onSync != null)
+                  IconButton(
+                    tooltip: 'Sync household shopping',
+                    onPressed: _saving ? null : () => _save(widget.onSync!),
+                    icon: const Icon(Icons.sync),
+                  ),
+              ],
+            )
+          : null,
       floatingActionButton: !widget.showAddButton
           ? null
           : FloatingActionButton(
@@ -557,21 +596,49 @@ class _ShoppingPageState extends State<ShoppingPage> {
           }
 
           final active = items.where((item) => !item.checked).toList();
+          final count = active.length;
+          final aisleCount = aisles.length;
+          final summary = switch (count) {
+            0 when catalogue.isNotEmpty => 'All checked off',
+            0 => 'No items to get yet',
+            _ =>
+              '$count ${count == 1 ? 'item' : 'items'} to get · '
+                  '$aisleCount ${aisleCount == 1 ? 'aisle' : 'aisles'}',
+          };
           return DecoratedBox(
             decoration: const BoxDecoration(gradient: blushWash),
             child: SizedBox.expand(
               child: Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 740),
+                  constraints: const BoxConstraints(maxWidth: 680),
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 116),
+                    padding: EdgeInsets.fromLTRB(
+                      18,
+                      14 +
+                          (widget.showAppBar
+                              ? 0
+                              : MediaQuery.paddingOf(context).top),
+                      18,
+                      116,
+                    ),
                     children: [
-                      _ShoppingSummary(
-                        count: active.length,
-                        aisles: aisles.length,
-                        hasCollected: catalogue.isNotEmpty,
+                      SectionBanner(
+                        title: widget.title,
+                        subtitle: summary,
+                        art: SectionArtwork.shopping,
                       ),
+                      if (!widget.showAppBar && widget.onSync != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _saving
+                                ? null
+                                : () => _save(widget.onSync!),
+                            icon: const Icon(Icons.sync),
+                            label: const Text('Sync household shopping'),
+                          ),
+                        ),
                       if (active.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         Wrap(
@@ -623,69 +690,6 @@ class _ShoppingPageState extends State<ShoppingPage> {
           );
         },
       ),
-    ),
-  );
-}
-
-class _ShoppingSummary extends StatelessWidget {
-  const _ShoppingSummary({
-    required this.count,
-    required this.aisles,
-    required this.hasCollected,
-  });
-
-  final int count;
-  final int aisles;
-  final bool hasCollected;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-    decoration: BoxDecoration(
-      border: Border.all(color: const Color(0xffd2e2d6)),
-      borderRadius: BorderRadius.circular(22),
-      gradient: const LinearGradient(
-        colors: [Color(0xfff2f5e9), Color(0xffdcece1)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                count == 0 && hasCollected
-                    ? 'All checked off'
-                    : '$count ${count == 1 ? 'item' : 'items'} to get',
-                style: editorial.copyWith(color: pine, fontSize: 36),
-              ),
-              if (aisles > 0) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Across $aisles ${aisles == 1 ? 'aisle' : 'aisles'}',
-                  style: const TextStyle(color: pine),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        ExcludeSemantics(
-          child: CircleAvatar(
-            radius: 25,
-            backgroundColor: const Color(0xbbffffff),
-            foregroundColor: pine,
-            child: Icon(
-              count == 0 && hasCollected
-                  ? Icons.check_rounded
-                  : Icons.shopping_basket_outlined,
-            ),
-          ),
-        ),
-      ],
     ),
   );
 }

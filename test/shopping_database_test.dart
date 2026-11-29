@@ -384,4 +384,41 @@ void main() {
       expect((await personal.loadItems()).single.name, 'Private groceries');
     },
   );
+
+  test('catalogue deletion syncs and ignores a stale collected copy', () async {
+    final owner = ShoppingDatabase.withExecutor(
+      NativeDatabase.memory(),
+      sharedShopping: true,
+    );
+    final partner = ShoppingDatabase.withExecutor(
+      NativeDatabase.memory(),
+      sharedShopping: true,
+    );
+    addTearDown(owner.close);
+    addTearDown(partner.close);
+    await owner.initialize();
+    await partner.initialize();
+    await owner.addItem('Bread', 'Bakery', '2', '');
+    final active = (await owner.loadItems()).single;
+    await owner.setChecked(active.id, true);
+    final collected = (await owner.loadItems()).single;
+    await owner.setChecked(collected.id, false);
+    await expectLater(
+      owner.deleteCollectedItem(collected),
+      throwsA(isA<StaleRecordException>()),
+    );
+    await owner.setChecked(collected.id, true);
+    await partner.applySharedHousehold(await owner.loadSharedHousehold());
+    await owner.saveRecord(RecordKind.recommendations, {
+      'title': 'Private recommendation',
+      'recommendedBy': 'Avery',
+    });
+    await owner.deleteCollectedItem(collected);
+    final shared = await owner.loadSharedHousehold();
+    expect(shared.single.fields, isNull);
+    await partner.applySharedHousehold(shared);
+    expect(await partner.loadItems(), isEmpty);
+    expect(await partner.loadRecords(RecordKind.recommendations), isEmpty);
+    expect(await owner.loadRecords(RecordKind.recommendations), hasLength(1));
+  });
 }
