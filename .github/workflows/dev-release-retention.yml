@@ -1,0 +1,50 @@
+name: Keep recent dev builds
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dev-release-retention
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Keep the three newest dev APK releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          older_releases=$(
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+              jq -rs '
+                (add // [])
+                | map(select(
+                    .prerelease and (.draft | not)
+                    and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+-dev\\.[0-9]+$"))
+                    and any(.assets[]; .state == "uploaded" and (.name | endswith(".apk")))
+                  ))
+                | sort_by(.published_at, .id) | reverse
+                | .[3:][]
+                | [.id, .tag_name] | @tsv
+              '
+          )
+
+          if [[ -z "$older_releases" ]]; then
+            echo 'There are no older dev APK releases to remove.'
+            exit 0
+          fi
+
+          while IFS=$'\t' read -r release_id tag; do
+            echo "Removing dev APK release $tag"
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$release_id" --silent
+          done <<< "$older_releases"

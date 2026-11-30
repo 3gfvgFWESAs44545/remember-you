@@ -44,6 +44,8 @@ The SQLite module and Drift worker in `web` come from the same Drift release. Up
 3. Check a clean install and an in-place update from the previous APK. The Android smoke workflow exercises the encrypted backup and restore flow on a disposable emulator.
 4. Attach the verified APK to a prerelease in the private source repository, tag the exact source revision, and record the user-visible changes in the release notes.
 
+The **Keep recent dev builds** workflow runs when a prerelease is published. It keeps the three most recently published dev APK releases and removes older release entries and downloads. Git tags remain available for older source revisions.
+
 ## Sample data and screenshots
 
 Use an isolated app profile and fictional records when refreshing the guides. **More → Settings → Debug → Add dummy data** fills the personal workspace’s core sections. Optional lists can be populated through **More → Optional lists** and the normal add flows. The household screenshots use two fictional identities and a local GitHub API fixture. Keep live household records, account tokens and signing keys out of screenshots and commits.
