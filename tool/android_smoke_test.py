@@ -127,7 +127,7 @@ def verify_restore(backup):
     adb("shell", "input", "text", BACKUP_PASSWORD)
     tap("Restore")
     visible_node(
-        "2 things left to do",
+        "7 things left to do",
         fail_on=(
             "Could not restore this backup. Check the file and password.",
             "Restore needs an empty personal workspace. Your current data is safe.",
@@ -156,11 +156,12 @@ def main():
 
     for label in ("Christmas", "Add Christmas starter checklist"):
         tap(label)
-    visible_node("3 things left to do")
+    visible_node("8 things left to do")
+    visible_node("Get the Christmas tree down from storage")
     tap("Plan the Christmas menu")
-    visible_node("2 things left to do")
+    visible_node("7 things left to do")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    visible_node("2 things left to do")
+    visible_node("7 things left to do")
 
     open_shopping()
     tap("Quick add")

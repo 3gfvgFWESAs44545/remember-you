@@ -74,6 +74,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('1 renewal due in the next 60 days.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Due soon (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Car insurance'), findsOneWidget);
@@ -86,6 +88,8 @@ void main() {
     expect(find.text('£425'), findsOneWidget);
     expect(find.text('Annual payment'), findsOneWidget);
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Overdue (1)'));
     await tester.pumpAndSettle();

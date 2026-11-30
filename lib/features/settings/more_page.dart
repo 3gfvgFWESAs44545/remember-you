@@ -54,10 +54,10 @@ class _MorePageState extends State<MorePage> {
                 Row(
                   children: [
                     const Expanded(child: Text('More', style: pageHeading)),
-                    OutlinedButton.icon(
+                    IconButton.filled(
                       onPressed: widget.openSettings,
-                      icon: const Icon(Icons.settings_outlined),
-                      label: const Text('Settings'),
+                      tooltip: 'Settings',
+                      icon: const Icon(Icons.settings_rounded),
                     ),
                   ],
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/design.dart';
+import '../../app/list_filter_button.dart';
 import '../../data/shopping_database.dart';
 
 enum _Category {
@@ -230,20 +231,14 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
   }
 
   Widget _categoryPicker() => Align(
-    alignment: Alignment.centerLeft,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 240),
-      child: DropdownButtonFormField<_Category>(
-        initialValue: _categoryFilter,
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Category'),
-        items: [
-          const DropdownMenuItem(child: Text('All categories')),
-          for (final category in _Category.values)
-            DropdownMenuItem(value: category, child: Text(category.label)),
-        ],
-        onChanged: (category) => setState(() => _categoryFilter = category),
-      ),
+    alignment: AlignmentDirectional.centerEnd,
+    child: ListFilterButton<_Category?>(
+      value: _categoryFilter,
+      options: {
+        null: 'All categories',
+        for (final category in _Category.values) category: category.label,
+      },
+      onChanged: (category) => setState(() => _categoryFilter = category),
     ),
   );
 

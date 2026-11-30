@@ -10,6 +10,7 @@ import 'occasion_art.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/design.dart';
+import '../../app/list_filter_button.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
 import 'occasion_plan_page.dart';
@@ -88,8 +89,16 @@ Map<String, String> _renewalSnapshot(Map<String, String> fields) => {
 
 typedef _PlanningList = ({
   List<HouseholdRecord> records,
-  Map<int, (int, int)> giftCounts,
+  List<_OccasionEntry> occasions,
   Map<int, HouseholdRecord> people,
+});
+
+typedef _OccasionEntry = ({
+  HouseholdRecord record,
+  DateTime? date,
+  OccasionArt art,
+  OccasionProgress progress,
+  bool personBirthday,
 });
 
 class PlanningPage extends StatefulWidget {
@@ -136,34 +145,97 @@ class _PlanningPageState extends State<PlanningPage> {
   late var _records = _loadList();
   bool _saving = false;
   _RenewalFilter _renewalFilter = _RenewalFilter.all;
+  _OccasionFilter _occasionFilter = _OccasionFilter.all;
   final _giftSearch = TextEditingController();
   StreamSubscription<void>? _sharedChanges;
 
   Future<_PlanningList> _loadList() async {
+    if (widget.kind == RecordKind.occasions) {
+      return (
+        records: const <HouseholdRecord>[],
+        occasions: await _loadOccasions(),
+        people: const <int, HouseholdRecord>{},
+      );
+    }
     final records = await widget.database.loadRecords(widget.kind);
     final people = widget.kind == RecordKind.gifts
         ? await widget.database.loadRecords(RecordKind.people)
         : const <HouseholdRecord>[];
-    final counts = <int, (int, int)>{};
-    if (widget.kind == RecordKind.occasions) {
-      final occasions = {for (final record in records) record.id: record};
-      for (final gift in await widget.database.loadRecords(RecordKind.gifts)) {
-        final id = int.tryParse(gift.fields['occasionId'] ?? '');
-        final occasion = occasions[id];
-        if (occasion == null || !isCurrentOccasionGift(gift, occasion))
-          continue;
-        final (total, outstanding) = counts[occasion.id] ?? (0, 0);
-        counts[occasion.id] = (
-          total + 1,
-          outstanding + (isGiftOutstanding(gift) ? 1 : 0),
-        );
-      }
-    }
     return (
       records: records,
-      giftCounts: counts,
+      occasions: const <_OccasionEntry>[],
       people: {for (final person in people) person.id: person},
     );
+  }
+
+  Future<List<_OccasionEntry>> _loadOccasions() async {
+    final [occasions, people, gifts] = await Future.wait([
+      widget.database.loadRecords(RecordKind.occasions),
+      widget.database.loadRecords(RecordKind.people),
+      widget.database.loadRecords(RecordKind.gifts),
+    ]);
+    final giftsByOccasion = <int, List<HouseholdRecord>>{};
+    final giftsByPerson = <int, List<HouseholdRecord>>{};
+    for (final gift in gifts) {
+      if (int.tryParse(gift.fields['occasionId'] ?? '') case final int id) {
+        (giftsByOccasion[id] ??= []).add(gift);
+      }
+      if (int.tryParse(gift.fields['personId'] ?? '') case final int id) {
+        (giftsByPerson[id] ??= []).add(gift);
+      }
+    }
+
+    OccasionProgress progressFor(
+      List<OccasionTask> tasks,
+      Iterable<HouseholdRecord> linkedGifts,
+    ) {
+      final currentGifts = linkedGifts.toList();
+      return occasionProgress(
+        tasks,
+        gifts: currentGifts.length,
+        bought: currentGifts.where((gift) => !isGiftOutstanding(gift)).length,
+      );
+    }
+
+    final today = DateUtils.dateOnly(DateTime.now());
+    final entries = [
+      for (final record in occasions)
+        (
+          record: record,
+          date: DateTime.tryParse(record.fields['date'] ?? ''),
+          art: OccasionArt.forRecord(record.fields),
+          progress: progressFor(
+            readOccasionTasks(record.fields['tasks']),
+            (giftsByOccasion[record.id] ?? const []).where(
+              (gift) => isCurrentOccasionGift(gift, record),
+            ),
+          ),
+          personBirthday: false,
+        ),
+      for (final person in people)
+        if (birthdayPlanDate(person, today) case final DateTime date)
+          (
+            record: person,
+            date: date,
+            art: OccasionArt.birthday,
+            progress: progressFor(
+              readBirthdayTasks(person, date.year),
+              (giftsByPerson[person.id] ?? const []).where(
+                (gift) => plannedBirthdayGiftYear(gift, person.id) == date.year,
+              ),
+            ),
+            personBirthday: true,
+          ),
+    ];
+    final earliest = DateTime(0);
+    entries.sort((left, right) {
+      final byDone = (left.record.fields['complete'] ?? '').compareTo(
+        right.record.fields['complete'] ?? '',
+      );
+      if (byDone != 0) return byDone;
+      return (left.date ?? earliest).compareTo(right.date ?? earliest);
+    });
+    return entries;
   }
 
   @override
@@ -842,10 +914,14 @@ class _PlanningPageState extends State<PlanningPage> {
     );
   }
 
-  Future<void> _openOccasion(HouseholdRecord occasion) async {
-    await Navigator.of(
-      context,
-    ).push<void>(MaterialPageRoute(builder: (_) => _occasionPlan(occasion.id)));
+  Future<void> _openOccasion(_OccasionEntry entry) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => entry.personBirthday
+            ? _birthdayPlan(entry.record.id)
+            : _occasionPlan(entry.record.id),
+      ),
+    );
     if (mounted) {
       setState(() {
         _records = _loadList();
@@ -889,22 +965,50 @@ class _PlanningPageState extends State<PlanningPage> {
     }
   }
 
-  Widget _renewalFilters(int upcoming, int overdue) => Wrap(
-    spacing: 8,
-    runSpacing: 4,
-    children: [
-      for (final (filter, label) in [
-        (_RenewalFilter.all, 'All'),
-        (_RenewalFilter.upcoming, 'Due soon ($upcoming)'),
-        (_RenewalFilter.overdue, 'Overdue ($overdue)'),
-      ])
-        ChoiceChip(
-          label: Text(label),
-          selected: _renewalFilter == filter,
-          onSelected: (_) => setState(() => _renewalFilter = filter),
-        ),
-    ],
+  Widget _renewalFilters(int upcoming, int overdue) => Align(
+    alignment: AlignmentDirectional.centerEnd,
+    child: ListFilterButton(
+      value: _renewalFilter,
+      options: {
+        _RenewalFilter.all: 'All',
+        _RenewalFilter.upcoming: 'Due soon ($upcoming)',
+        _RenewalFilter.overdue: 'Overdue ($overdue)',
+      },
+      onChanged: (filter) => setState(() => _renewalFilter = filter),
+    ),
   );
+
+  List<Widget> _occasionRows(
+    BuildContext context,
+    List<_OccasionEntry> entries,
+  ) {
+    final visible = entries.where(
+      (entry) => _occasionFilter.includes(entry.art),
+    );
+    return [
+      Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: ListFilterButton(
+          value: _occasionFilter,
+          options: {
+            for (final filter in _OccasionFilter.values) filter: filter.label,
+          },
+          onChanged: (filter) => setState(() => _occasionFilter = filter),
+        ),
+      ),
+      const SizedBox(height: 8),
+      if (visible.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(18),
+          child: Text(_occasionFilter.emptyMessage),
+        ),
+      for (final entry in visible)
+        Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: _occasionRow(context, entry),
+        ),
+    ];
+  }
 
   Widget _renewalRow(BuildContext context, HouseholdRecord record) {
     final values = record.fields;
@@ -1183,22 +1287,13 @@ class _PlanningPageState extends State<PlanningPage> {
     });
   }
 
-  Widget _occasionRow(
-    BuildContext context,
-    HouseholdRecord record,
-    (int, int) gifts,
-  ) {
-    final (giftTotal, outstandingGifts) = gifts;
-    final tasks = readOccasionTasks(record.fields['tasks']);
-    final progress = occasionProgress(
-      tasks,
-      gifts: giftTotal,
-      bought: giftTotal - outstandingGifts,
-    );
+  Widget _occasionRow(BuildContext context, _OccasionEntry entry) {
+    final record = entry.record;
+    final progress = entry.progress;
     final left = progress.left;
     final total = progress.total;
-    final christmas =
-        record.fields['title']?.trim().toLowerCase() == 'christmas';
+    final art = entry.art;
+    final christmas = art == OccasionArt.christmas;
     final showSummary = record.fields['complete'] != 'yes' && total > 0;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
@@ -1206,23 +1301,29 @@ class _PlanningPageState extends State<PlanningPage> {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: christmas ? const Color(0xffdcecdf) : widget.tint,
+          color: christmas
+              ? const Color(0xffdcecdf)
+              : Color.lerp(art.color, Colors.white, .85),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(
-          christmas ? Icons.park_rounded : widget.icon,
-          size: 21,
-          color: christmas ? pine : plum,
-        ),
+        child: Icon(art.icon, size: 21, color: christmas ? pine : art.color),
       ),
       title: Text(
-        record.fields['title']!,
+        entry.personBirthday
+            ? "${record.fields['title']}'s birthday"
+            : record.fields['title']!,
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_subtitle(context, record.fields)),
+          Text(
+            entry.personBirthday
+                ? MaterialLocalizations.of(
+                    context,
+                  ).formatMediumDate(entry.date!)
+                : _subtitle(context, record.fields),
+          ),
           if (showSummary) ...[
             const SizedBox(height: 6),
             Text(
@@ -1242,7 +1343,7 @@ class _PlanningPageState extends State<PlanningPage> {
         ],
       ),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => _openOccasion(record),
+      onTap: () => _openOccasion(entry),
     );
   }
 
@@ -1593,8 +1694,7 @@ class _PlanningPageState extends State<PlanningPage> {
                 right.fields['complete'] ?? '',
               );
               if (byDone != 0) return byDone;
-              if (widget.kind == RecordKind.renewals ||
-                  widget.kind == RecordKind.occasions) {
+              if (widget.kind == RecordKind.renewals) {
                 return (left.fields['date'] ?? '').compareTo(
                   right.fields['date'] ?? '',
                 );
@@ -1676,7 +1776,9 @@ class _PlanningPageState extends State<PlanningPage> {
                   _giftSearchField(),
                   const SizedBox(height: 12),
                 ],
-                if (sorted.isEmpty)
+                if (widget.kind == RecordKind.occasions)
+                  ..._occasionRows(context, list.occasions),
+                if (sorted.isEmpty && widget.kind != RecordKind.occasions)
                   Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
@@ -1721,13 +1823,7 @@ class _PlanningPageState extends State<PlanningPage> {
                   else
                     Card(
                       margin: const EdgeInsets.only(bottom: 10),
-                      child: widget.kind == RecordKind.occasions
-                          ? _occasionRow(
-                              context,
-                              record,
-                              list.giftCounts[record.id] ?? (0, 0),
-                            )
-                          : widget.kind == RecordKind.renewals
+                      child: widget.kind == RecordKind.renewals
                           ? _renewalRow(context, record)
                           : _personOrGiftCard(
                               context,
@@ -1759,6 +1855,35 @@ class _PlanningPageState extends State<PlanningPage> {
 }
 
 enum _RenewalFilter { all, upcoming, overdue }
+
+enum _OccasionFilter {
+  all('All', 'Add an occasion or a birthday to get started.'),
+  birthdays(
+    'Birthdays',
+    'Add a birthday in People or create a birthday occasion.',
+  ),
+  holidays('Holidays', 'No holidays added yet.'),
+  anniversaries('Anniversaries', 'No anniversaries added yet.'),
+  other('Other', 'No other occasions added yet.');
+
+  const _OccasionFilter(this.label, this.emptyMessage);
+
+  final String label;
+  final String emptyMessage;
+
+  bool includes(OccasionArt art) => switch (this) {
+    all => true,
+    birthdays => art == OccasionArt.birthday,
+    anniversaries => art == OccasionArt.anniversary,
+    other => art == OccasionArt.custom,
+    holidays => switch (art) {
+      OccasionArt.birthday ||
+      OccasionArt.anniversary ||
+      OccasionArt.custom => false,
+      _ => true,
+    },
+  };
+}
 
 class _RecordEditor extends StatefulWidget {
   const _RecordEditor({

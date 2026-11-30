@@ -4,7 +4,7 @@
 
 ## 1. Install on Android
 
-Sign in to GitHub with an account that has access to the private project. Open the dev.15 release and tap the APK under **Assets**. Open the downloaded file on your phone. If Android asks, allow installation from the browser or file manager you used. [Open the dev.15 release](https://github.com/3gfvgFWESAs44545/remember-you/releases/tag/v0.1.0-dev.15).
+Sign in to GitHub with an account that has access to the private project. Open the dev.16 release and tap the APK under **Assets**. Open the downloaded file on your phone. If Android asks, allow installation from the browser or file manager you used. [Open the dev.16 release](https://github.com/3gfvgFWESAs44545/remember-you/releases/tag/v0.1.0-dev.16).
 
 Updating an existing installation? Make a personal backup first, then open the APK over the installed app. A matching development signature lets Android update in place. If Android reports a signature mismatch, keep your installed app and backup until you’ve confirmed how you’ll restore your data. [Backup and restore](user-guide.md#back-up-and-restore).
 

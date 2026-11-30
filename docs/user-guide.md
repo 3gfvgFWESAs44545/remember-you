@@ -7,12 +7,16 @@
 | Tab | What you’ll find |
 | --- | --- |
 | **Home** | Upcoming birthdays, occasions and renewals. Tap a card to see the plan. |
-| **Occasions** | Holiday and occasion plans, including their tasks and gifts. |
+| **Occasions** | Birthdays, holidays, anniversaries and other dates, with their tasks and gifts. |
 | **+** | Quick add for shopping items, gifts, people, occasions, Life Admin and enabled optional lists. |
 | **Shopping** | Active shopping, illustrated aisles and the collected catalogue. |
-| **More** | People, Gifts, Life Admin, optional lists and the Settings button. |
+| **More** | People, Gifts, Life Admin and optional lists. Tap the gear in the top right to open Settings. |
 
 To rearrange the bottom bar, open **More → Settings → Bottom navigation**. Drag tabs into the first five rows to pin them, then tap **Save**. Home, Quick add and More stay available and can be moved. Enable an optional list before pinning it.
+
+Tap **+** inside a list to find its add action highlighted at the bottom of Quick add, with the other actions above it.
+
+<img src="screenshots/quick-add.png" width="238" alt="Quick add with Task highlighted below the other actions">
 
 | More | Settings | Rearrange the bottom bar |
 | :---: | :---: | :---: |
@@ -22,11 +26,15 @@ To rearrange the bottom bar, open **More → Settings → Bottom navigation**. D
 
 Add someone with **+ → Person** and set a birthday to see it coming up on Home. Open **More → People** to review their details and gift ideas. Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date.
 
-Tap a birthday or occasion to see the checklist and linked gifts. Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. Christmas offers a starter checklist. Finishing a recurring plan carries it forward to its next date and keeps the previous gifts in history.
+In **Occasions**, tap the round **Filter** button and choose **Birthdays**, **Holidays**, **Anniversaries** or **Other**. **All** shows the full list, with completed occasions at the end. **Birthdays** includes dates saved in People and birthdays added directly as occasions.
+
+Tap a birthday or occasion to see the checklist and linked gifts. Every preset has an **Add … starter checklist** button, including birthdays and anniversaries. It adds suggested tasks that aren’t already on your plan. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents, and Halloween includes getting sweets for trick-or-treaters.
+
+Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. Finishing a recurring occasion carries it forward to its next date and keeps the previous gifts in history.
 
 | People | Occasions | Family dinner plan |
 | :---: | :---: | :---: |
-| <img src="screenshots/people.png" width="220" alt="Fictional family and friends in People"> | <img src="screenshots/occasions.png" width="220" alt="Illustrated occasion cards with sample dates"> | <img src="screenshots/occasion-plan.png" width="220" alt="Family dinner with a planning checklist and a linked gift"> |
+| <img src="screenshots/people.png" width="220" alt="Fictional family and friends in People"> | <img src="screenshots/occasions.png" width="220" alt="Occasions with category filters and sample dates"> | <img src="screenshots/occasion-plan.png" width="220" alt="Family dinner with a planning checklist and a linked gift"> |
 
 ## Gifts
 
@@ -44,7 +52,7 @@ Keep **Private surprise** on when a gift should stay on your device. Turn it off
 
 1. Tap **+ → Shopping list item** and type what you’re looking for. Select a previous match to reuse its details.
 2. For something new, tap **Add new item** and choose a preset aisle or enter your own. Add a quantity or note if useful.
-3. In **Shopping**, choose **By aisle** to group items. Reorder the aisles to match your route through the shop.
+3. In **Shopping**, tap **Filter → By aisle** to group items or **Filter → All items** for one list. Use **Aisle order** to match your route through the shop.
 4. Tick off items as you go. The **Undo** banner stays for about ten seconds.
 5. In **Collected**, re-add a past item or tap the pencil to change its saved details. Tap the bin and confirm to remove it from the catalogue and from future matches. Collected item deletions sync in a household.
 
@@ -56,7 +64,7 @@ Keep **Private surprise** on when a gift should stay on your device. Turn it off
 
 Use **+ → Life Admin reminder** to choose a preset, such as car insurance, MOT or boiler service, or add a custom reminder. Save the due date and repeat interval. Provider, price, reference, link and notes are optional.
 
-Open **More → Life Admin** to see upcoming and overdue renewals. When you record one, confirm what you paid, who you used and the next date. Earlier details remain in its history. In household mode you can choose whether to share a record.
+Open **More → Life Admin** and tap **Filter** to see all renewals, those due soon or overdue ones. When you record a renewal, confirm what you paid, who you used and the next date. Earlier details remain in its history. In household mode you can choose whether to share a record.
 
 <img src="screenshots/life-admin.png" width="238" alt="Sample renewals and costs in Life Admin">
 
@@ -66,19 +74,19 @@ Turn lists on in **More → Optional lists**. They’ll appear in More, and you 
 
 ### Task List
 
-Add a task with an optional due date, then check it off when it’s done. In household mode, sync to load members and choose an assignee when adding or editing a task. The task is visible in the household’s Task List. Its assignment and due-date alerts go to the assignee’s Android phone after they sync with **Phone reminders** enabled. Personal tasks can also have due-date reminders.
+Tap **+ → Task** to add a task with an optional due date, then check it off when it’s done. In household mode, sync to load members and choose an assignee when adding or editing a task. Use **Filter → Assigned to me** to see your assignments. Assignment and due-date alerts go to the assignee’s Android phone after they sync with **Phone reminders** enabled. Personal tasks can also have due-date reminders.
 
 ### Catch Up
 
-Choose a friend or relative from People, set how often you’d like to check in and use **Log visit** after you see them. Visit history stays on your device. On Android, Catch Up reminders can suggest a coffee, walk, lunch or call.
+Choose a friend or relative from People, set how often you’d like to check in and use **Log visit** after you see them. Use **Filter → Due to catch up** to see who’s due for a visit. Visit history stays on your device. On Android, Catch Up reminders can suggest a coffee, walk, lunch or call.
 
 ### Wish List
 
-Save items you’d like to receive, with an optional shop link and notes. Use **Copy idea** or **Copy my list** to paste the text into a message. Choose **Share with household** on a wish if you’d like other members to see it after syncing.
+Save items you’d like to receive, with an optional shop link and notes. Use **Copy idea** or **Copy my list** to paste the text into a message. Choose **Share with household** on a wish if you’d like other members to see it after syncing. In a household, use **Filter → My ideas only** to show just your wishes.
 
 ### Recommendations
 
-Save a movie, show, game, book, podcast or other recommendation and who sent it. The app records the date you added it. Use **Category** to filter the list, including finished items. After you mark one done, the app can suggest telling your friend and let you copy a message. Recommendations stay on your device.
+Save a movie, show, game, book, podcast or other recommendation and who sent it. The app records the date you added it. Tap **Filter** and choose a category to narrow the list, including finished items. After you mark one done, the app can suggest telling your friend and let you copy a message. Recommendations stay on your device.
 
 | Task List | Catch Up | Wish List | Recommendations |
 | :---: | :---: | :---: | :---: |

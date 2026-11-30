@@ -150,6 +150,7 @@ class _HomePageState extends State<HomePage> {
   );
   bool _syncing = false;
   final _sectionNavigator = GlobalKey<NavigatorState>();
+  final _sectionObserver = _SectionObserver();
   Area? _activeArea;
   List<DockDestination> _dock = defaultDock;
   final _homeChanges = ValueNotifier(0);
@@ -293,6 +294,7 @@ class _HomePageState extends State<HomePage> {
     bool replaceStack = false,
   }) async {
     final navigator = _sectionNavigator.currentState!;
+    final settings = RouteSettings(arguments: recordId == null ? area : null);
     setState(() => _activeArea = area);
     Widget buildArea(BuildContext context) => switch (area) {
       Area.shopping => ShoppingPage(
@@ -352,13 +354,16 @@ class _HomePageState extends State<HomePage> {
     final route = replaceStack
         ? navigator.pushAndRemoveUntil<void>(
             PageRouteBuilder<void>(
+              settings: settings,
               pageBuilder: (context, _, _) => buildArea(context),
               transitionDuration: Duration.zero,
               reverseTransitionDuration: Duration.zero,
             ),
             (route) => route.isFirst,
           )
-        : navigator.push<void>(MaterialPageRoute(builder: buildArea));
+        : navigator.push<void>(
+            MaterialPageRoute(builder: buildArea, settings: settings),
+          );
     await route;
     if (mounted) {
       _refreshHome(() {
@@ -458,48 +463,71 @@ class _HomePageState extends State<HomePage> {
       // Core destinations remain available if the setting cannot load.
     }
     if (!mounted) return;
+    final options = [
+      (Area.shopping, 'Shopping list item'),
+      (Area.gifts, 'Gift idea'),
+      (Area.people, 'Person'),
+      (Area.occasions, 'Occasion'),
+      (Area.admin, 'Life Admin reminder'),
+      if (enabled.contains(OptionalList.recommendations))
+        (Area.recommendations, 'Recommendation'),
+      if (enabled.contains(OptionalList.tasks)) (Area.tasks, 'Task'),
+      if (enabled.contains(OptionalList.catchUp))
+        (Area.catchUp, 'Track a visit'),
+      if (enabled.contains(OptionalList.wishes)) (Area.wishes, 'Wish'),
+    ];
+    final suggested = options
+        .where((option) => option.$1 == _sectionObserver.area)
+        .firstOrNull;
     final area = await showModalBottomSheet<Area>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  'Quick add',
-                  style: pageHeading.copyWith(fontSize: 24),
+      builder: (sheetContext) {
+        Widget optionTile((Area, String) option) => ListTile(
+          leading: _AreaIcon(area: option.$1),
+          title: Text(option.$2),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.pop(sheetContext, option.$1),
+        );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    'Quick add',
+                    style: pageHeading.copyWith(fontSize: 24),
+                  ),
                 ),
-              ),
-              for (final (area, label) in [
-                (Area.shopping, 'Shopping list item'),
-                (Area.gifts, 'Gift idea'),
-                (Area.people, 'Person'),
-                (Area.occasions, 'Occasion'),
-                (Area.admin, 'Life Admin reminder'),
-                if (enabled.contains(OptionalList.recommendations))
-                  (Area.recommendations, 'Recommendation'),
-                if (enabled.contains(OptionalList.tasks)) (Area.tasks, 'Task'),
-                if (enabled.contains(OptionalList.catchUp))
-                  (Area.catchUp, 'Track a visit'),
-                if (enabled.contains(OptionalList.wishes))
-                  (Area.wishes, 'Wish'),
-              ])
-                ListTile(
-                  leading: _AreaIcon(area: area),
-                  title: Text(label),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.pop(sheetContext, area),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        for (final option in options)
+                          if (option != suggested) optionTile(option),
+                      ],
+                    ),
+                  ),
                 ),
-            ],
+                if (suggested != null) ...[
+                  const Divider(height: 20),
+                  Material(
+                    color: softSage,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: optionTile(suggested),
+                  ),
+                ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (area != null && mounted) {
       _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
@@ -812,6 +840,7 @@ class _HomePageState extends State<HomePage> {
         child: HeroControllerScope.none(
           child: Navigator(
             key: _sectionNavigator,
+            observers: [_sectionObserver],
             onGenerateRoute: (settings) => MaterialPageRoute<void>(
               settings: settings,
               builder: (_) => ListenableBuilder(
@@ -833,17 +862,24 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildHome(BuildContext context) => _HomeBackdrop(
     child: SafeArea(
+      bottom: false,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: FutureBuilder(
             future: _upcoming,
             builder: (context, snapshot) {
+              final padding = EdgeInsets.fromLTRB(
+                18,
+                14,
+                18,
+                24 + MediaQuery.paddingOf(context).bottom,
+              );
               final upcoming = snapshot.data;
               final header = _homeHeader();
               if (snapshot.hasError || upcoming == null || upcoming.isEmpty) {
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+                  padding: padding,
                   children: [
                     header,
                     if (snapshot.hasError)
@@ -877,7 +913,7 @@ class _HomePageState extends State<HomePage> {
                 );
               }
               return ListView.builder(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+                padding: padding,
                 itemCount: upcoming.length + 1,
                 itemBuilder: (context, index) =>
                     index == 0 ? header : _upcomingCard(upcoming[index - 1]),
@@ -907,6 +943,16 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height: 18),
     ],
   );
+}
+
+class _SectionObserver extends NavigatorObserver {
+  Area? area;
+
+  @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    final destination = topRoute.settings.arguments;
+    area = destination is Area ? destination : null;
+  }
 }
 
 class _BottomDock extends StatelessWidget {

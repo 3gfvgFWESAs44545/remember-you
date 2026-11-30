@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'occasion_art.dart';
 
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
 import 'birthday_dates.dart';
+import 'occasion_art.dart';
+import 'occasion_starter_checklists.dart';
 
 typedef OccasionTask = ({String title, bool done});
 
@@ -371,7 +372,15 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       final art = birthday == null
           ? OccasionArt.forRecord(record.fields)
           : OccasionArt.birthday;
-      final isChristmas = art == OccasionArt.christmas;
+      final starter = starterChecklistFor(art);
+      final taskTitles = {
+        for (final task in tasks) task.title.trim().toLowerCase(),
+      };
+      final missingStarterTasks = [
+        for (final title in starter?.tasks ?? const <String>[])
+          if (!taskTitles.contains(title.toLowerCase()))
+            (title: title, done: false),
+      ];
       const bannerText = warmWhite;
       return Scaffold(
         appBar: AppBar(
@@ -421,7 +430,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
               children: [
                 FeatureBanner(
                   title: title,
-                  artwork: isChristmas
+                  artwork: art == OccasionArt.christmas
                       ? 'assets/art/christmas-plan.png'
                       : art.assetPath,
                   subtitle: date == null
@@ -491,18 +500,15 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                           : 'You’re all caught up.',
                     ),
                   ),
-                if (tasks.isEmpty && isChristmas)
+                if (starter != null && missingStarterTasks.isNotEmpty)
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: OutlinedButton(
+                    child: OutlinedButton.icon(
                       onPressed: _saving
                           ? null
-                          : () => saveTasks(const [
-                              (title: 'Plan the Christmas menu', done: false),
-                              (title: 'Send Christmas cards', done: false),
-                              (title: 'Wrap presents', done: false),
-                            ]),
-                      child: const Text('Add Christmas starter checklist'),
+                          : () => saveTasks([...tasks, ...missingStarterTasks]),
+                      icon: const Icon(Icons.checklist_rounded, size: 18),
+                      label: Text('Add ${starter.label} starter checklist'),
                     ),
                   ),
                 if (left > 0)

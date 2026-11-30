@@ -18,6 +18,18 @@ void main() {
       MaterialApp(home: ShoppingPage(database: database)),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All items'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aisle order'), findsNothing);
+    expect(find.text('Bread'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('By aisle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bakery'), findsOneWidget);
     await tester.tap(find.text('Aisle order'));
     await tester.pumpAndSettle();
 

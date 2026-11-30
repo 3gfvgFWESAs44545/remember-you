@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:remember_you/data/extra_tools.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/data/shopping_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
@@ -9,6 +10,64 @@ import 'package:remember_you/features/recommendations/recommendations_page.dart'
 import 'package:remember_you/features/settings/dock_editor_page.dart';
 
 void main() {
+  testWidgets(
+    'Quick add pins the current list action below its other options',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 620);
+      addTearDown(tester.view.reset);
+      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      addTearDown(database.close);
+      await tester.runAsync(() async {
+        await database.initialize();
+        await database.writeOptionalLists(OptionalList.values.toSet());
+      });
+      await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Task List'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add task'), findsNothing);
+      expect(find.text('Tap + to add your first task.'), findsOneWidget);
+
+      final quickAdd = find.byTooltip('Quick add');
+      final task = find.widgetWithText(ListTile, 'Task');
+      final shopping = find.widgetWithText(ListTile, 'Shopping list item');
+      await tester.tap(quickAdd);
+      await tester.pumpAndSettle();
+      expect(task, findsOneWidget);
+      expect(task.hitTestable(), findsOneWidget);
+      expect(
+        tester.getCenter(task).dy,
+        greaterThan(tester.getCenter(shopping).dy),
+      );
+      await tester.tap(task);
+      await tester.pumpAndSettle();
+      expect(find.text('Add task'), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextFormField),
+        'Book the dog groomer',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Book the dog groomer'), findsOneWidget);
+      expect(find.text('Add task'), findsNothing);
+
+      await tester.tap(find.text('Shopping'));
+      await tester.pumpAndSettle();
+      await tester.tap(quickAdd);
+      await tester.pumpAndSettle();
+      expect(shopping.hitTestable(), findsOneWidget);
+      expect(
+        tester.getCenter(shopping).dy,
+        greaterThan(tester.getCenter(task).dy),
+      );
+    },
+  );
+
   testWidgets('the navigation editor can pin a list and reorder the dock', (
     tester,
   ) async {
@@ -20,8 +79,12 @@ void main() {
     await tester.runAsync(database.initialize);
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    for (final label in ['More', 'Settings', 'Bottom navigation']) {
-      await tester.tap(find.text(label));
+    for (final destination in [
+      find.text('More'),
+      find.byTooltip('Settings'),
+      find.text('Bottom navigation'),
+    ]) {
+      await tester.tap(destination);
       await tester.pumpAndSettle();
     }
     final list = tester.widget<ReorderableListView>(
@@ -72,24 +135,26 @@ void main() {
         MaterialApp(home: RecommendationsPage(database: database)),
       );
       await tester.pumpAndSettle();
-      final picker = find.byWidgetPredicate(
-        (widget) => widget is DropdownButtonFormField,
+      final picker = find.byTooltip('Filter');
+      Finder option(String label) => find.descendant(
+        of: find.byWidgetPredicate((widget) => widget is CheckedPopupMenuItem),
+        matching: find.text(label),
       );
       await tester.tap(picker);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Game').last);
+      await tester.tap(option('Game'));
       await tester.pumpAndSettle();
       expect(find.text('Portal 2'), findsOneWidget);
       expect(find.text('Tunic'), findsOneWidget);
       expect(find.text('The Iron Giant'), findsNothing);
       await tester.tap(picker);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('TV show').last);
+      await tester.tap(option('TV show'));
       await tester.pumpAndSettle();
       expect(find.text('No recommendations in this category.'), findsOneWidget);
       await tester.tap(picker);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('All categories').last);
+      await tester.tap(option('All categories'));
       await tester.pumpAndSettle();
       expect(find.text('The Iron Giant'), findsOneWidget);
     },
@@ -186,7 +251,8 @@ void main() {
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.text('Life Admin'), findsOneWidget);
-    await tester.tap(find.text('Settings'));
+    expect(find.text('Settings'), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Sync & backup'), findsOneWidget);
     expect(find.text('Life Admin'), findsNothing);
@@ -265,6 +331,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('US Thanksgiving'), findsOneWidget);
   });
+
+  testWidgets(
+    'Home scrolls behind the dock and leaves room for its last card',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 520);
+      addTearDown(tester.view.reset);
+      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      addTearDown(database.close);
+      await tester.runAsync(() async {
+        await database.initialize();
+        for (var index = 1; index <= 5; index++) {
+          await database.saveRecord(RecordKind.occasions, {
+            'title': 'Plan $index',
+            'date': dateValue(DateUtils.addDaysToDate(DateTime.now(), index)),
+            'recurrence': 'One-off',
+          });
+        }
+      });
+      await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+      await tester.pumpAndSettle();
+      final list = find.byType(ListView);
+      final dock = find.byTooltip('Quick add');
+      expect(
+        tester.getBottomRight(list).dy,
+        greaterThan(tester.getBottomRight(dock).dy),
+      );
+
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final lastCard = find.ancestor(
+        of: find.text('Plan 5'),
+        matching: find.byType(Card),
+      );
+      expect(
+        tester.getBottomRight(lastCard).dy,
+        lessThan(tester.getTopLeft(dock).dy),
+      );
+    },
+  );
 
   testWidgets('switching from Occasions to Shopping does not expose Home', (
     tester,

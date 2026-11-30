@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/design.dart';
+import '../../app/list_filter_button.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/optional_list_dates.dart';
@@ -412,6 +413,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
     final shared = wish
         ? records.where((item) => !_mine(item, data)).toList()
         : <HouseholdRecord>[];
+    final showFilter = filterLabel != null && data.records.isNotEmpty;
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 108),
       children: [
@@ -424,34 +426,49 @@ class _OptionalListPageState extends State<OptionalListPage> {
             _ => SectionArtwork.gifts,
           },
         ),
+        if (!task || showFilter) ...[
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 10,
+                  children: [
+                    if (!task)
+                      FilledButton.icon(
+                        onPressed: _saving ? null : () => _edit(data),
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text(
+                          widget.list == OptionalList.catchUp
+                              ? 'Track a person'
+                              : 'Add $_itemName',
+                        ),
+                      ),
+                    if (wish && mine.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () => _copy(mine),
+                        icon: const Icon(Icons.copy_rounded),
+                        label: const Text('Copy my list'),
+                      ),
+                  ],
+                ),
+              ),
+              if (showFilter)
+                ListFilterButton(
+                  value: _filtered,
+                  options: {false: 'All', true: filterLabel},
+                  onChanged: (selected) => setState(() => _filtered = selected),
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 10,
-          children: [
-            FilledButton.icon(
-              onPressed: _saving ? null : () => _edit(data),
-              icon: const Icon(Icons.add_rounded),
-              label: Text(
-                widget.list == OptionalList.catchUp
-                    ? 'Track a person'
-                    : 'Add $_itemName',
-              ),
-            ),
-            if (wish && mine.isNotEmpty)
-              OutlinedButton.icon(
-                onPressed: () => _copy(mine),
-                icon: const Icon(Icons.copy_rounded),
-                label: const Text('Copy my list'),
-              ),
-            if (filterLabel != null && data.records.isNotEmpty)
-              FilterChip(
-                label: Text(filterLabel),
-                selected: _filtered,
-                onSelected: (selected) => setState(() => _filtered = selected),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
+        if (task && data.records.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Text('Tap + to add your first task.'),
+          ),
         if (widget.list == OptionalList.catchUp && data.people.isEmpty)
           const Text(
             'Add friends or family in People to start tracking visits.',

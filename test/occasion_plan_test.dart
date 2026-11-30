@@ -3,9 +3,100 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/shopping_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
+import 'package:remember_you/features/planning/occasion_plan_page.dart';
 import 'package:remember_you/features/planning/planning_page.dart';
 
 void main() {
+  testWidgets('Occasions filters both birthday sources and opens their plans', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    final today = DateTime.now();
+    final birthday = DateUtils.addDaysToDate(today, 5);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.saveRecord(RecordKind.people, {
+        'title': 'Avery',
+        'date': dateValue(DateTime(1994, birthday.month, birthday.day)),
+        'birthdayTaskYear': '${birthday.year}',
+        'birthdayTasks': writeOccasionTasks(const [
+          (title: 'Choose a card', done: true),
+          (title: 'Bake the cake', done: false),
+        ]),
+      });
+      await database.saveRecord(RecordKind.people, {'title': 'James'});
+      for (final (name, art, days) in [
+        ('Leo turns 30', 'birthday', 22),
+        ('Spooky night', 'halloween', 12),
+        ('Our anniversary', 'anniversary', 16),
+        ('Family dinner', 'custom', 18),
+      ]) {
+        await database.saveRecord(RecordKind.occasions, {
+          'title': name,
+          'occasionArt': art,
+          'date': dateValue(DateUtils.addDaysToDate(today, days)),
+          'recurrence': 'Yearly',
+        });
+      }
+    });
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Occasions'));
+    await tester.pumpAndSettle();
+
+    final birthdayFromPeople = find.text("Avery's birthday");
+    final birthdayOccasion = find.text('Leo turns 30');
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Birthdays'));
+    await tester.pumpAndSettle();
+    expect(birthdayFromPeople, findsOneWidget);
+    expect(birthdayOccasion, findsOneWidget);
+    expect(find.text("James's birthday"), findsNothing);
+    expect(find.text('1 thing left to do'), findsOneWidget);
+    expect(find.text('Spooky night'), findsNothing);
+
+    await tester.tap(birthdayFromPeople);
+    await tester.pumpAndSettle();
+    expect(find.text('Birthday plan'), findsOneWidget);
+    expect(find.text('Bake the cake'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Spooky night'), findsNothing);
+    await tester.tap(birthdayOccasion);
+    await tester.pumpAndSettle();
+    expect(find.text('Occasion plan'), findsOneWidget);
+    expect(find.text('Add birthday starter checklist'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    for (final (filter, title) in [
+      ('Holidays', 'Spooky night'),
+      ('Anniversaries', 'Our anniversary'),
+      ('Other', 'Family dinner'),
+      ('All', "Avery's birthday"),
+    ]) {
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(filter));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(
+        birthdayFromPeople,
+        filter == 'All' ? findsOneWidget : findsNothing,
+      );
+    }
+    expect(find.text('Spooky night'), findsOneWidget);
+    expect(
+      tester.getTopLeft(birthdayFromPeople).dy,
+      lessThan(tester.getTopLeft(find.text('Spooky night')).dy),
+    );
+  });
+
   testWidgets(
     'yearly rollover moves old gifts to history and counts new gifts',
     (tester) async {
@@ -138,6 +229,7 @@ void main() {
     await tester.tap(find.text('Family dinner'));
     await tester.pumpAndSettle();
     expect(find.text('What’s left to do'), findsOneWidget);
+    expect(find.textContaining('starter checklist'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Here’s what’s coming up.'), findsOneWidget);
@@ -349,23 +441,32 @@ void main() {
       expect(find.text('Cookbook'), findsOneWidget);
       await tester.tap(find.text('Add Christmas starter checklist'));
       await tester.pumpAndSettle();
-      expect(find.text('4 things left to do'), findsOneWidget);
+      expect(find.text('9 things left to do'), findsOneWidget);
+      expect(
+        find.text('Get the Christmas tree down from storage'),
+        findsOneWidget,
+      );
+      expect(find.text('Add Christmas starter checklist'), findsNothing);
       final task = find.widgetWithText(
         CheckboxListTile,
         'Plan the Christmas menu',
       );
       await tester.ensureVisible(task);
+      await tester.pumpAndSettle();
       await tester.tap(task);
       await tester.pumpAndSettle();
-      expect(find.text('3 things left to do'), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(find.text('8 things left to do'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('3 things left to do'), findsOneWidget);
+      expect(find.text('8 things left to do'), findsOneWidget);
       await tester.tap(find.text('Christmas'));
       await tester.pumpAndSettle();
-      expect(find.text('3 things left to do'), findsOneWidget);
+      expect(find.text('8 things left to do'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Add gift'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Add gift'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Book tokens');
@@ -376,7 +477,9 @@ void main() {
       expect(find.text('Private surprise'), findsOneWidget);
       await tester.tap(find.text('Save gift idea'));
       await tester.pumpAndSettle();
-      expect(find.text('4 things left to do'), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(find.text('9 things left to do'), findsOneWidget);
       final gift = (await database.loadRecords(
         RecordKind.gifts,
       )).singleWhere((record) => record.fields['title'] == 'Book tokens');
@@ -384,15 +487,93 @@ void main() {
       expect(gift.fields['visibility'], 'Private surprise');
       final giftTile = find.widgetWithText(CheckboxListTile, 'Book tokens');
       await tester.ensureVisible(giftTile);
+      await tester.pumpAndSettle();
       await tester.tap(giftTile);
       await tester.pumpAndSettle();
       await tester.ensureVisible(giftTile);
+      await tester.pumpAndSettle();
       expect(tester.widget<CheckboxListTile>(giftTile).value, isTrue);
       expect(find.text('Bought'), findsOneWidget);
       await tester.tap(giftTile);
       await tester.pumpAndSettle();
       await tester.ensureVisible(giftTile);
+      await tester.pumpAndSettle();
       expect(tester.widget<CheckboxListTile>(giftTile).value, isFalse);
     },
   );
+
+  testWidgets('a renamed Halloween preset adds only missing starter tasks', (
+    tester,
+  ) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    const existingTasks = [
+      (title: 'get sweets for trick-or-treaters', done: true),
+      (title: 'Ask neighbours about the street party', done: false),
+    ];
+    const title = 'Our spooky party';
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.saveRecord(RecordKind.occasions, {
+        'title': title,
+        'occasionArt': 'halloween',
+        'date': dateValue(DateTime.now()),
+        'recurrence': 'Yearly',
+        'tasks': writeOccasionTasks(existingTasks),
+      });
+    });
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    final starter = find.text('Add Halloween starter checklist');
+    await tester.tap(starter);
+    await tester.pumpAndSettle();
+
+    expect(starter, findsNothing);
+    expect(find.text('5 things left to do'), findsOneWidget);
+    expect(find.text('Get a pumpkin for carving'), findsOneWidget);
+    final plan = (await database.loadRecords(RecordKind.occasions)).single;
+    final tasks = readOccasionTasks(plan.fields['tasks']);
+    expect(tasks, hasLength(6));
+    expect(tasks.take(2), existingTasks);
+  });
+
+  testWidgets('a person’s birthday starter applies to the upcoming birthday', (
+    tester,
+  ) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    final today = DateTime.now();
+    final birthday = DateUtils.addDaysToDate(today, 18);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.saveRecord(RecordKind.people, {
+        'title': 'Avery',
+        'date': dateValue(DateTime(1994, birthday.month, birthday.day)),
+        'birthdayTaskYear': '${birthday.year - 1}',
+        'birthdayTasks': writeOccasionTasks(const [
+          (title: 'Order or bake a birthday cake', done: true),
+        ]),
+      });
+    });
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Avery's birthday"));
+    await tester.pumpAndSettle();
+    final starter = find.text('Add birthday starter checklist');
+    await tester.tap(starter);
+    await tester.pumpAndSettle();
+
+    expect(starter, findsNothing);
+    expect(find.text('5 things left to do'), findsOneWidget);
+    final cake = find.widgetWithText(
+      CheckboxListTile,
+      'Order or bake a birthday cake',
+    );
+    expect(tester.widget<CheckboxListTile>(cake).value, isFalse);
+    final person = (await database.loadRecords(RecordKind.people)).single;
+    expect(person.fields['birthdayTaskYear'], '${birthday.year}');
+    expect(readBirthdayTasks(person, birthday.year), hasLength(5));
+  });
 }

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/list_filter_button.dart';
 import '../../data/shopping_database.dart';
 import 'shopping_sound_platform.dart'
     if (dart.library.js_interop) 'shopping_sound_web.dart';
@@ -682,25 +683,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
                         ),
                       if (active.isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 10,
-                          crossAxisAlignment: WrapCrossAlignment.center,
+                        Row(
                           children: [
-                            SegmentedButton<bool>(
-                              segments: const [
-                                ButtonSegment(
-                                  value: true,
-                                  label: Text('By aisle'),
-                                ),
-                                ButtonSegment(
-                                  value: false,
-                                  label: Text('All items'),
-                                ),
-                              ],
-                              selected: {_byAisle},
-                              onSelectionChanged: (selection) =>
-                                  setState(() => _byAisle = selection.single),
-                            ),
                             if (_byAisle && ordered.length > 1)
                               TextButton.icon(
                                 onPressed: _saving
@@ -709,6 +693,16 @@ class _ShoppingPageState extends State<ShoppingPage> {
                                 icon: const Icon(Icons.sort),
                                 label: const Text('Aisle order'),
                               ),
+                            const Spacer(),
+                            ListFilterButton(
+                              value: _byAisle,
+                              options: const {
+                                true: 'By aisle',
+                                false: 'All items',
+                              },
+                              onChanged: (byAisle) =>
+                                  setState(() => _byAisle = byAisle),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 8),
