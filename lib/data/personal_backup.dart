@@ -11,12 +11,16 @@ extension PersonalBackup on ShoppingDatabase {
     RecordKind.gifts,
     RecordKind.renewals,
     RecordKind.recommendations,
+    RecordKind.tasks,
+    RecordKind.catchUp,
+    RecordKind.wishes,
   ];
 
   Future<String> exportPersonalBackup() {
     if (sharedShopping) throw StateError('Expected a personal workspace.');
     return transaction(() async {
       final tools = await readExtraTools();
+      final optional = await readOptionalLists();
       return jsonEncode({
         'version': 1,
         'items': [
@@ -40,7 +44,8 @@ extension PersonalBackup on ShoppingDatabase {
         'listTools': {
           'shopping': tools.shopping,
           'lifeAdmin': tools.lifeAdmin,
-          'recommendations': await recommendationsEnabled(),
+          for (final list in OptionalList.values)
+            list.name: optional.contains(list),
         },
       });
     });
@@ -67,9 +72,14 @@ extension PersonalBackup on ShoppingDatabase {
       ),
       _ => throw const FormatException('Invalid list tool settings.'),
     };
-    final recommendations = (toolSettings as Map?)?['recommendations'];
-    if (recommendations != null && recommendations is! bool) {
-      throw const FormatException('Invalid recommendations setting.');
+    final optional = <OptionalList, bool>{};
+    for (final list in OptionalList.values) {
+      final value = (toolSettings as Map?)?[list.name];
+      if (value is bool) {
+        optional[list] = value;
+      } else if (value != null) {
+        throw const FormatException('Invalid optional list setting.');
+      }
     }
     if (order != null) {
       final aisles = order is String ? jsonDecode(order) : null;
@@ -89,7 +99,12 @@ extension PersonalBackup on ShoppingDatabase {
       final settings = await loadRecords(RecordKind.settings);
       final offset = settings.isEmpty ? 0 : settings.last.id;
       for (final kind in _recordKinds) {
-        if (kind == RecordKind.recommendations &&
+        if (const {
+              RecordKind.recommendations,
+              RecordKind.tasks,
+              RecordKind.catchUp,
+              RecordKind.wishes,
+            }.contains(kind) &&
             !records.containsKey(kind.name)) {
           continue;
         }
@@ -156,8 +171,8 @@ extension PersonalBackup on ShoppingDatabase {
       }
       if (order is String) await writeSetting('aisleOrder', order);
       if (tools != null) await writeExtraTools(tools);
-      if (recommendations is bool) {
-        await setRecommendationsEnabled(recommendations);
+      for (final entry in optional.entries) {
+        await writeSetting(entry.key.setting, entry.value ? 'yes' : 'no');
       }
       await writeSetting('mode', 'personal');
     });

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../data/shopping_database.dart';
+import '../../data/extra_tools.dart';
 import '../../app/design.dart';
 
 enum DockDestination {
@@ -14,13 +15,30 @@ enum DockDestination {
   people('People', Icons.people_outline),
   gifts('Gifts', Icons.card_giftcard_outlined),
   lifeAdmin('Life Admin', Icons.event_repeat_outlined),
-  recommendations('Recommendations', Icons.movie_outlined);
+  recommendations(
+    'Recommendations',
+    Icons.movie_outlined,
+    optionalList: OptionalList.recommendations,
+  ),
+  tasks('Tasks', Icons.checklist_rounded, optionalList: OptionalList.tasks),
+  catchUp(
+    'Catch Up',
+    Icons.groups_outlined,
+    optionalList: OptionalList.catchUp,
+  ),
+  wishes('Wish List', Icons.redeem_outlined, optionalList: OptionalList.wishes);
 
-  const DockDestination(this.label, this.icon, {this.requiredOnDock = false});
+  const DockDestination(
+    this.label,
+    this.icon, {
+    this.requiredOnDock = false,
+    this.optionalList,
+  });
 
   final String label;
   final IconData icon;
   final bool requiredOnDock;
+  final OptionalList? optionalList;
 }
 
 const dockSize = 5;
@@ -32,20 +50,21 @@ const defaultDock = [
   DockDestination.more,
 ];
 
-List<DockDestination> availableDockDestinations(bool recommendationsEnabled) =>
-    [
-      for (final destination in DockDestination.values)
-        if (recommendationsEnabled ||
-            destination != DockDestination.recommendations)
-          destination,
-    ];
+List<DockDestination> availableDockDestinations(
+  Set<OptionalList> optionalLists,
+) => [
+  for (final destination in DockDestination.values)
+    if (destination.optionalList == null ||
+        optionalLists.contains(destination.optionalList))
+      destination,
+];
 
 Future<List<DockDestination>> loadDock(
   ShoppingDatabase database, {
-  required bool recommendationsEnabled,
+  required Set<OptionalList> optionalLists,
 }) async {
   final saved = await database.readSetting('bottomNavigation');
-  final available = availableDockDestinations(recommendationsEnabled);
+  final available = availableDockDestinations(optionalLists);
   List<String> names = const [];
   if (saved != null) {
     try {
@@ -86,11 +105,11 @@ class DockEditorPage extends StatefulWidget {
   const DockEditorPage({
     super.key,
     required this.layout,
-    required this.recommendationsEnabled,
+    required this.optionalLists,
   });
 
   final List<DockDestination> layout;
-  final bool recommendationsEnabled;
+  final Set<OptionalList> optionalLists;
 
   @override
   State<DockEditorPage> createState() => _DockEditorPageState();
@@ -99,7 +118,7 @@ class DockEditorPage extends StatefulWidget {
 class _DockEditorPageState extends State<DockEditorPage> {
   late var _order = <DockDestination>{
     ...widget.layout,
-    ...availableDockDestinations(widget.recommendationsEnabled),
+    ...availableDockDestinations(widget.optionalLists),
   }.toList();
 
   void _move(int from, int to) {

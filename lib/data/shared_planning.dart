@@ -49,7 +49,9 @@ extension SharedPlanningStorage on ShoppingDatabase {
     final previous = await _planningEntryForLocalId(localId);
     final share =
         fields != null &&
-        ((kind != RecordKind.gifts && kind != RecordKind.renewals) ||
+        ((kind != RecordKind.gifts &&
+                kind != RecordKind.renewals &&
+                kind != RecordKind.wishes) ||
             fields['visibility'] == 'Household');
     if (!share && previous == null) return;
     final actor = await _shoppingActor();
@@ -136,19 +138,57 @@ extension SharedPlanningStorage on ShoppingDatabase {
     required String repository,
     required String token,
     required bool Function() isOpen,
+    bool includeOptionalLists = false,
+    bool refreshMembership = false,
   }) async {
     final local = await loadSharedHousehold();
     final merged = await service.sync(
       repository: repository,
       token: token,
       local: local,
+      includeOptionalLists: includeOptionalLists,
     );
     if (isOpen()) {
+      if (refreshMembership) {
+        await _refreshHouseholdMembership(service, repository, token);
+      }
       await applySharedHousehold(merged);
       await writeSetting(
         lastHouseholdSyncKey,
         DateTime.now().toUtc().toIso8601String(),
       );
+    }
+  }
+
+  Future<void> _refreshHouseholdMembership(
+    GitHubHouseholdSync service,
+    String repository,
+    String token,
+  ) async {
+    String? login;
+    try {
+      login = await service.authenticatedLogin(token);
+    } catch (_) {
+      // Scheduling must not guess which account is using the device.
+    }
+    await writeSetting(householdLoginKey, login ?? '');
+    if (login == null) {
+      await writeSetting(householdMembersKey, '[]');
+      return;
+    }
+    try {
+      final members = await service.listMembers(
+        repository: repository,
+        token: token,
+      );
+      await writeSetting(
+        householdMembersKey,
+        jsonEncode(
+          {login, for (final member in members) member.login}.toList(),
+        ),
+      );
+    } catch (_) {
+      await writeSetting(householdMembersKey, jsonEncode([login]));
     }
   }
 

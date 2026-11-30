@@ -5,6 +5,7 @@ import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
 import '../../data/shopping_database.dart';
+import '../../data/optional_list_dates.dart';
 import 'birthday_dates.dart';
 import 'occasion_plan_page.dart';
 import 'reminder_rules.dart';
@@ -206,10 +207,18 @@ class ReminderNotifications {
     final upcoming =
         <({int id, String title, timezone.TZDateTime at, RecordKind kind})>[];
     final visibleIds = <int>{};
+    final assignments =
+        <
+          ({
+            ShoppingDatabase source,
+            int id,
+            String marker,
+            String login,
+            String title,
+          })
+        >[];
     for (final source in {settingsDatabase, database}) {
-      final workspace = identical(source, settingsDatabase)
-          ? "personal"
-          : workspaceId;
+      final workspace = source.sharedShopping ? workspaceId : 'personal';
       final gifts = await source.loadRecords(RecordKind.gifts);
       for (final kind in [
         RecordKind.people,
@@ -251,6 +260,100 @@ class ReminderNotifications {
           }
         }
       }
+      final tasks = await source.loadRecords(RecordKind.tasks);
+      final taskSettings = <String, String>{
+        if (source.sharedShopping && tasks.isNotEmpty)
+          for (final setting in await source.loadRecords(RecordKind.settings))
+            ...setting.fields,
+      };
+      final login = taskSettings[householdLoginKey]?.toLowerCase();
+      for (final task in tasks) {
+        final fields = task.fields;
+        final marker = 'taskAssignmentNotice.${task.id}';
+        if (!taskReminderApplies(
+          fields,
+          household: source.sharedShopping,
+          login: login,
+        )) {
+          if (fields['complete'] != 'yes' &&
+              login != null &&
+              login.isNotEmpty &&
+              (taskSettings[marker] ?? '').isNotEmpty) {
+            await source.writeSetting(marker, '');
+          }
+          continue;
+        }
+        if (source.sharedShopping && login != null) {
+          final noticeId = _stageId(
+            '$workspace/assigned',
+            task.id,
+            timezone.TZDateTime(zone, 2000),
+          );
+          visibleIds.add(noticeId);
+          if (taskSettings[marker] != login) {
+            assignments.add((
+              source: source,
+              id: noticeId,
+              marker: marker,
+              login: login,
+              title: fields['title']!,
+            ));
+          }
+        }
+        final due = DateTime.tryParse(fields['date'] ?? '');
+        if (due == null) continue;
+        final at = timezone.TZDateTime(zone, due.year, due.month, due.day, 9);
+        final id = _stageId(workspace, task.id, at);
+        visibleIds.add(id);
+        if (at.isAfter(now)) {
+          upcoming.add((
+            id: id,
+            title: fields['title']!,
+            at: at,
+            kind: RecordKind.tasks,
+          ));
+        }
+      }
+      final visits = await source.loadRecords(RecordKind.catchUp);
+      if (visits.isNotEmpty &&
+          await source.readSetting('showCatchUp') == 'yes') {
+        final people = {
+          for (final person in await source.loadRecords(RecordKind.people))
+            '${person.id}': person.fields['title']!,
+        };
+        for (final visit in visits) {
+          final person = people[visit.fields['personId']];
+          final due = catchUpDue(visit.fields);
+          if (person == null || due == null) continue;
+          final date = timezone.TZDateTime(
+            zone,
+            due.year,
+            due.month,
+            due.day,
+            9,
+          );
+          final today = timezone.TZDateTime(
+            zone,
+            now.year,
+            now.month,
+            now.day,
+            9,
+          );
+          final at = date.isAfter(now)
+              ? date
+              : today.isAfter(now)
+              ? today
+              : timezone.TZDateTime(zone, now.year, now.month, now.day + 1, 9);
+          final id = _stageId(workspace, visit.id, date);
+          visibleIds.add(id);
+          upcoming.add((
+            id: id,
+            title: catchUpSuggestion(person, visit.id),
+            at: at,
+            kind: RecordKind.catchUp,
+          ));
+        }
+      }
     }
     upcoming.sort((left, right) {
       final byDate = left.at.compareTo(right.at);
@@ -262,7 +365,9 @@ class ReminderNotifications {
     for (final pending in await _plugin.pendingNotificationRequests()) {
       if (!ids.contains(pending.id)) obsolete.add(pending.id);
     }
-    for (final active in await _plugin.getActiveNotifications()) {
+    final activeNotifications = await _plugin.getActiveNotifications();
+    final activeIds = activeNotifications.map((notice) => notice.id).toSet();
+    for (final active in activeNotifications) {
       final id = active.id;
       if (id != null &&
           id != _testNotificationId &&
@@ -275,12 +380,26 @@ class ReminderNotifications {
     for (final id in obsolete) {
       await _plugin.cancel(id: id);
     }
+    for (final assignment in assignments) {
+      await _plugin.show(
+        id: assignment.id,
+        title: 'Task assigned to you',
+        body: assignment.title,
+        notificationDetails: _details,
+      );
+      await assignment.source.writeSetting(assignment.marker, assignment.login);
+    }
     for (final entry in scheduled) {
+      if (entry.kind == RecordKind.catchUp && activeIds.contains(entry.id)) {
+        continue;
+      }
       await _plugin.zonedSchedule(
         id: entry.id,
         title: switch (entry.kind) {
           RecordKind.people => 'Birthday reminder',
           RecordKind.renewals => 'Life Admin reminder',
+          RecordKind.tasks => 'Task due',
+          RecordKind.catchUp => 'Time to catch up',
           _ => 'Occasion reminder',
         },
         body: entry.title,

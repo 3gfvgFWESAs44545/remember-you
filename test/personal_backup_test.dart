@@ -59,6 +59,25 @@ void main() {
         'finished': 'yes',
       };
       await source.saveRecord(RecordKind.recommendations, recommendation);
+      await source.writeOptionalLists({
+        OptionalList.recommendations,
+        OptionalList.tasks,
+        OptionalList.catchUp,
+        OptionalList.wishes,
+      });
+      await source.saveRecord(RecordKind.tasks, {
+        'title': 'Buy paint',
+        'date': '2027-02-05',
+      });
+      await source.saveRecord(RecordKind.catchUp, {
+        'title': 'Avery',
+        'personId': '${person.id}',
+        'visitDates': '["2026-11-25"]',
+      });
+      await source.saveRecord(RecordKind.wishes, {
+        'title': 'Headphones',
+        'visibility': 'Private',
+      });
       final backup = await source.exportPersonalBackup();
 
       await target.restorePersonalBackup(backup);
@@ -90,6 +109,18 @@ void main() {
       expect(await target.readSetting('notifications'), isNull);
       expect(await target.readExtraTools(), (shopping: false, lifeAdmin: true));
       expect(await target.recommendationsEnabled(), isTrue);
+      expect(await target.readOptionalLists(), OptionalList.values.toSet());
+      expect(
+        (await target.loadRecords(RecordKind.tasks)).single.fields['date'],
+        '2027-02-05',
+      );
+      final visit = (await target.loadRecords(RecordKind.catchUp)).single;
+      expect(visit.fields['personId'], '${restoredPerson.id}');
+      expect(visit.fields['visitDates'], '["2026-11-25"]');
+      expect(
+        (await target.loadRecords(RecordKind.wishes)).single.fields['title'],
+        'Headphones',
+      );
       expect(
         (await target.loadRecords(RecordKind.recommendations)).single.fields,
         recommendation,

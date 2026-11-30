@@ -195,9 +195,11 @@ class _PlanningPageState extends State<PlanningPage> {
     RecordKind.occasions => 'occasion',
     RecordKind.gifts => 'gift idea',
     RecordKind.renewals => 'reminder',
-    RecordKind.settings || RecordKind.recommendations => throw StateError(
-      'This kind does not use the planner',
-    ),
+    RecordKind.settings ||
+    RecordKind.recommendations ||
+    RecordKind.tasks ||
+    RecordKind.catchUp ||
+    RecordKind.wishes => throw StateError('This kind does not use the planner'),
   };
 
   String get _introduction => switch (widget.kind) {
@@ -208,9 +210,11 @@ class _PlanningPageState extends State<PlanningPage> {
     RecordKind.gifts => 'Keep ideas, budgets and surprises in one place.',
     RecordKind.renewals =>
       'See what is due and keep a record of past renewals.',
-    RecordKind.settings || RecordKind.recommendations => throw StateError(
-      'This kind does not use the planner',
-    ),
+    RecordKind.settings ||
+    RecordKind.recommendations ||
+    RecordKind.tasks ||
+    RecordKind.catchUp ||
+    RecordKind.wishes => throw StateError('This kind does not use the planner'),
   };
 
   SectionArtwork get _sectionArt => switch (widget.kind) {
@@ -218,9 +222,11 @@ class _PlanningPageState extends State<PlanningPage> {
     RecordKind.occasions => SectionArtwork.occasions,
     RecordKind.gifts => SectionArtwork.gifts,
     RecordKind.renewals => SectionArtwork.lifeAdmin,
-    RecordKind.settings || RecordKind.recommendations => throw StateError(
-      'This kind does not use the planner',
-    ),
+    RecordKind.settings ||
+    RecordKind.recommendations ||
+    RecordKind.tasks ||
+    RecordKind.catchUp ||
+    RecordKind.wishes => throw StateError('This kind does not use the planner'),
   };
 
   List<Field> get _fields => _fieldsFor(widget.kind);
@@ -304,7 +310,11 @@ class _PlanningPageState extends State<PlanningPage> {
         field('person', 'Assigned to', relation: RecordKind.people),
         field('visibility', 'Visibility', choices: ['Private', 'Household']),
       ],
-      RecordKind.settings || RecordKind.recommendations => throw StateError(
+      RecordKind.settings ||
+      RecordKind.recommendations ||
+      RecordKind.tasks ||
+      RecordKind.catchUp ||
+      RecordKind.wishes => throw StateError(
         'This kind does not use the planner',
       ),
     },

@@ -20,8 +20,11 @@ class SharedEntry {
   final String actor;
   final Map<String, String>? fields;
   final int generation;
+  bool get isOptionalList => kind == 'tasks' || kind == 'wishes';
 
   static const _shareableFields = {
+    'tasks': {'title', 'date', 'assignedTo', 'complete'},
+    'wishes': {'title', 'addedBy', 'visibility', 'link', 'notes'},
     'shopping': {'name', 'aisle', 'quantity', 'notes', 'checked'},
     'people': {
       'title',
@@ -85,7 +88,7 @@ class SharedEntry {
     final values = fields;
     if (allowed == null) return false;
     if (values == null) return true;
-    if ((kind == 'gifts' || kind == 'renewals') &&
+    if ((kind == 'gifts' || kind == 'renewals' || kind == 'wishes') &&
         values['visibility'] != 'Household') {
       return false;
     }
@@ -385,10 +388,43 @@ class GitHubHouseholdSync {
     required String repository,
     required String token,
     required Iterable<SharedEntry> local,
+    bool includeOptionalLists = false,
   }) async {
     final target = await _privateRepository(repository, token);
-    final headers = target.headers;
-    final path = '${target.path}/contents/$_path';
+    final optional = local.where((entry) => entry.isOptionalList).toList();
+    final core = await _syncFile(
+      '${target.path}/contents/$_path',
+      target.headers,
+      local.where((entry) => !entry.isOptionalList),
+      optionalFile: false,
+    );
+    if (!includeOptionalLists && optional.isEmpty) return core;
+    final lists = await _syncFile(
+      '${target.path}/contents/remember-you-optional-lists.json',
+      target.headers,
+      optional,
+      optionalFile: true,
+    );
+    return [...core, ...lists];
+  }
+
+  Future<String> authenticatedLogin(String token) async {
+    final response = await _readFresh('/user', _headers(token));
+    if (response.statusCode == 200) {
+      final login = _object(response.body)['login'];
+      if (login is String && _owner.hasMatch(login)) return login;
+    }
+    throw const HouseholdSyncException(
+      'Could not identify this GitHub account.',
+    );
+  }
+
+  Future<List<SharedEntry>> _syncFile(
+    String path,
+    Map<String, String> headers,
+    Iterable<SharedEntry> local, {
+    required bool optionalFile,
+  }) async {
     for (var attempt = 0; attempt < 3; attempt++) {
       final read = await _readFresh(path, headers);
       final List<SharedEntry> remote;
@@ -418,6 +454,11 @@ class GitHubHouseholdSync {
           for (final entry in snapshot['entries'] as List)
             SharedEntry.fromJson(Map<String, dynamic>.from(entry as Map)),
         ];
+        if (remote.any((entry) => entry.isOptionalList != optionalFile)) {
+          throw const HouseholdSyncException(
+            'A household record is in the wrong sync file.',
+          );
+        }
       } else {
         throw const HouseholdSyncException(
           'Could not read the household data from GitHub.',
@@ -425,6 +466,7 @@ class GitHubHouseholdSync {
       }
 
       final merged = mergeHouseholdEntries(local, remote);
+      if (optionalFile && sha == null && merged.isEmpty) return merged;
       final content = _encode(merged);
       if (sha != null &&
           content == _encode(mergeHouseholdEntries(const [], remote))) {

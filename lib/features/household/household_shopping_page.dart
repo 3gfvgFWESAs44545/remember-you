@@ -255,6 +255,8 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
         repository: widget.repository,
         token: token,
         isOpen: () => mounted,
+        includeOptionalLists: true,
+        refreshMembership: !automatic,
       );
       if (!mounted) return false;
       if (mounted && !automatic) {

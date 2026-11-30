@@ -34,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(await loadDock(database, recommendationsEnabled: false), [
+    expect(await loadDock(database, optionalLists: const {}), [
       DockDestination.add,
       DockDestination.home,
       DockDestination.occasions,
@@ -264,5 +264,23 @@ void main() {
     await tester.tap(find.text('Thanksgiving'));
     await tester.pumpAndSettle();
     expect(find.text('US Thanksgiving'), findsOneWidget);
+  });
+
+  testWidgets('switching from Occasions to Shopping does not expose Home', (
+    tester,
+  ) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(database.initialize);
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
+    expect(find.text('Remember You'), findsNothing);
+    await tester.tap(find.text('Occasions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shopping'));
+    await tester.pump();
+    expect(find.text('Here’s what’s coming up.'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('Shopping List'), findsOneWidget);
   });
 }

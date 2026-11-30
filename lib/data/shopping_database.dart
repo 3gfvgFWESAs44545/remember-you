@@ -15,6 +15,8 @@ part 'personal_backup.dart';
 part 'debug_data.dart';
 
 const lastHouseholdSyncKey = 'lastSuccessfulHouseholdSyncAt';
+const householdLoginKey = 'householdGitHubLogin';
+const householdMembersKey = 'householdGitHubMembers';
 
 typedef ShoppingItem = ({
   int id,
@@ -32,6 +34,9 @@ enum RecordKind {
   gifts,
   renewals,
   recommendations,
+  tasks,
+  catchUp,
+  wishes,
   settings,
 }
 
@@ -249,7 +254,8 @@ class ShoppingDatabase extends GeneratedDatabase {
   bool _sharesPlanningKind(RecordKind kind) =>
       sharedShopping &&
       kind != RecordKind.settings &&
-      kind != RecordKind.recommendations;
+      kind != RecordKind.recommendations &&
+      kind != RecordKind.catchUp;
 
   Future<String?> readSetting(String key) async {
     for (final setting in await loadRecords(RecordKind.settings)) {

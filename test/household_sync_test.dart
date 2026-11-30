@@ -40,6 +40,114 @@ http.Response snapshot(List<SharedEntry> entries, String sha) => http.Response(
 
 void main() {
   test(
+    'tasks and shared wishes sync in a separate file and retain the assignee',
+    () async {
+      final first = ShoppingDatabase.withExecutor(
+        NativeDatabase.memory(),
+        sharedShopping: true,
+      );
+      final second = ShoppingDatabase.withExecutor(
+        NativeDatabase.memory(),
+        sharedShopping: true,
+      );
+      addTearDown(first.close);
+      addTearDown(second.close);
+      await first.initialize();
+      await second.initialize();
+      await first.saveRecord(RecordKind.tasks, {
+        'title': 'Buy paint',
+        'assignedTo': 'Jordan',
+        'date': '2027-01-15',
+      });
+      await first.saveRecord(RecordKind.wishes, {
+        'title': 'Shared headphones',
+        'addedBy': 'Avery',
+        'visibility': 'Household',
+      });
+      await first.saveRecord(RecordKind.wishes, {
+        'title': 'Private idea',
+        'visibility': 'Private',
+      });
+      final files = <String, String>{};
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/user') {
+          final login =
+              request.headers['authorization'] == 'Bearer jordan-token'
+              ? 'Jordan'
+              : 'Avery';
+          return http.Response(jsonEncode({'login': login}), 200);
+        }
+        if (path.endsWith('/collaborators')) {
+          return http.Response('[{"login":"Avery"},{"login":"Jordan"}]', 200);
+        }
+        if (!path.contains('/contents/')) {
+          return http.Response('{"private":true}', 200);
+        }
+        if (request.method == 'PUT') {
+          files[path] = jsonDecode(request.body)['content'] as String;
+          return http.Response('{}', 201);
+        }
+        final content = files[path];
+        if (content == null) return http.Response('{}', 404);
+        return http.Response(
+          jsonEncode({
+            'encoding': 'base64',
+            'sha': 'existing',
+            'content': content,
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      final service = GitHubHouseholdSync(client: client);
+      for (final (database, token) in [
+        (first, 'avery-token'),
+        (second, 'jordan-token'),
+      ]) {
+        await database.syncHousehold(
+          service: service,
+          repository: 'owner/household-data',
+          token: token,
+          isOpen: () => true,
+          includeOptionalLists: true,
+          refreshMembership: true,
+        );
+      }
+      expect(await second.readSetting(householdLoginKey), 'Jordan');
+      expect(
+        jsonDecode((await second.readSetting(householdMembersKey))!),
+        contains('Avery'),
+      );
+      expect(
+        (await second.loadRecords(
+          RecordKind.tasks,
+        )).single.fields['assignedTo'],
+        'Jordan',
+      );
+      expect(
+        (await second.loadRecords(RecordKind.wishes)).single.fields['title'],
+        'Shared headphones',
+      );
+      expect(files, hasLength(2));
+      final core = files.entries.singleWhere(
+        (file) => file.key.endsWith('/remember-you-household.json'),
+      );
+      expect(
+        utf8.decode(base64Decode(core.value)),
+        isNot(contains('Buy paint')),
+      );
+      final optional = files.entries.singleWhere(
+        (file) => file.key.endsWith('/remember-you-optional-lists.json'),
+      );
+      expect(
+        utf8.decode(base64Decode(optional.value)),
+        isNot(contains('Private idea')),
+      );
+    },
+  );
+
+  test(
     'household setup creates a private repository with an initial commit',
     () async {
       final client = MockClient((request) async {

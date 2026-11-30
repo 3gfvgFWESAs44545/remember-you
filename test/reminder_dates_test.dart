@@ -15,6 +15,92 @@ import 'package:timezone/timezone.dart' as timezone;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('only the assigned GitHub account receives the task alerts', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final home = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final household = ShoppingDatabase.withExecutor(
+      NativeDatabase.memory(),
+      sharedShopping: true,
+    );
+    addTearDown(home.close);
+    addTearDown(household.close);
+    await home.initialize();
+    await household.initialize();
+    await home.writeSetting('notifications', 'enabled');
+    await household.writeSetting(householdLoginKey, 'Avery');
+    await household.saveRecord(RecordKind.tasks, {
+      'title': 'Buy paint',
+      'assignedTo': 'Jordan',
+      'date': '${DateTime.now().year + 1}-12-31',
+    });
+    await home.saveRecord(RecordKind.people, {'title': 'Robin'});
+    final robin = (await home.loadRecords(RecordKind.people)).single;
+    await home.writeSetting('showCatchUp', 'yes');
+    await home.saveRecord(RecordKind.catchUp, {
+      'title': 'Robin',
+      'personId': '${robin.id}',
+      'startedAt': dateValue(DateTime.now()),
+      'remindAfterDays': '30',
+    });
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+    const zones = MethodChannel('flutter_timezone');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      messenger.setMockMethodCallHandler(zones, null);
+    });
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(zones, (_) async => 'Europe/London');
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return switch (call.method) {
+        'initialize' => true,
+        'pendingNotificationRequests' || 'getActiveNotifications' => [],
+        _ => null,
+      };
+    });
+    final reminders = ReminderNotifications(
+      household,
+      settingsDatabase: home,
+      workspaceId: 'owner/shared-data',
+    );
+    await reminders.refresh();
+    expect(calls.where((c) => c.method == 'show'), isEmpty);
+    final visit = calls.singleWhere((c) => c.method == 'zonedSchedule');
+    expect(visit.arguments['title'], 'Time to catch up');
+    expect(visit.arguments['body'], contains('Robin'));
+    await household.writeSetting(householdLoginKey, 'jordan');
+    calls.clear();
+    await reminders.refresh();
+    expect(
+      calls.singleWhere((c) => c.method == 'show').arguments['body'],
+      'Buy paint',
+    );
+    expect(
+      calls
+          .where((c) => c.method == 'zonedSchedule')
+          .map((c) => c.arguments['title']),
+      contains('Task due'),
+    );
+    calls.clear();
+    await reminders.refresh();
+    expect(calls.where((c) => c.method == 'show'), isEmpty);
+    final task = (await household.loadRecords(RecordKind.tasks)).single;
+    await household.saveRecord(RecordKind.tasks, {
+      ...task.fields,
+      'complete': 'yes',
+    }, id: task.id);
+    calls.clear();
+    await reminders.refresh();
+    expect(
+      calls.singleWhere((c) => c.method == 'zonedSchedule').arguments['title'],
+      'Time to catch up',
+    );
+  });
+
   test('a complete birthday checklist skips remaining stages this year', () {
     timezone_data.initializeTimeZones();
     final zone = timezone.getLocation('Europe/London');

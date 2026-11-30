@@ -1,10 +1,10 @@
 # Development
 
-[Project home](../README.md) · [User guide](user-guide.md)
+[Project home](../README.md) · [User guide](user-guide.md) · [Household setup](household-guide.md)
 
-## Run and test
+## Run the app
 
-Install Flutter and run these commands from the repository root. Android builds also require the Android toolchain.
+Install Flutter. For an Android build or emulator run, also set up the Android SDK. Run these commands from the repository root.
 
 ```sh
 flutter pub get
@@ -13,30 +13,37 @@ flutter test
 flutter run
 ```
 
-For the browser preview:
+For the browser preview, build and serve the Flutter web app.
 
 ```sh
 flutter build web --no-web-resources-cdn
 python tool/serve_preview.py
 ```
 
-Open http://127.0.0.1:8767. On Windows, the preview launchers open an existing build on this computer or serve it to a phone on the same Wi-Fi. Browser data is separate for each origin and profile. Offline reload and encrypted browser backups require localhost or HTTPS.
+The preview is available on port 8767 at localhost by default. The Windows launchers can open it on this computer or serve it to another device on the same Wi-Fi. Browser storage depends on the origin and profile. Use localhost or HTTPS for offline reload and encrypted backups in the browser.
 
-## Repository layout
+## Source layout
 
-| Path | Contents |
+| Path | What’s there |
 | --- | --- |
-| lib/app | Shared design and app styling |
-| lib/features | Onboarding, Home, planning, shopping, household and backup interfaces |
-| lib/data | Drift-backed data, workspace setup and backups |
-| lib/sync | GitHub household repository validation, invitations and snapshot merging |
-| android | Android build and platform integrations |
-| web | Browser shell and SQLite/Drift worker assets |
-| test and tool | Flutter tests, preview tooling and Android smoke checks |
-| docs | User guides and screenshots |
+| `lib/app` | Theme, assets and shared interface components |
+| `lib/features` | Setup, navigation, planning, shopping, optional lists, household settings and backups |
+| `lib/data` | Drift-backed storage, workspace boundaries and backup data |
+| `lib/sync` | GitHub access, repository validation and merge logic |
+| `android` | Android build configuration and platform integrations |
+| `web` | Browser shell, SQLite module and Drift worker |
+| `test`, `tool` | Flutter tests, preview scripts and Android smoke tests |
+| `docs` | Guides and screenshots |
 
-The SQLite module and Drift worker in web come from [Drift 2.35.4](https://github.com/simolus3/drift/releases/tag/drift-2.35.4). Update them together when changing Drift.
+The SQLite module and Drift worker in `web` come from the same Drift release. Update them together. [Drift release assets](https://github.com/simolus3/drift/releases/tag/drift-2.35.4).
 
-## Android development releases
+## Test and publish an Android build
 
-The Android test workflow uses the repository’s signing secret to build an upgrade-compatible APK. Test a development build on the emulator before publishing. Keep code and releases in this private source repository. Use separate private repositories with fictional records for household sync testing.
+1. Increment the version and Android build number in `pubspec.yaml`. Run analysis and tests.
+2. Build with the repository’s development signing key. The **Android test APK** workflow reads `ANDROID_DEV_KEYSTORE_BASE64` from repository secrets and saves the APK as a workflow artifact.
+3. Check a clean install and an in-place update from the previous APK. The Android smoke workflow exercises the encrypted backup and restore flow on a disposable emulator.
+4. Attach the verified APK to a prerelease in the private source repository, tag the exact source revision, and record the user-visible changes in the release notes.
+
+## Sample data and screenshots
+
+Use an isolated app profile and fictional records when refreshing the guides. **More → Settings → Debug → Add dummy data** fills the personal workspace’s core sections. Optional lists can be populated through **More → Optional lists** and the normal add flows. The household screenshots use two fictional identities and a local GitHub API fixture. Keep live household records, account tokens and signing keys out of screenshots and commits.

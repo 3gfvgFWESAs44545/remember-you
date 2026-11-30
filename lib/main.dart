@@ -101,6 +101,8 @@ class _RememberYouAppState extends State<RememberYouApp> {
             repository: household,
             token: firstSyncToken,
             isOpen: () => mounted,
+            includeOptionalLists: true,
+            refreshMembership: true,
           );
           firstSyncedAt = DateTime.now();
         } catch (_) {

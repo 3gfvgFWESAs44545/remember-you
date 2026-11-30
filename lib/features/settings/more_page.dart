@@ -11,7 +11,7 @@ class MorePage extends StatefulWidget {
     required this.openPeople,
     required this.openGifts,
     required this.openLifeAdmin,
-    required this.openRecommendations,
+    required this.openList,
     required this.editOptionalLists,
     required this.openSettings,
   });
@@ -20,8 +20,8 @@ class MorePage extends StatefulWidget {
   final VoidCallback openPeople;
   final VoidCallback openGifts;
   final VoidCallback openLifeAdmin;
-  final VoidCallback openRecommendations;
-  final Future<void> Function(bool enabled) editOptionalLists;
+  final ValueChanged<OptionalList> openList;
+  final Future<void> Function(Set<OptionalList> enabled) editOptionalLists;
   final VoidCallback openSettings;
 
   @override
@@ -29,13 +29,13 @@ class MorePage extends StatefulWidget {
 }
 
 class _MorePageState extends State<MorePage> {
-  late var _optionalLists = widget.database.recommendationsEnabled();
+  late var _optionalLists = widget.database.readOptionalLists();
 
-  Future<void> _editLists(bool enabled) async {
+  Future<void> _editLists(Set<OptionalList> enabled) async {
     await widget.editOptionalLists(enabled);
     if (mounted) {
       setState(() {
-        _optionalLists = widget.database.recommendationsEnabled();
+        _optionalLists = widget.database.readOptionalLists();
       });
     }
   }
@@ -90,15 +90,21 @@ class _MorePageState extends State<MorePage> {
                 FutureBuilder(
                   future: _optionalLists,
                   builder: (context, snapshot) {
-                    final enabled = snapshot.data ?? false;
+                    final enabled = snapshot.data ?? const <OptionalList>{};
                     return _MenuGroup(
                       children: [
-                        if (enabled)
+                        for (final list in enabled)
                           _MenuDestination(
-                            icon: Icons.movie_outlined,
-                            title: 'Recommendations',
-                            subtitle: 'Ideas from friends',
-                            onTap: widget.openRecommendations,
+                            icon: switch (list) {
+                              OptionalList.recommendations =>
+                                Icons.movie_outlined,
+                              OptionalList.tasks => Icons.checklist_rounded,
+                              OptionalList.catchUp => Icons.groups_outlined,
+                              OptionalList.wishes => Icons.redeem_outlined,
+                            },
+                            title: list.label,
+                            subtitle: list.description,
+                            onTap: () => widget.openList(list),
                           ),
                         _MenuDestination(
                           icon: Icons.playlist_add_outlined,
@@ -112,7 +118,7 @@ class _MorePageState extends State<MorePage> {
                           TextButton(
                             onPressed: () => setState(() {
                               _optionalLists = widget.database
-                                  .recommendationsEnabled();
+                                  .readOptionalLists();
                             }),
                             child: const Text('Retry loading lists'),
                           ),
