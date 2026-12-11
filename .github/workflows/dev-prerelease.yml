@@ -1,0 +1,90 @@
+name: Publish dev build
+
+# Pushing a tag such as v0.1.0-dev.18 builds that commit's APK with the dev
+# signing key and publishes it as a GitHub pre-release, so the dev builds can
+# be updated from GitHub. Release notes come from docs/releases/<version>.md.
+on:
+  push:
+    tags: ['v*-dev.*']
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: dev-prerelease-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: "true"
+      DART_ANALYTICS_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check the tag matches the app version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match pubspec version $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "label=${version/-dev./ dev.}" >> "$GITHUB_OUTPUT"
+      - name: Set up Flutter and Android
+        shell: bash
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost /usr/local/.ghcup
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          git init "$RUNNER_TEMP/flutter"
+          git -C "$RUNNER_TEMP/flutter" fetch --depth 1 https://github.com/flutter/flutter.git refs/tags/3.50.0:refs/tags/3.50.0
+          git -C "$RUNNER_TEMP/flutter" checkout --detach 3.50.0
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = ab2912035e160d9cad6306df307576da6128ebdb
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          bash tool/install_android_ci_sdk.sh 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      - name: Test and build
+        env:
+          ANDROID_DEV_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEV_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_DEV_KEYSTORE_BASE64:-}" ]]; then
+            echo 'The ANDROID_DEV_KEYSTORE_BASE64 repository secret is required.'
+            exit 1
+          fi
+          umask 077
+          export ANDROID_DEV_KEYSTORE_PATH="$RUNNER_TEMP/remember-you-dev.keystore"
+          trap 'rm -f -- "$ANDROID_DEV_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_DEV_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_DEV_KEYSTORE_PATH"
+          unset ANDROID_DEV_KEYSTORE_BASE64
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub
+          flutter build apk --release --no-pub
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-signers.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: d50664eba0b9a2f77c523e2ef34c66e6541f600a18e6ae36e7f77dbe91201bee' "$RUNNER_TEMP/apk-signers.txt"
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          LABEL: ${{ steps.version.outputs.label }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/remember-you-$VERSION.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          notes="docs/releases/$VERSION.md"
+          [[ -f "$notes" ]] || { echo "Test build for Android." > "$RUNNER_TEMP/notes.md"; notes="$RUNNER_TEMP/notes.md"; }
+          gh release create "$GITHUB_REF_NAME" "$apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --prerelease \
+            --title "Remember You $LABEL" \
+            --notes-file "$notes"
+          # Releases made with this token don't start other workflows, so ask
+          # the clean-up workflow to keep only the newest dev builds.
+          gh workflow run dev-release-retention.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}" || true
