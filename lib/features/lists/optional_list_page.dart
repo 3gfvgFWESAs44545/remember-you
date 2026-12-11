@@ -33,12 +33,16 @@ class OptionalListPage extends StatefulWidget {
     required this.list,
     required this.onChanged,
     this.addOnOpen = false,
+    this.highlightRecordId,
   });
 
   final ShoppingDatabase database;
   final OptionalList list;
   final Future<void> Function() onChanged;
   final bool addOnOpen;
+
+  /// A task or catch-up opened from a phone reminder: scrolled to and marked.
+  final int? highlightRecordId;
 
   @override
   State<OptionalListPage> createState() => _OptionalListPageState();
@@ -50,6 +54,9 @@ class _OptionalListPageState extends State<OptionalListPage> {
   bool _saving = false;
   bool _filtered = false;
   _TaskFilter _taskFilter = _TaskFilter.all;
+  final _highlightKey = GlobalKey();
+  late int? _highlighted = widget.highlightRecordId;
+  Timer? _highlightTimer;
 
   RecordKind get _kind => switch (widget.list) {
     OptionalList.tasks => RecordKind.tasks,
@@ -72,6 +79,9 @@ class _OptionalListPageState extends State<OptionalListPage> {
     _updates = widget.database.sharedUpdates.listen((_) {
       if (mounted) _reload();
     });
+    if (_highlighted != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealHighlight());
+    }
     if (widget.addOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         try {
@@ -84,8 +94,31 @@ class _OptionalListPageState extends State<OptionalListPage> {
     }
   }
 
+  Future<void> _revealHighlight() async {
+    try {
+      await _data;
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _highlightKey.currentContext;
+      if (target == null || !mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.2,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+      _highlightTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted) setState(() => _highlighted = null);
+      });
+    });
+  }
+
   @override
   void dispose() {
+    _highlightTimer?.cancel();
     _updates?.cancel();
     super.dispose();
   }
@@ -333,10 +366,20 @@ class _OptionalListPageState extends State<OptionalListPage> {
       if (wish && (fields['notes'] ?? '').isNotEmpty) fields['notes']!,
     ];
     final footer = lines.isEmpty ? null : Text(lines.join('\n'));
+    final highlighted = record.id == _highlighted;
     return Card(
-      key: ValueKey(record.id),
+      key: highlighted ? _highlightKey : ValueKey(record.id),
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
+      shape: highlighted
+          ? RoundedRectangleBorder(
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.primary,
+                width: 2.5,
+              ),
+              borderRadius: cardRadius,
+            )
+          : null,
       child: Column(
         children: [
           Row(
@@ -494,6 +537,10 @@ class _OptionalListPageState extends State<OptionalListPage> {
         : <HouseholdRecord>[];
     final showFilter = filterLabel != null && data.records.isNotEmpty;
     return ListView(
+      // Lay out every card so a reminder's item can be scrolled into view.
+      scrollCacheExtent: widget.highlightRecordId == null
+          ? null
+          : const ScrollCacheExtent.pixels(100000),
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 108),
       children: [
         SectionBanner(

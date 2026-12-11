@@ -102,6 +102,8 @@ Save a movie, show, game, book, podcast or other recommendation and who sent it.
 
 Open **Settings → Notifications** and turn on **Phone reminders**. Allow notifications when Android asks. Choose a category or Life Admin type to adjust its lead times. The app schedules reminders for 9 am local time.
 
+Each reminder says what’s coming up and how close it is, such as “🎁 Sam’s birthday is in 2 weeks”, along with how many gifts are bought and what’s left on the plan. Tap a reminder to go straight to that birthday, occasion, Life Admin item, task or catch-up, rather than to Home. A task or catch-up opened this way is outlined so you can spot it in the list.
+
 To change one item, open its **Reminder schedule** and choose a custom schedule, the category schedule or no reminders. Completing a birthday or occasion plan cancels any remaining alerts for that occurrence. A recurring plan can alert again at its next date.
 
 <img src="screenshots/notifications.png" width="238" alt="Reminder lead times in notification settings">

@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/features/planning/planning_page.dart';
 import 'package:remember_you/features/planning/birthday_dates.dart';
+import 'package:remember_you/features/planning/reminder_messages.dart';
 import 'package:remember_you/features/planning/reminder_notifications.dart';
 import 'package:remember_you/features/planning/reminder_rules.dart';
 import 'package:remember_you/data/shopping_database.dart';
@@ -70,20 +71,31 @@ void main() {
     await reminders.refresh();
     expect(calls.where((c) => c.method == 'show'), isEmpty);
     final visit = calls.singleWhere((c) => c.method == 'zonedSchedule');
-    expect(visit.arguments['title'], 'Time to catch up');
+    expect(visit.arguments['title'], '👋 Time to catch up');
     expect(visit.arguments['body'], contains('Robin'));
+    final visitLink = decodeReminderLink(visit.arguments['payload'] as String);
+    expect(visitLink?.kind, RecordKind.catchUp);
+    expect(visitLink?.workspace, 'personal');
     await household.writeSetting(householdLoginKey, 'jordan');
     calls.clear();
     await reminders.refresh();
+    final assigned = calls.singleWhere((c) => c.method == 'show');
+    expect(assigned.arguments['title'], '📌 New task for you');
+    expect(assigned.arguments['body'], contains('Buy paint'));
+    final assignedLink = decodeReminderLink(
+      assigned.arguments['payload'] as String,
+    );
+    expect(assignedLink?.kind, RecordKind.tasks);
+    expect(assignedLink?.workspace, 'owner/shared-data');
     expect(
-      calls.singleWhere((c) => c.method == 'show').arguments['body'],
-      'Buy paint',
+      (await household.loadRecords(RecordKind.tasks)).single.id,
+      assignedLink?.recordId,
     );
     expect(
       calls
           .where((c) => c.method == 'zonedSchedule')
           .map((c) => c.arguments['title']),
-      contains('Task due'),
+      contains('✅ Due today: Buy paint'),
     );
     calls.clear();
     await reminders.refresh();
@@ -97,7 +109,7 @@ void main() {
     await reminders.refresh();
     expect(
       calls.singleWhere((c) => c.method == 'zonedSchedule').arguments['title'],
-      'Time to catch up',
+      '👋 Time to catch up',
     );
   });
 
@@ -245,7 +257,18 @@ void main() {
       final scheduled = calls.singleWhere(
         (call) => call.method == 'zonedSchedule',
       );
-      expect(scheduled.arguments['body'], 'Sample insurance');
+      expect(
+        scheduled.arguments['title'],
+        startsWith('📋 Sample insurance is due'),
+      );
+      final renewal = decodeReminderLink(
+        scheduled.arguments['payload'] as String,
+      );
+      expect(renewal?.kind, RecordKind.renewals);
+      expect(
+        renewal?.recordId,
+        (await database.loadRecords(RecordKind.renewals)).single.id,
+      );
       final reminderId = scheduled.arguments['id'] as int;
       active = [
         {'id': reminderId, 'channelId': 'remember_you_reminders'},
@@ -300,12 +323,16 @@ void main() {
       final both = ReminderNotifications(household, settingsDatabase: database);
       calls.clear();
       expect(await both.setEnabled(true), isTrue);
-      final bodies = calls
+      final titles = calls
           .where((call) => call.method == 'zonedSchedule')
-          .map((call) => call.arguments['body']);
+          .map((call) => call.arguments['title']);
       expect(
-        bodies,
-        unorderedEquals(['Sample insurance', 'Shared dinner', 'Shared dinner']),
+        titles,
+        unorderedEquals([
+          '📋 Sample insurance is due in a week',
+          '🗓️ Shared dinner is in a week',
+          '🗓️ Shared dinner is in 2 days',
+        ]),
       );
       expect(await household.readSetting('notifications'), isNull);
     },
