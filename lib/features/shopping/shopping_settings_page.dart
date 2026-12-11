@@ -174,7 +174,6 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
 
   Widget _aisleRow(int index) {
     final aisle = _aisles[index];
-    final preset = AislePreset.forName(aisle.name);
     final count = _counts[aisle.name.toLowerCase()] ?? 0;
     return Material(
       key: ValueKey(aisle.name.toLowerCase()),
@@ -198,19 +197,7 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
                 opacity: aisle.hidden ? .6 : 1,
                 child: Row(
                   children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: preset?.tint ?? AreaColour.lists.background,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Icon(
-                        preset?.icon ?? Icons.local_offer_outlined,
-                        size: 18,
-                        color: preset?.ink ?? AreaColour.lists.foreground,
-                      ),
-                    ),
+                    AisleTile(aisle.name, size: 32),
                     const SizedBox(width: 12),
                     Flexible(
                       child: Text(

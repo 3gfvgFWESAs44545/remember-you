@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../app/design.dart';
+import '../../app/ry_icons.dart';
 
 const lifeAdminPresets = <String, (String, IconData)>{
   'Car insurance': ('car-insurance', Icons.directions_car_outlined),
@@ -26,29 +26,6 @@ class LifeAdminArtwork extends StatelessWidget {
         .where((entry) => entry.key.toLowerCase() == title.trim().toLowerCase())
         .firstOrNull
         ?.value;
-    final fallback = ColoredBox(
-      color: const Color(0xffefe2f5),
-      child: Icon(
-        preset?.$2 ?? Icons.event_repeat_rounded,
-        color: plum,
-        size: size * .48,
-      ),
-    );
-    return SizedBox(
-      width: size,
-      height: size,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * .25),
-        child: preset == null
-            ? fallback
-            : Image.asset(
-                'assets/art/admin-${preset.$1}.jpg',
-                fit: BoxFit.cover,
-                alignment: const Alignment(.85, 0),
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => fallback,
-              ),
-      ),
-    );
+    return RyIconTile(preset?.$1 ?? 'admin-other', size: size);
   }
 }

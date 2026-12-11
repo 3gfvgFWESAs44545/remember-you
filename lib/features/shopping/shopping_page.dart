@@ -607,24 +607,11 @@ class _AisleHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final preset = AislePreset.forName(name);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
         children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: preset?.tint ?? AreaColour.lists.background,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(
-              preset?.icon ?? Icons.local_offer_outlined,
-              size: 18,
-              color: preset?.ink ?? AreaColour.lists.foreground,
-            ),
-          ),
+          AisleTile(name, size: 30),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -804,14 +791,7 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
     setState(() => _aisle.text = choice);
   }
 
-  Widget _aisleIcon(String name) {
-    final preset = AislePreset.forName(name);
-    return CircleAvatar(
-      backgroundColor: preset?.tint ?? AreaColour.lists.background,
-      foregroundColor: preset?.ink ?? AreaColour.lists.foreground,
-      child: Icon(preset?.icon ?? Icons.local_offer_outlined, size: 20),
-    );
-  }
+  Widget _aisleIcon(String name) => AisleTile(name);
 
   @override
   Widget build(BuildContext context) => PopScope(

@@ -3,6 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'debug_page.dart';
+import 'home_sections.dart';
+import '../../app/ry_icons.dart';
+import '../lists/task_editor_page.dart';
+import '../people/add_chooser.dart';
+import '../people/people_gifts.dart';
+import '../people/people_page.dart';
 
 import '../../app/design.dart';
 import '../../data/extra_tools.dart';
@@ -120,6 +126,36 @@ enum Area {
   };
 }
 
+/// A heading with a rule after it, between Home's time groups.
+class _SectionDivider extends StatelessWidget {
+  const _SectionDivider(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      child: Row(
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+              color: muted,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(child: Divider(height: 1)),
+        ],
+      ),
+    ),
+  );
+}
+
 typedef _Upcoming = ({
   Area area,
   String title,
@@ -187,6 +223,18 @@ class _HomePageState extends State<HomePage> {
     unawaited(_refreshNotifications());
     _reminderTaps = ReminderNotifications.taps.listen(_openReminder);
     unawaited(_openLaunchReminder());
+    unawaited(_addGiftTasks());
+  }
+
+  /// Adds this year's "Arrange and buy a gift" tasks once they are due.
+  Future<void> _addGiftTasks() async {
+    try {
+      if (await addDueGiftTasks(widget.database) > 0 && mounted) {
+        await _refreshNotifications();
+      }
+    } catch (_) {
+      // Gift tasks are added again next time Home opens.
+    }
   }
 
   @override
@@ -391,6 +439,21 @@ class _HomePageState extends State<HomePage> {
         database: widget.database,
         openList: (list) => _open(Area.forAppList(list)),
         openListSettings: _openListSettings,
+        openPeople: () => _openPeople(),
+        offTheBar: [
+          for (final (destination, area, colour) in [
+            (DockDestination.occasions, Area.occasions, AreaColour.occasions),
+            (DockDestination.people, Area.people, AreaColour.birthdays),
+            (DockDestination.gifts, Area.gifts, AreaColour.birthdays),
+          ])
+            if (!_dock.contains(destination))
+              (
+                label: destination.label,
+                icon: destination.icon,
+                colour: colour,
+                open: () => _open(area),
+              ),
+        ],
       ),
       _ => PlanningPage(
         database: widget.database,
@@ -533,7 +596,7 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     final options = [
       (Area.occasions, 'Occasion'),
-      (Area.people, 'Birthday'),
+      (Area.people, 'Birthday plan'),
       (Area.gifts, 'Gift idea'),
       if (enabled.contains(AppList.shopping)) (Area.shopping, 'Shopping item'),
       if (enabled.contains(AppList.tasks)) (Area.tasks, 'Task'),
@@ -543,63 +606,47 @@ class _HomePageState extends State<HomePage> {
       if (enabled.contains(AppList.recommendations))
         (Area.recommendations, 'Recommendation'),
     ];
-    final suggested = options
-        .where((option) => option.$1 == _sectionObserver.area)
-        .firstOrNull;
-    final area = await showModalBottomSheet<Area>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        Widget optionTile((Area, String) option) => ListTile(
-          leading: _AreaIcon(area: option.$1),
-          title: Text(option.$2),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => Navigator.pop(sheetContext, option.$1),
-        );
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text(
-                    'Jot something down',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        for (final option in options)
-                          if (option != suggested) optionTile(option),
-                      ],
-                    ),
-                  ),
-                ),
-                if (suggested != null) ...[
-                  const Divider(height: 20),
-                  Material(
-                    color: softSage,
-                    borderRadius: BorderRadius.circular(16),
-                    clipBehavior: Clip.antiAlias,
-                    child: optionTile(suggested),
-                  ),
-                ],
-              ],
+    final choice = await showAddChooser(
+      context,
+      showTask: enabled.contains(AppList.tasks),
+      others: [
+        (
+          key: 'person',
+          label: 'Person',
+          leading: const RyIconTile('section-people', size: 36),
+        ),
+        for (final option in options)
+          if (option.$1 != Area.gifts && option.$1 != Area.tasks)
+            (
+              key: option.$1.name,
+              label: option.$2,
+              leading: _AreaIcon(area: option.$1),
             ),
-          ),
-        );
-      },
+      ],
     );
-    if (area != null && mounted) {
-      _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
-      await _open(area, add: true);
+    if (choice == null || !mounted) return;
+    _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
+    switch (choice) {
+      case 'gift':
+        await _open(Area.gifts, add: true);
+      case 'task':
+        if (await editTask(context, widget.database) && mounted) {
+          await _refreshNotifications();
+        }
+      case 'person':
+        await _openPeople(add: true);
+      default:
+        await _open(Area.values.byName(choice), add: true);
     }
+  }
+
+  Future<void> _openPeople({bool add = false}) async {
+    await _sectionNavigator.currentState!.push<void>(
+      MaterialPageRoute(
+        builder: (_) => PeoplePage(database: widget.database, addOnOpen: add),
+      ),
+    );
+    if (mounted) _refreshHome(() => _upcoming = _loadUpcoming());
   }
 
   Future<void> _showBackups({bool startBackup = false}) async {
@@ -789,132 +836,70 @@ class _HomePageState extends State<HomePage> {
     final open = _syncing
         ? null
         : () => _open(item.area, recordId: item.recordId);
+    final isAdmin = item.area == Area.admin;
+    final summary = <String>[
+      if (isAdmin && item.nextStep != null) 'Next: ${item.nextStep}',
+      if (!isAdmin && giftCount != null) '$giftCount purchased',
+      if (!isAdmin && remaining != null) remaining,
+    ];
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
-      child: item.area != Area.admin
-          ? InkWell(
-              onTap: open,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      Positioned.fill(child: OccasionArtwork(art: art)),
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                art.color,
-                                art.color.withValues(alpha: .86),
-                                art.color.withValues(alpha: 0),
-                              ],
-                              stops: const [0, .39, .96],
-                            ),
-                          ),
-                        ),
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          child: Row(
+            children: [
+              isAdmin
+                  ? LifeAdminArtwork(title: item.title, size: 44)
+                  : OccasionArtwork(art: art, size: 44),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 138),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-                          child: FractionallySizedBox(
-                            widthFactor: .69,
-                            alignment: Alignment.centerLeft,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  art.icon,
-                                  color: const Color(0xffffdee4),
-                                  size: 22,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.title,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.12,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  timing,
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      timing,
+                      style: TextStyle(
+                        color: days < 0 ? coral : muted,
+                        fontWeight: days <= 1
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    for (final line in summary) ...[
+                      const SizedBox(height: 2),
+                      Text(line, style: const TextStyle(color: pine)),
+                    ],
+                    if (hasProgress) ...[
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: progress.completedFraction,
+                        semanticsLabel:
+                            'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
+                        borderRadius: BorderRadius.circular(8),
+                        minHeight: 6,
+                        backgroundColor: track,
+                        color: pine,
                       ),
                     ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 11, 14, 11),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                giftCount == null
-                                    ? remaining ?? 'Open ${item.title} plan'
-                                    : '$giftCount purchased',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (giftCount != null && remaining != null) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  remaining,
-                                  style: const TextStyle(color: pine),
-                                ),
-                              ],
-                              if (hasProgress) ...[
-                                const SizedBox(height: 8),
-                                LinearProgressIndicator(
-                                  value: progress.completedFraction,
-                                  semanticsLabel:
-                                      'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
-                                  borderRadius: BorderRadius.circular(8),
-                                  minHeight: 7,
-                                  backgroundColor: const Color(0xffeadbdc),
-                                  color: const Color(0xff568459),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right_rounded),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            )
-          : ListTile(
-              leading: LifeAdminArtwork(title: item.title, size: 44),
-              title: Text(
-                item.title,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                [
-                  timing,
-                  if (item.nextStep case final step?) 'Next: $step',
-                ].join(' · '),
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: open,
-            ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1000,15 +985,26 @@ class _HomePageState extends State<HomePage> {
                   ],
                 );
               }
+              final today = DateUtils.dateOnly(DateTime.now());
+              final rows = <Widget>[];
+              String? section;
+              for (final item in upcoming) {
+                final next = homeSectionFor(item.due, today);
+                if (next != section) {
+                  section = next;
+                  rows.add(_SectionDivider(next));
+                }
+                rows.add(_upcomingCard(item));
+              }
               return ListView.builder(
                 padding: padding,
-                itemCount: upcoming.length + 1,
+                itemCount: rows.length + 1,
                 itemBuilder: (context, index) => index == 0
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [header, ?_headsUp(upcoming)],
                       )
-                    : _upcomingCard(upcoming[index - 1]),
+                    : rows[index - 1],
               );
             },
           ),

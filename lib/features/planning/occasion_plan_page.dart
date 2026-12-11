@@ -430,16 +430,13 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
               children: [
                 FeatureBanner(
                   title: title,
-                  artwork: art == OccasionArt.christmas
-                      ? 'assets/art/christmas-plan.png'
-                      : art.assetPath,
+                  leading: OccasionArtwork(art: art, size: 52),
                   subtitle: date == null
                       ? ''
                       : MaterialLocalizations.of(context).formatFullDate(date),
                   icon: art.icon,
-                  background: art.color,
-                  foreground: bannerText,
-                  artColor: const Color(0xffffd8ba),
+                  background: porcelain,
+                  foreground: ink,
                   footer: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

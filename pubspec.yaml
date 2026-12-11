@@ -1,7 +1,7 @@
 name: remember_you
 description: An offline-first household organiser.
 publish_to: none
-version: 0.1.0-dev.17+17
+version: 0.1.0-dev.18+18
 
 environment:
   sdk: ^3.10.0
@@ -18,6 +18,7 @@ dependencies:
   timezone: ^0.11.0
   url_launcher: ^6.3.2
   web: ^1.1.2
+  path_drawing: ^1.0.1
 
 dev_dependencies:
   flutter_test:
@@ -28,7 +29,6 @@ flutter:
   assets:
     - assets/fonts/InstrumentSerif-OFL.txt
     - assets/fonts/PlusJakartaSans-OFL.txt
-    - assets/art/
     - assets/sounds/
   fonts:
     - family: Plus Jakarta Sans

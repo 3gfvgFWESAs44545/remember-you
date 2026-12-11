@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/ry_icons.dart';
 
 enum OccasionArt {
   christmas(Icons.park_rounded, Color(0xff4c263c), 'christmas'),
@@ -27,11 +28,9 @@ enum OccasionArt {
   final IconData icon;
   final Color color;
   final String? imageName;
-  String? get assetPath {
-    final name = imageName;
-    if (name == null) return null;
-    return this == christmas ? christmasArt : 'assets/art/$name.jpg';
-  }
+
+  /// The icon for this occasion in the notebook icon set.
+  String get iconKey => imageName ?? 'occasion-other';
 
   static OccasionArt forRecord(Map<String, String> fields) =>
       values.where((art) => art.name == fields['occasionArt']).firstOrNull ??
@@ -59,57 +58,11 @@ enum OccasionArt {
 }
 
 class OccasionArtwork extends StatelessWidget {
-  const OccasionArtwork({super.key, required this.art});
+  const OccasionArtwork({super.key, required this.art, this.size = 40});
 
   final OccasionArt art;
+  final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final image = art.assetPath;
-    if (image != null) {
-      return Image.asset(
-        image,
-        fit: BoxFit.cover,
-        alignment: art == OccasionArt.birthday
-            ? const Alignment(.65, -.63)
-            : const Alignment(.65, .35),
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => _illustration(),
-      );
-    }
-    return _illustration();
-  }
-
-  Widget _illustration() => LayoutBuilder(
-    builder: (context, constraints) {
-      final size = constraints.maxHeight.clamp(24.0, 128.0).toDouble();
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color.lerp(art.color, Colors.white, .52)!,
-              Color.lerp(art.color, const Color(0xffffe7d9), .84)!,
-            ],
-          ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Align(
-              alignment: const Alignment(.69, .10),
-              child: Icon(art.icon, size: size * .69, color: art.color),
-            ),
-            Align(
-              alignment: const Alignment(.94, -.66),
-              child: Icon(
-                Icons.auto_awesome,
-                size: size * .19,
-                color: art.color,
-              ),
-            ),
-          ],
-        ),
-      );
-    },
-  );
+  Widget build(BuildContext context) => RyIconTile(art.iconKey, size: size);
 }

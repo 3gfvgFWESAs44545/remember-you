@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../app/design.dart';
+import '../../app/ry_icons.dart';
 import '../../data/shopping_database.dart';
 
 enum AislePreset {
@@ -243,3 +245,30 @@ Future<void> saveTickedThisTrip(ShoppingDatabase database, Set<int> ids) =>
       shoppingTripKey,
       jsonEncode([for (final id in ids) '$id']),
     );
+
+/// An aisle's icon tile. Aisles someone named themselves get a price tag.
+class AisleTile extends StatelessWidget {
+  const AisleTile(this.name, {super.key, this.size = 40});
+
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final preset = AislePreset.forName(name);
+    if (preset != null) return RyIconTile(preset.art, size: size);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AreaColour.lists.background,
+        borderRadius: BorderRadius.circular(size * .3),
+      ),
+      child: Icon(
+        Icons.local_offer_outlined,
+        size: size * .55,
+        color: AreaColour.lists.foreground,
+      ),
+    );
+  }
+}

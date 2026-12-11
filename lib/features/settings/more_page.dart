@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/ry_icons.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
@@ -30,11 +31,23 @@ class ListsPage extends StatefulWidget {
     required this.database,
     required this.openList,
     required this.openListSettings,
+    this.openPeople,
+    this.offTheBar = const [],
   });
+
+  /// Opens People: everyone you buy for, with their occasions.
+  final VoidCallback? openPeople;
 
   final ShoppingDatabase database;
   final ValueChanged<AppList> openList;
   final ValueChanged<AppList> openListSettings;
+
+  /// Parts of the notebook that aren't pinned to the bottom bar, so they can
+  /// still be reached from here.
+  final List<
+    ({String label, IconData icon, AreaColour colour, VoidCallback open})
+  >
+  offTheBar;
 
   @override
   State<ListsPage> createState() => _ListsPageState();
@@ -151,6 +164,22 @@ class _ListsPageState extends State<ListsPage> {
                     ],
                   ),
                   const SizedBox(height: 18),
+                  if (widget.openPeople case final openPeople?) ...[
+                    SettingsGroup(
+                      children: [
+                        ListTile(
+                          leading: const RyIconTile('section-people'),
+                          title: const Text('People'),
+                          subtitle: const Text(
+                            'Everyone you buy for and celebrate',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: openPeople,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (snapshot.hasError)
                     OutlinedButton(
                       onPressed: () => setState(() {
@@ -184,6 +213,24 @@ class _ListsPageState extends State<ListsPage> {
                             ),
                       ],
                     ),
+                  if (widget.offTheBar.isNotEmpty) ...[
+                    const SettingsLabel('Not on your bottom bar'),
+                    SettingsGroup(
+                      children: [
+                        for (final area in widget.offTheBar)
+                          ListTile(
+                            leading: AreaTile(
+                              icon: area.icon,
+                              colour: area.colour,
+                              size: 36,
+                            ),
+                            title: Text(area.label),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: area.open,
+                          ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),

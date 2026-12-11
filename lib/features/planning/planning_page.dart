@@ -18,6 +18,7 @@ import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
 import 'occasion_plan_page.dart';
 import 'birthday_dates.dart';
+import '../../app/ry_icons.dart';
 import 'birthday_settings_page.dart';
 
 export '../../data/occasion_calendar.dart' show dateValue;
@@ -492,8 +493,13 @@ class _PlanningPageState extends State<PlanningPage> {
                     widget.kind,
                     fields,
                   ),
+            canDelete: record != null && widget.kind == RecordKind.gifts,
           );
     if (values == null || !mounted) return;
+    if (values['__delete'] == 'yes' && record != null) {
+      await _delete(record);
+      return;
+    }
     await _change(
       () => widget.database.transaction(() async {
         if (widget.kind == RecordKind.gifts) {
@@ -626,15 +632,9 @@ class _PlanningPageState extends State<PlanningPage> {
                       Card(
                         clipBehavior: Clip.antiAlias,
                         child: ListTile(
-                          leading: SizedBox(
-                            width: 64,
-                            height: 42,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: OccasionArtwork(
-                                art: OccasionArt.forTitle(title),
-                              ),
-                            ),
+                          leading: OccasionArtwork(
+                            art: OccasionArt.forTitle(title),
+                            size: 44,
                           ),
                           title: Text(title),
                           subtitle: Text(
@@ -665,6 +665,7 @@ class _PlanningPageState extends State<PlanningPage> {
     List<Field> fields,
     Map<String, String> values, {
     Future<List<int>> Function(Map<String, String>)? schedule,
+    bool canDelete = false,
   }) async {
     final kinds = fields.map((field) => field.relation).nonNulls.toSet();
     final linked = <RecordKind, List<HouseholdRecord>>{};
@@ -692,6 +693,7 @@ class _PlanningPageState extends State<PlanningPage> {
         linked: linked,
         household: widget.database.sharedShopping,
         schedule: schedule,
+        canDelete: canDelete,
       ),
     );
   }
@@ -1601,6 +1603,22 @@ class _PlanningPageState extends State<PlanningPage> {
         : widget.kind == RecordKind.people
         ? _birthdayLine(values)
         : _subtitle(context, values);
+    if (gift) {
+      return ListTile(
+        key: ValueKey('gift-${record.id}'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: const RyIconTile('section-gifts'),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text(
+          [
+            if (subtitle.isNotEmpty) subtitle,
+            shared ? 'Household' : 'Private surprise',
+          ].join('\n'),
+        ),
+        trailing: const Icon(Icons.edit_outlined, size: 20),
+        onTap: _saving ? null : () => _edit(record),
+      );
+    }
     return ExpansionTile(
       key: PageStorageKey(record.id),
       initiallyExpanded: widget.openPersonId == record.id,
@@ -2262,6 +2280,9 @@ enum _OccasionFilter {
   };
 }
 
+/// What an editor returns when someone taps Delete.
+const deleteRequest = <String, String>{'__delete': 'yes'};
+
 class _RecordEditor extends StatefulWidget {
   const _RecordEditor({
     required this.title,
@@ -2270,8 +2291,11 @@ class _RecordEditor extends StatefulWidget {
     required this.linked,
     required this.household,
     this.schedule,
+    this.canDelete = false,
   });
 
+  /// Shows Delete, which closes the editor with [deleteRequest].
+  final bool canDelete;
   final String title;
   final List<Field> fields;
   final Map<String, String> initial;
@@ -2502,6 +2526,12 @@ class _RecordEditorState extends State<_RecordEditor> {
       ),
     ),
     actions: [
+      if (widget.canDelete)
+        TextButton(
+          onPressed: () => Navigator.pop(context, deleteRequest),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xffb42318)),
+          child: const Text('Delete'),
+        ),
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
