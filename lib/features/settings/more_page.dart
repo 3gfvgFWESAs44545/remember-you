@@ -214,7 +214,7 @@ class _ListsPageState extends State<ListsPage> {
                       ],
                     ),
                   if (widget.offTheBar.isNotEmpty) ...[
-                    const SettingsLabel('Not on your bottom bar'),
+                    const SettingsLabel('Everything else'),
                     SettingsGroup(
                       children: [
                         for (final area in widget.offTheBar)
@@ -383,37 +383,35 @@ class _ListsSettingsPageState extends State<ListsSettingsPage> {
               SettingsGroup(
                 children: [
                   for (final list in AppList.values)
-                    SwitchListTile(
-                      secondary: AreaTile(
+                    ListTile(
+                      leading: AreaTile(
                         icon: appListIcon(list),
                         colour: appListColour(list),
                         size: 36,
                       ),
                       title: Text(list.label),
                       subtitle: Text(list.description),
-                      value: enabled.contains(list),
-                      onChanged: _saving ? null : (on) => _toggle(list, on),
-                    ),
-                ],
-              ),
-              const SettingsLabel('Each list’s own settings'),
-              SettingsGroup(
-                children: [
-                  for (final list in AppList.values)
-                    if (enabled.contains(list))
-                      ListTile(
-                        title: Text(list.label),
-                        subtitle: Text(switch (list) {
-                          AppList.shopping => 'Aisles, view, sounds',
-                          AppList.tasks => 'Repeats, defaults',
-                          AppList.lifeAdmin => 'Types, steps, warnings',
-                          AppList.catchUp => 'Intervals, nudges',
-                          AppList.wishes => 'Sharing',
-                          AppList.recommendations => 'Categories',
-                        }),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => widget.openListSettings(list),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Recommendations has no settings of its own.
+                          if (list != AppList.recommendations)
+                            IconButton(
+                              tooltip: '${list.label} settings',
+                              icon: const Icon(Icons.settings_outlined),
+                              onPressed: enabled.contains(list)
+                                  ? () => widget.openListSettings(list)
+                                  : null,
+                            ),
+                          Switch(
+                            value: enabled.contains(list),
+                            onChanged: _saving
+                                ? null
+                                : (on) => _toggle(list, on),
+                          ),
+                        ],
                       ),
+                    ),
                 ],
               ),
             ],
