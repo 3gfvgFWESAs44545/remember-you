@@ -11,6 +11,7 @@ import '../../data/occasion_calendar.dart';
 import '../../data/optional_list_dates.dart';
 import '../../data/shopping_database.dart';
 import '../../data/task_repeat.dart';
+import 'list_settings_page.dart';
 import 'task_settings_page.dart';
 
 typedef _ListData = ({
@@ -19,6 +20,8 @@ typedef _ListData = ({
   List<String> members,
   String login,
   TaskPreferences? tasks,
+  int catchUpDays,
+  bool shareWishes,
 });
 
 enum _TaskFilter { all, today, repeating, mine }
@@ -115,6 +118,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
       tasks: widget.list == OptionalList.tasks
           ? await loadTaskPreferences(db)
           : null,
+      catchUpDays: await loadCatchUpDefaultDays(db),
+      shareWishes: await loadWishesShareByDefault(db),
     );
   }
 
@@ -125,6 +130,10 @@ class _OptionalListPageState extends State<OptionalListPage> {
   Future<void> _openSettings() async {
     final page = switch (widget.list) {
       OptionalList.tasks => TaskSettingsPage(database: widget.database),
+      OptionalList.catchUp || OptionalList.wishes => ListSettingsPage(
+        database: widget.database,
+        list: widget.list,
+      ),
       _ => null,
     };
     if (page == null) return;
@@ -496,10 +505,17 @@ class _OptionalListPageState extends State<OptionalListPage> {
             _ => SectionArtwork.gifts,
           },
           actions: [
-            if (widget.list == OptionalList.tasks)
+            if (switch (widget.list) {
+                  OptionalList.tasks =>
+                    'Task list settings: repeats, done tasks, defaults',
+                  OptionalList.catchUp => 'Catch Up settings: how often',
+                  OptionalList.wishes => 'Wish List settings: sharing',
+                  OptionalList.recommendations => null,
+                }
+                case final tooltip?)
               CircleIconButton(
                 icon: Icons.settings_outlined,
-                tooltip: 'Task list settings: repeats, done tasks, defaults',
+                tooltip: tooltip,
                 onPressed: _saving ? null : _openSettings,
               ),
           ],
@@ -646,7 +662,7 @@ class _ListEditorState extends State<_ListEditor> {
   late final _link = TextEditingController(text: _fields['link']);
   late final _notes = TextEditingController(text: _fields['notes']);
   late final _days = TextEditingController(
-    text: _fields['remindAfterDays'] ?? '30',
+    text: _fields['remindAfterDays'] ?? '${widget.data.catchUpDays}',
   );
   late int? _person = int.tryParse(_fields['personId'] ?? '');
   late String? _assignee =
@@ -662,7 +678,9 @@ class _ListEditorState extends State<_ListEditor> {
   );
   late DateTime? _date = DateTime.tryParse(_fields['date'] ?? '');
   DateTime? _firstVisit;
-  late bool _shared = _fields['visibility'] == 'Household';
+  late bool _shared = widget.record == null
+      ? widget.household && widget.data.shareWishes
+      : _fields['visibility'] == 'Household';
 
   @override
   void dispose() {
