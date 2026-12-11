@@ -66,13 +66,14 @@ def launch():
 
 
 def open_shopping():
+    tap("Lists")
     tap("Shopping")
-    visible_node("Quick add")
+    visible_node("Shopping settings: aisles, view, sounds")
 
 
 def verify_scheduled_backup():
     adb("shell", "mkdir", "-p", BACKUP_FOLDER)
-    for label in ("More", "Settings", "Sync & backup", "Backup and restore", "Scheduled backups", "Every day"):
+    for label in ("Home", "Settings", "Sync & backup", "Backup and restore", "Scheduled backups", "Every day"):
         tap(label)
     for index in range(2):
         tap("Backup password", edit_index=index)
@@ -113,7 +114,7 @@ def verify_restore(backup):
     for label in ("Get started", "Just for me", "Next", "Christmas", "Next", "Go to my home"):
         tap(label)
     visible_node("Nothing coming up yet")
-    for label in ("More", "Settings", "Sync & backup", "Backup and restore", "Restore from a backup"):
+    for label in ("Settings", "Sync & backup", "Backup and restore", "Restore from a backup"):
         tap(label)
     # The file picker can reopen in the backup folder or show it in Recents.
     try:
@@ -164,14 +165,15 @@ def main():
     visible_node("7 things left to do")
 
     open_shopping()
-    tap("Quick add")
-    tap("Shopping list item")
+    tap("Jot something down")
+    tap("Shopping item")
     visible_node("Add shopping item")
     tap("Item", edit_index=0)
     adb("shell", "input", "text", "BackupSmokeBread")
     tap("Add new item")
+    # Aisles are picked from the list in Shopping settings, not typed.
     tap("Aisle", edit_index=1)
-    adb("shell", "input", "text", "Bakery")
+    tap("Bakery")
     tap("Add")
     visible_node("BackupSmokeBread")
 

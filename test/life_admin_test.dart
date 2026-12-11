@@ -40,7 +40,7 @@ void main() {
     );
     expect(find.text('DUE SOON'), findsOneWidget);
     expect(
-      find.byTooltip('Life Admin settings: warnings, steps, costs'),
+      find.byTooltip('Life Admin settings: types, reminders, costs'),
       findsOneWidget,
     );
     await tester.tap(find.text('Car insurance'));

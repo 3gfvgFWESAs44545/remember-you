@@ -31,7 +31,9 @@ class ListFilterButton<T> extends StatelessWidget {
           side: BorderSide(color: rule),
         ),
         style: IconButton.styleFrom(
-          backgroundColor: filtered ? sage : softSage,
+          backgroundColor: filtered
+              ? Theme.of(context).colorScheme.primary
+              : Theme.of(context).colorScheme.primaryContainer,
           foregroundColor: filtered ? warmWhite : pine,
           fixedSize: const Size.square(40),
           shape: const CircleBorder(),

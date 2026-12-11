@@ -385,6 +385,10 @@ class AppSettingsPage extends StatelessWidget {
     required this.openWorkspace,
     required this.openNotifications,
     required this.editDock,
+    this.openOccasionSettings,
+    this.openBirthdaySettings,
+    this.openListsSettings,
+    this.openLook,
     this.openDebug,
   });
 
@@ -393,131 +397,136 @@ class AppSettingsPage extends StatelessWidget {
   final VoidCallback openWorkspace;
   final VoidCallback openNotifications;
   final VoidCallback editDock;
+  final VoidCallback? openOccasionSettings;
+  final VoidCallback? openBirthdaySettings;
+  final VoidCallback? openListsSettings;
+  final VoidCallback? openLook;
   final VoidCallback? openDebug;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Settings')),
-    body: LandscapeBackdrop(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 105),
-            children: [
-              _sectionLabel('Workspace'),
-              _MenuGroup(
-                children: [
-                  _MenuDestination(
-                    icon: Icons.sync_rounded,
-                    title: 'Sync & backup',
-                    subtitle: household
-                        ? 'GitHub status and manual sync'
-                        : 'Backup status, schedules and restore',
-                    onTap: openSync,
-                  ),
-                  _MenuDestination(
-                    icon: household
-                        ? Icons.groups_outlined
-                        : Icons.person_outline,
-                    title: household ? 'Household settings' : 'Personal mode',
-                    subtitle: household
-                        ? 'Members, invitations and access'
-                        : 'Open or set up a shared household',
-                    onTap: openWorkspace,
-                  ),
-                ],
+  Widget build(BuildContext context) => SettingsScaffold(
+    title: 'Settings',
+    children: [
+      if (openOccasionSettings != null ||
+          openBirthdaySettings != null ||
+          openListsSettings != null) ...[
+        const SettingsLabel('Each part of the notebook'),
+        SettingsGroup(
+          children: [
+            if (openOccasionSettings case final open?)
+              _SettingsRow(
+                icon: Icons.celebration_outlined,
+                colour: AreaColour.occasions,
+                title: 'Occasions',
+                subtitle: 'Reminders',
+                onTap: open,
               ),
-              const SizedBox(height: 22),
-              _sectionLabel('Preferences'),
-              _MenuGroup(
-                children: [
-                  _MenuDestination(
-                    icon: Icons.notifications_outlined,
-                    title: 'Notifications',
-                    subtitle: 'Reminder schedules',
-                    onTap: openNotifications,
-                  ),
-                  _MenuDestination(
-                    icon: Icons.space_dashboard_outlined,
-                    title: 'Bottom navigation',
-                    subtitle: 'Choose and rearrange your tabs',
-                    onTap: editDock,
-                  ),
-                ],
+            if (openBirthdaySettings case final open?)
+              _SettingsRow(
+                icon: Icons.cake_outlined,
+                colour: AreaColour.birthdays,
+                title: 'Birthdays',
+                subtitle: 'Reminders, ages',
+                onTap: open,
               ),
-              if (openDebug != null) ...[
-                const SizedBox(height: 22),
-                _sectionLabel('Developer tools'),
-                _MenuGroup(
-                  children: [
-                    _MenuDestination(
-                      icon: Icons.bug_report_outlined,
-                      title: 'Debug',
-                      subtitle: 'Sample data and notification tests',
-                      onTap: openDebug,
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
+            if (openListsSettings case final open?)
+              _SettingsRow(
+                icon: Icons.checklist_rounded,
+                colour: AreaColour.lists,
+                title: 'Lists',
+                subtitle: 'Which lists you use, and each list’s settings',
+                onTap: open,
+              ),
+          ],
         ),
-      ),
-    ),
-  );
-}
-
-Widget _sectionLabel(String label) => Padding(
-  padding: const EdgeInsets.only(left: 3, bottom: 8),
-  child: Text(
-    label,
-    style: pageHeading.copyWith(fontSize: 20, letterSpacing: -.4),
-  ),
-);
-
-class _MenuGroup extends StatelessWidget {
-  const _MenuGroup({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      children: [
-        for (final (index, child) in children.indexed) ...[
-          if (index != 0) const Divider(height: 1, indent: 66, endIndent: 14),
-          child,
-        ],
       ],
-    ),
+      const SettingsLabel('App'),
+      SettingsGroup(
+        children: [
+          _SettingsRow(
+            icon: Icons.notifications_outlined,
+            colour: AreaColour.ink,
+            title: 'Notifications',
+            subtitle: 'On or off, and reminder times',
+            onTap: openNotifications,
+          ),
+          _SettingsRow(
+            icon: Icons.space_dashboard_outlined,
+            colour: AreaColour.ink,
+            title: 'Bottom bar',
+            subtitle: 'Choose and rearrange your tabs',
+            onTap: editDock,
+          ),
+          if (openLook case final open?)
+            _SettingsRow(
+              icon: Icons.palette_outlined,
+              colour: AreaColour.ink,
+              title: 'Look',
+              subtitle: 'App icon, accent colour',
+              onTap: open,
+            ),
+        ],
+      ),
+      const SettingsLabel('Your data'),
+      SettingsGroup(
+        children: [
+          _SettingsRow(
+            icon: Icons.cloud_outlined,
+            colour: AreaColour.ink,
+            title: 'Sync & backup',
+            subtitle: household
+                ? 'GitHub status and manual sync'
+                : 'Backup status, schedules and restore',
+            onTap: openSync,
+          ),
+          _SettingsRow(
+            icon: household ? Icons.home_outlined : Icons.person_outline,
+            colour: AreaColour.ink,
+            title: household ? 'Household' : 'Personal mode',
+            subtitle: household
+                ? 'Members, invitations and access'
+                : 'Open or set up a shared household',
+            onTap: openWorkspace,
+          ),
+        ],
+      ),
+      if (openDebug case final open?) ...[
+        const SettingsLabel('Help'),
+        SettingsGroup(
+          children: [
+            _SettingsRow(
+              icon: Icons.bug_report_outlined,
+              colour: AreaColour.admin,
+              title: 'Debug tools',
+              subtitle: 'Sample data and notification tests',
+              onTap: open,
+            ),
+          ],
+        ),
+      ],
+    ],
   );
 }
 
-class _MenuDestination extends StatelessWidget {
-  const _MenuDestination({
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
     required this.icon,
+    required this.colour,
     required this.title,
     required this.subtitle,
     required this.onTap,
   });
 
   final IconData icon;
+  final AreaColour colour;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: CircleAvatar(
-      radius: 19,
-      backgroundColor: softSage,
-      foregroundColor: pine,
-      child: Icon(icon, size: 20),
-    ),
-    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+    leading: AreaTile(icon: icon, colour: colour, size: 36),
+    title: Text(title),
     subtitle: Text(subtitle),
     trailing: const Icon(Icons.chevron_right_rounded),
     onTap: onTap,

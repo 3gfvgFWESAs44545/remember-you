@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import 'app/app_look.dart';
 import 'app/design.dart';
 import 'data/shopping_database.dart';
 import 'data/workspace_setup.dart';
@@ -20,6 +22,16 @@ typedef _Startup = ({
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    for (final (font, file) in [
+      ('Plus Jakarta Sans', 'PlusJakartaSans-OFL.txt'),
+      ('Instrument Serif', 'InstrumentSerif-OFL.txt'),
+    ]) {
+      yield LicenseEntryWithLineBreaks([
+        font,
+      ], await rootBundle.loadString('assets/fonts/$file'));
+    }
+  });
   runApp(const RememberYouApp());
 }
 
@@ -56,6 +68,7 @@ class _RememberYouAppState extends State<RememberYouApp> {
   Future<_Startup> _loadOnboarding() async {
     try {
       await _database.initialize();
+      appLook.value = await loadAppLook(_database);
       final household = await _database.readSetting('activeHousehold');
       return (
         personal: await _database.readSetting('mode') == 'personal',
@@ -180,10 +193,15 @@ class _RememberYouAppState extends State<RememberYouApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: appLook,
+    builder: (context, look, _) => _app(context, look),
+  );
+
+  Widget _app(BuildContext context, AppLook look) => MaterialApp(
     title: 'Remember You',
     debugShowCheckedModeBanner: false,
-    theme: rememberYouTheme(),
+    theme: rememberYouTheme(look.effectiveAccent),
     home: FutureBuilder<_Startup>(
       future: _startup,
       builder: (_, snapshot) {

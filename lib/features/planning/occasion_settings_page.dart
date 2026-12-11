@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+
+import '../../app/design.dart';
+import '../../data/shopping_database.dart';
+import 'birthday_settings_page.dart';
+import 'notification_settings_page.dart';
+import 'reminder_rules.dart';
+
+/// Settings that belong to the Occasions area.
+class OccasionSettingsPage extends StatefulWidget {
+  const OccasionSettingsPage({
+    super.key,
+    required this.reminderPreferences,
+    this.onChanged,
+  });
+
+  /// Reminder lead times live with the device's notification settings.
+  final ShoppingDatabase reminderPreferences;
+  final Future<void> Function()? onChanged;
+
+  @override
+  State<OccasionSettingsPage> createState() => _OccasionSettingsPageState();
+}
+
+class _OccasionSettingsPageState extends State<OccasionSettingsPage> {
+  late var _stages = _load();
+
+  Future<List<int>> _load() async =>
+      parseReminderStages(
+        await widget.reminderPreferences.readSetting(
+          'reminderStages.occasions',
+        ),
+      ) ??
+      defaultReminderStages;
+
+  Future<void> _edit(List<int> current) async {
+    final selected = await showReminderStagesEditor(
+      context,
+      title: 'Occasion reminders',
+      initial: current,
+      inheritLabel: 'Use the default',
+    );
+    if (selected == null || !mounted) return;
+    try {
+      await widget.reminderPreferences.writeSetting(
+        'reminderStages.occasions',
+        selected,
+      );
+      await widget.onChanged?.call();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save occasion settings.')),
+        );
+      }
+    }
+    if (mounted) {
+      setState(() {
+        _stages = _load();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SettingsScaffold(
+    title: 'Occasion settings',
+    children: [
+      FutureBuilder(
+        future: _stages,
+        builder: (context, snapshot) {
+          final stages = snapshot.data;
+          if (stages == null) return const LinearProgressIndicator();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SettingsLabel('Reminders'),
+              SettingsGroup(
+                children: [
+                  ListTile(
+                    title: const Text('Remind me'),
+                    subtitle: Text(reminderStagesLabel(stages)),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _edit(stages),
+                  ),
+                ],
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text(
+                  'Each occasion keeps its own checklist. Open an occasion to '
+                  'add or tick off steps.',
+                  style: TextStyle(color: muted),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
+}

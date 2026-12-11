@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_look.dart';
+
 // Notebook palette: warm paper ground, ink text, one accent and a colour per area.
 const ink = Color(0xff1e2433);
 const muted = Color(0xff596074);
@@ -112,7 +114,9 @@ class LandscapeBackdrop extends StatelessWidget {
   );
 }
 
-ThemeData rememberYouTheme() {
+ThemeData rememberYouTheme([AccentColour choice = AccentColour.ink]) {
+  final accent = choice.colour;
+  final accentSoft = choice.soft;
   final colors = ColorScheme.fromSeed(
     seedColor: accent,
     primary: accent,
@@ -124,8 +128,9 @@ ThemeData rememberYouTheme() {
     surface: porcelain,
     onSurface: ink,
     onSurfaceVariant: muted,
-    outline: Color(0xffa3a8b5),
+    outline: const Color(0xffa3a8b5),
     outlineVariant: rule,
+    tertiaryContainer: choice.highlight,
   );
   const buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(14)),
@@ -230,18 +235,18 @@ ThemeData rememberYouTheme() {
       backgroundColor: paper,
       surfaceTintColor: Colors.transparent,
     ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: accent,
       foregroundColor: warmWhite,
       elevation: 2,
-      shape: RoundedRectangleBorder(
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(18)),
       ),
     ),
-    inputDecorationTheme: const InputDecorationTheme(
+    inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: porcelain,
-      contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
       border: _fieldBorder,
       enabledBorder: _fieldBorder,
       focusedBorder: OutlineInputBorder(
@@ -249,7 +254,7 @@ ThemeData rememberYouTheme() {
         borderSide: BorderSide(color: accent, width: 1.6),
       ),
       floatingLabelStyle: TextStyle(color: accent, fontWeight: FontWeight.w600),
-      hintStyle: TextStyle(color: muted),
+      hintStyle: const TextStyle(color: muted),
     ),
   );
 }
@@ -265,7 +270,9 @@ class Highlighted extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     header: true,
     child: CustomPaint(
-      painter: const _HighlightPainter(),
+      painter: _HighlightPainter(
+        Theme.of(context).colorScheme.tertiaryContainer,
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Text(text, style: style),
@@ -275,18 +282,21 @@ class Highlighted extends StatelessWidget {
 }
 
 class _HighlightPainter extends CustomPainter {
-  const _HighlightPainter();
+  const _HighlightPainter(this.colour);
+
+  final Color colour;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Rect.fromLTRB(0, size.height * .58, size.width, size.height * .92),
-      Paint()..color = highlight,
+      Paint()..color = colour,
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_HighlightPainter oldDelegate) =>
+      oldDelegate.colour != colour;
 }
 
 /// The heading at the top of an area: a small line above a highlighted title.

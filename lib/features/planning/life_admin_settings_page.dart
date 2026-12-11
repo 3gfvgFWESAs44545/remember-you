@@ -189,9 +189,7 @@ class _LifeAdminSettingsPageState extends State<LifeAdminSettingsPage> {
                   ),
                   SwitchListTile(
                     title: const Text('Show on Home'),
-                    subtitle: const Text(
-                      'What’s coming up and what to do next',
-                    ),
+                    subtitle: const Text('Alongside occasions and birthdays'),
                     value: settings.onHome,
                     onChanged: _saving
                         ? null
@@ -202,6 +200,11 @@ class _LifeAdminSettingsPageState extends State<LifeAdminSettingsPage> {
                             ),
                           ),
                   ),
+                ],
+              ),
+              const SettingsLabel('Money'),
+              SettingsGroup(
+                children: [
                   SwitchListTile(
                     title: const Text('Show costs'),
                     subtitle: const Text('And a total for the year'),
@@ -217,7 +220,7 @@ class _LifeAdminSettingsPageState extends State<LifeAdminSettingsPage> {
                   ),
                 ],
               ),
-              const SettingsLabel('Steps for each type'),
+              const SettingsLabel('Renewal types you use'),
               SettingsGroup(
                 children: [
                   for (final MapEntry(key: title, value: steps)

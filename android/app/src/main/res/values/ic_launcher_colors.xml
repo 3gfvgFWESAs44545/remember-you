@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_highlighter_background">#FBE38A</color>
+    <color name="ic_launcher_ink_background">#2F4BB8</color>
+    <color name="ic_launcher_night_background">#1E2433</color>
+    <color name="ic_launcher_blush_background">#FADDE8</color>
+    <color name="ic_launcher_coral_background">#C4553C</color>
+    <color name="ic_launcher_washi_background">#21786A</color>
+    <color name="ic_launcher_paper_background">#F7F5F0</color>
+    <color name="ic_launcher_lavender_background">#E3E0F7</color>
+</resources>

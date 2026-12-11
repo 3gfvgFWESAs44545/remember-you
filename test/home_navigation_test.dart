@@ -81,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final destination in [
       find.byTooltip('Settings'),
-      find.text('Bottom navigation'),
+      find.text('Bottom bar'),
     ]) {
       await tester.tap(destination);
       await tester.pumpAndSettle();

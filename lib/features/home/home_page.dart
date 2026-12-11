@@ -15,7 +15,10 @@ import '../planning/planning_page.dart';
 import '../planning/occasion_plan_page.dart';
 import '../planning/occasion_art.dart';
 import '../planning/life_admin_artwork.dart';
+import '../planning/birthday_settings_page.dart';
 import '../planning/life_admin_settings_page.dart';
+import '../planning/occasion_settings_page.dart';
+import '../settings/look_settings_page.dart';
 import '../planning/life_admin_steps.dart';
 import '../planning/reminder_notifications.dart';
 import '../planning/notification_settings_page.dart';
@@ -246,7 +249,9 @@ class _HomePageState extends State<HomePage> {
     final upcoming = <_Upcoming>[];
     final today = DateUtils.dateOnly(DateTime.now());
     final showLifeAdmin =
-        (await widget.database.readEnabledLists()).contains(AppList.lifeAdmin) &&
+        (await widget.database.readEnabledLists()).contains(
+          AppList.lifeAdmin,
+        ) &&
         await widget.database.readSetting(lifeAdminOnHomeKey) != 'no';
     for (final person in records[2]) {
       final due = birthdayPlanDate(person, today);
@@ -616,6 +621,10 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _pushSettings(Widget page) => _sectionNavigator.currentState!.push<void>(
+    MaterialPageRoute(builder: (_) => page),
+  );
+
   void _showAppSettings() => _sectionNavigator.currentState!.push<void>(
     MaterialPageRoute(
       builder: (_) => AppSettingsPage(
@@ -624,6 +633,28 @@ class _HomePageState extends State<HomePage> {
         openWorkspace: _showWorkspaceSettings,
         openNotifications: _notificationSettings,
         editDock: _editDock,
+        openOccasionSettings: () => _pushSettings(
+          OccasionSettingsPage(
+            reminderPreferences: _notifications.settingsDatabase,
+            onChanged: _refreshNotifications,
+          ),
+        ),
+        openBirthdaySettings: () => _pushSettings(
+          BirthdaySettingsPage(
+            database: widget.database,
+            reminderPreferences: _notifications.settingsDatabase,
+            onChanged: _refreshNotifications,
+          ),
+        ),
+        openListsSettings: () => _pushSettings(
+          ListsSettingsPage(
+            database: widget.database,
+            openListSettings: _openListSettings,
+          ),
+        ),
+        openLook: () => _pushSettings(
+          LookSettingsPage(database: _notifications.settingsDatabase),
+        ),
         openDebug: _household ? null : _showDebug,
       ),
     ),
@@ -1058,7 +1089,9 @@ class _BottomDock extends StatelessWidget {
                               ? () => onSelect(destination)
                               : null,
                           style: IconButton.styleFrom(
-                            backgroundColor: accent,
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.primary,
                             foregroundColor: warmWhite,
                             fixedSize: const Size.square(56),
                             elevation: 4,
@@ -1073,6 +1106,7 @@ class _BottomDock extends StatelessWidget {
                     )
                   else
                     _destination(
+                      context,
                       destination.label,
                       destination.icon,
                       destination == current,
@@ -1087,6 +1121,7 @@ class _BottomDock extends StatelessWidget {
   );
 
   Widget _destination(
+    BuildContext context,
     String label,
     IconData icon,
     bool selected,
@@ -1107,7 +1142,9 @@ class _BottomDock extends StatelessWidget {
                 width: 56,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: selected ? accentSoft : Colors.transparent,
+                  color: selected
+                      ? Theme.of(context).colorScheme.primaryContainer
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: Icon(icon, color: color, size: 22),

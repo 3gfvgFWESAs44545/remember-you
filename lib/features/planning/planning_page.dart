@@ -6,6 +6,7 @@ import 'gift_idea_flow.dart';
 import 'life_admin_artwork.dart';
 import 'life_admin_settings_page.dart';
 import 'life_admin_steps.dart';
+import 'occasion_settings_page.dart';
 import 'notification_settings_page.dart';
 import 'reminder_rules.dart';
 import 'occasion_art.dart';
@@ -1763,6 +1764,15 @@ class _PlanningPageState extends State<PlanningPage> {
     }
   }
 
+  Future<void> _openOccasionSettings() => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => OccasionSettingsPage(
+        reminderPreferences: widget.reminderPreferences ?? widget.database,
+        onChanged: widget.onRecordsChanged,
+      ),
+    ),
+  );
+
   Future<void> _openBirthdaySettings() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -2081,11 +2091,17 @@ class _PlanningPageState extends State<PlanningPage> {
                         : _introduction,
                     art: _sectionArt,
                     actions: [
+                      if (widget.kind == RecordKind.occasions)
+                        CircleIconButton(
+                          icon: Icons.settings_outlined,
+                          tooltip: 'Occasion settings: reminders',
+                          onPressed: _saving ? null : _openOccasionSettings,
+                        ),
                       if (widget.kind == RecordKind.renewals)
                         CircleIconButton(
                           icon: Icons.settings_outlined,
                           tooltip:
-                              'Life Admin settings: warnings, steps, costs',
+                              'Life Admin settings: types, reminders, costs',
                           onPressed: _saving ? null : _openLifeAdminSettings,
                         ),
                       if (widget.kind == RecordKind.people &&
