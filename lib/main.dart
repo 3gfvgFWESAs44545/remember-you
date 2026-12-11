@@ -144,7 +144,11 @@ class _RememberYouAppState extends State<RememberYouApp> {
 
   Future<void> _leaveHousehold() async {
     await _database.writeSetting('activeHousehold', '');
-    if (mounted) setState(() => _startup = _loadOnboarding());
+    if (mounted) {
+      setState(() {
+        _startup = _loadOnboarding();
+      });
+    }
   }
 
   @override

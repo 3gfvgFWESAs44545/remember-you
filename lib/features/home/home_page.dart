@@ -39,7 +39,7 @@ enum Area {
     Color(0xfff8e1e4),
   ),
   gifts(
-    'Gifts',
+    'Gift ideas',
     'Save gift ideas and keep surprises private.',
     Icons.card_giftcard,
     Color(0xffeae2f5),

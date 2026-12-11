@@ -85,7 +85,9 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
         if (snapshot.hasError) {
           return Center(
             child: OutlinedButton(
-              onPressed: () => setState(() => _settings = _load()),
+              onPressed: () => setState(() {
+                _settings = _load();
+              }),
               child: const Text('Could not load settings. Retry'),
             ),
           );

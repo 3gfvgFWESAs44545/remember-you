@@ -7,95 +7,90 @@ import 'package:remember_you/features/planning/occasion_plan_page.dart';
 import 'package:remember_you/features/planning/planning_page.dart';
 
 void main() {
-  testWidgets('Occasions filters both birthday sources and opens their plans', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
-    addTearDown(tester.view.reset);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
-    addTearDown(database.close);
-    final today = DateTime.now();
-    final birthday = DateUtils.addDaysToDate(today, 5);
-    await tester.runAsync(() async {
-      await database.initialize();
-      await database.saveRecord(RecordKind.people, {
-        'title': 'Avery',
-        'date': dateValue(DateTime(1994, birthday.month, birthday.day)),
-        'birthdayTaskYear': '${birthday.year}',
-        'birthdayTasks': writeOccasionTasks(const [
-          (title: 'Choose a card', done: true),
-          (title: 'Bake the cake', done: false),
-        ]),
-      });
-      await database.saveRecord(RecordKind.people, {'title': 'James'});
-      for (final (name, art, days) in [
-        ('Leo turns 30', 'birthday', 22),
-        ('Spooky night', 'halloween', 12),
-        ('Our anniversary', 'anniversary', 16),
-        ('Family dinner', 'custom', 18),
-      ]) {
-        await database.saveRecord(RecordKind.occasions, {
-          'title': name,
-          'occasionArt': art,
-          'date': dateValue(DateUtils.addDaysToDate(today, days)),
-          'recurrence': 'Yearly',
+  testWidgets(
+    'Birthdays gathers both birthday sources and Occasions leaves them out',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      addTearDown(database.close);
+      final today = DateTime.now();
+      final birthday = DateUtils.addDaysToDate(today, 5);
+      await tester.runAsync(() async {
+        await database.initialize();
+        await database.saveRecord(RecordKind.people, {
+          'title': 'Avery',
+          'date': dateValue(DateTime(1994, birthday.month, birthday.day)),
+          'birthdayTaskYear': '${birthday.year}',
+          'birthdayTasks': writeOccasionTasks(const [
+            (title: 'Choose a card', done: true),
+            (title: 'Bake the cake', done: false),
+          ]),
         });
+        await database.saveRecord(RecordKind.people, {'title': 'James'});
+        for (final (name, art, days) in [
+          ('Leo turns 30', 'birthday', 22),
+          ('Spooky night', 'halloween', 12),
+          ('Our anniversary', 'anniversary', 16),
+          ('Family dinner', 'custom', 18),
+        ]) {
+          await database.saveRecord(RecordKind.occasions, {
+            'title': name,
+            'occasionArt': art,
+            'date': dateValue(DateUtils.addDaysToDate(today, days)),
+            'recurrence': 'Yearly',
+          });
+        }
+      });
+      await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+      await tester.pumpAndSettle();
+
+      // Birthdays have their own tab, including ones saved as occasions.
+      await tester.tap(find.text('Birthdays'));
+      await tester.pumpAndSettle();
+      expect(find.text('Avery'), findsOneWidget);
+      expect(find.textContaining('turns 32'), findsOneWidget);
+      expect(find.text('NO BIRTHDAY SAVED'), findsOneWidget);
+      expect(find.text('James'), findsOneWidget);
+      final birthdayOccasion = find.text('Leo turns 30');
+      await tester.scrollUntilVisible(birthdayOccasion, 200);
+      expect(birthdayOccasion, findsOneWidget);
+      await tester.tap(birthdayOccasion);
+      await tester.pumpAndSettle();
+      expect(find.text('Occasion plan'), findsOneWidget);
+      expect(find.text('Add birthday starter checklist'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Avery'), -200);
+      await tester.tap(find.text('Avery'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Birthday plan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bake the cake'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Occasions no longer lists birthdays.
+      await tester.tap(find.text('Occasions'));
+      await tester.pumpAndSettle();
+      expect(find.text("Avery's birthday"), findsNothing);
+      expect(find.text('Leo turns 30'), findsNothing);
+      for (final (filter, title) in [
+        ('Holidays', 'Spooky night'),
+        ('Anniversaries', 'Our anniversary'),
+        ('Other', 'Family dinner'),
+        ('All', 'Spooky night'),
+      ]) {
+        await tester.tap(find.byTooltip('Filter'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(filter));
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
       }
-    });
-    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Occasions'));
-    await tester.pumpAndSettle();
-
-    final birthdayFromPeople = find.text("Avery's birthday");
-    final birthdayOccasion = find.text('Leo turns 30');
-    await tester.tap(find.byTooltip('Filter'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Birthdays').last);
-    await tester.pumpAndSettle();
-    expect(birthdayFromPeople, findsOneWidget);
-    expect(birthdayOccasion, findsOneWidget);
-    expect(find.text("James's birthday"), findsNothing);
-    expect(find.text('1 thing left to do'), findsOneWidget);
-    expect(find.text('Spooky night'), findsNothing);
-
-    await tester.tap(birthdayFromPeople);
-    await tester.pumpAndSettle();
-    expect(find.text('Birthday plan'), findsOneWidget);
-    expect(find.text('Bake the cake'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.text('Spooky night'), findsNothing);
-    await tester.tap(birthdayOccasion);
-    await tester.pumpAndSettle();
-    expect(find.text('Occasion plan'), findsOneWidget);
-    expect(find.text('Add birthday starter checklist'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    for (final (filter, title) in [
-      ('Holidays', 'Spooky night'),
-      ('Anniversaries', 'Our anniversary'),
-      ('Other', 'Family dinner'),
-      ('All', "Avery's birthday"),
-    ]) {
-      await tester.tap(find.byTooltip('Filter'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(filter));
-      await tester.pumpAndSettle();
-      expect(find.text(title), findsOneWidget);
-      expect(
-        birthdayFromPeople,
-        filter == 'All' ? findsOneWidget : findsNothing,
-      );
-    }
-    expect(find.text('Spooky night'), findsOneWidget);
-    expect(
-      tester.getTopLeft(birthdayFromPeople).dy,
-      lessThan(tester.getTopLeft(find.text('Spooky night')).dy),
-    );
-  });
+      expect(find.text('1 thing left to do'), findsNothing);
+    },
+  );
 
   testWidgets(
     'yearly rollover moves old gifts to history and counts new gifts',

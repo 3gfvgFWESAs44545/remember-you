@@ -14,6 +14,8 @@ import '../../app/list_filter_button.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
 import 'occasion_plan_page.dart';
+import 'birthday_dates.dart';
+import 'birthday_settings_page.dart';
 
 export '../../data/occasion_calendar.dart' show dateValue;
 
@@ -146,16 +148,26 @@ class _PlanningPageState extends State<PlanningPage> {
   bool _saving = false;
   _RenewalFilter _renewalFilter = _RenewalFilter.all;
   _OccasionFilter _occasionFilter = _OccasionFilter.all;
+  bool _showAges = true;
   final _giftSearch = TextEditingController();
   StreamSubscription<void>? _sharedChanges;
 
   Future<_PlanningList> _loadList() async {
     if (widget.kind == RecordKind.occasions) {
+      // Birthdays have their own area now.
       return (
         records: const <HouseholdRecord>[],
-        occasions: await _loadOccasions(),
+        occasions: [
+          for (final entry in await _loadOccasions())
+            if (!entry.personBirthday && entry.art != OccasionArt.birthday)
+              entry,
+        ],
         people: const <int, HouseholdRecord>{},
       );
+    }
+    if (widget.kind == RecordKind.people) {
+      _showAges =
+          await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
     }
     final records = await widget.database.loadRecords(widget.kind);
     final people = widget.kind == RecordKind.gifts
@@ -163,7 +175,14 @@ class _PlanningPageState extends State<PlanningPage> {
         : const <HouseholdRecord>[];
     return (
       records: records,
-      occasions: const <_OccasionEntry>[],
+      // Birthdays saved as occasions before the Birthdays area existed.
+      occasions: widget.kind == RecordKind.people
+          ? [
+              for (final entry in await _loadOccasions())
+                if (!entry.personBirthday && entry.art == OccasionArt.birthday)
+                  entry,
+            ]
+          : const <_OccasionEntry>[],
       people: {for (final person in people) person.id: person},
     );
   }
@@ -275,8 +294,7 @@ class _PlanningPageState extends State<PlanningPage> {
   };
 
   String get _introduction => switch (widget.kind) {
-    RecordKind.people =>
-      'Keep birthdays, interests and notes for the people you plan for.',
+    RecordKind.people => 'Everyone you celebrate, with their gift ideas.',
     RecordKind.occasions =>
       'Give yourself time to plan for the dates that matter.',
     RecordKind.gifts => 'Keep ideas, budgets and surprises in one place.',
@@ -1366,6 +1384,8 @@ class _PlanningPageState extends State<PlanningPage> {
             values['status'],
             values['cost'],
           ].nonNulls.where((value) => value.isNotEmpty).join(' · ')
+        : widget.kind == RecordKind.people
+        ? _birthdayLine(values)
         : _subtitle(context, values);
     return ExpansionTile(
       key: PageStorageKey(record.id),
@@ -1442,7 +1462,10 @@ class _PlanningPageState extends State<PlanningPage> {
                             builder: (_) => _birthdayPlan(record.id),
                           ),
                         );
-                        if (mounted) setState(() => _records = _loadList());
+                        if (mounted)
+                          setState(() {
+                            _records = _loadList();
+                          });
                       },
                 icon: const Icon(Icons.cake_outlined, size: 18),
                 label: const Text('Birthday plan'),
@@ -1467,9 +1490,85 @@ class _PlanningPageState extends State<PlanningPage> {
     );
   }
 
+  DateTime? _nextBirthday(HouseholdRecord person, DateTime now) {
+    final birthday = DateTime.tryParse(person.fields['date'] ?? '');
+    return birthday == null ? null : nextBirthday(birthday, now);
+  }
+
+  String? _monthLabel(HouseholdRecord record, HouseholdRecord? previous) {
+    final now = DateTime.now();
+    final next = _nextBirthday(record, now);
+    final before = previous == null ? null : _nextBirthday(previous, now);
+    if (next == null) {
+      return previous == null || before != null ? 'No birthday saved' : null;
+    }
+    if (before != null &&
+        before.year == next.year &&
+        before.month == next.month) {
+      return null;
+    }
+    final month = MaterialLocalizations.of(context).formatMonthYear(next);
+    return next.year == now.year ? month.split(' ').first : month;
+  }
+
+  String _birthdayLine(Map<String, String> values) {
+    final birthday = DateTime.tryParse(values['date'] ?? '');
+    if (birthday == null) return values['relationship'] ?? '';
+    final now = DateUtils.dateOnly(DateTime.now());
+    final next = nextBirthday(birthday, now);
+    final days = next.difference(now).inDays;
+    final when = switch (days) {
+      0 => 'Today',
+      1 => 'Tomorrow',
+      _ => MaterialLocalizations.of(context).formatShortMonthDay(next),
+    };
+    final age = next.year - birthday.year;
+    return [
+      when,
+      if (_showAges && birthday.year > 1900 && age > 0) 'turns $age',
+      if ((values['relationship'] ?? '').isNotEmpty) values['relationship']!,
+    ].join(' · ');
+  }
+
+  Future<void> _openAllGiftIdeas() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PlanningPage(
+          database: widget.database,
+          kind: RecordKind.gifts,
+          title: 'All gift ideas',
+          icon: Icons.card_giftcard_rounded,
+          tint: AreaColour.birthdays.background,
+          onRecordsChanged: widget.onRecordsChanged,
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        _records = _loadList();
+      });
+    }
+  }
+
+  Future<void> _openBirthdaySettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => BirthdaySettingsPage(
+          database: widget.database,
+          reminderPreferences: widget.reminderPreferences ?? widget.database,
+          onChanged: widget.onRecordsChanged,
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        _records = _loadList();
+      });
+    }
+  }
+
   List<String> get _templates => switch (widget.kind) {
     RecordKind.occasions => [
-      'Birthday',
       'Anniversary',
       ...OccasionPreset.values.map((item) => item.title),
     ],
@@ -1699,6 +1798,13 @@ class _PlanningPageState extends State<PlanningPage> {
                   right.fields['date'] ?? '',
                 );
               }
+              if (widget.kind == RecordKind.people) {
+                final now = DateTime.now();
+                final a = _nextBirthday(left, now);
+                final b = _nextBirthday(right, now);
+                if (a != null && b != null && a != b) return a.compareTo(b);
+                if ((a == null) != (b == null)) return a == null ? 1 : -1;
+              }
               return left.fields['title']!.toLowerCase().compareTo(
                 right.fields['title']!.toLowerCase(),
               );
@@ -1757,8 +1863,26 @@ class _PlanningPageState extends State<PlanningPage> {
                             final count =>
                               '$count renewals due in the next 60 days.',
                           }
+                        : widget.kind == RecordKind.people && sorted.isNotEmpty
+                        ? '${sorted.length} ${sorted.length == 1 ? 'person' : 'people'} you celebrate'
                         : _introduction,
                     art: _sectionArt,
+                    actions: [
+                      if (widget.kind == RecordKind.people &&
+                          giftScope == null) ...[
+                        CircleIconButton(
+                          icon: Icons.card_giftcard_rounded,
+                          tooltip: 'All gift ideas',
+                          onPressed: _saving ? null : _openAllGiftIdeas,
+                        ),
+                        CircleIconButton(
+                          icon: Icons.settings_outlined,
+                          tooltip:
+                              'Birthday settings: reminders, ages, checklist',
+                          onPressed: _saving ? null : _openBirthdaySettings,
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 12),
                   if (widget.kind == RecordKind.renewals &&
@@ -1817,7 +1941,16 @@ class _PlanningPageState extends State<PlanningPage> {
                           : 'No renewals in this view.',
                     ),
                   ),
-                for (final record in visible)
+                for (final (index, record) in visible.indexed) ...[
+                  if (widget.kind == RecordKind.people &&
+                      detailId == null &&
+                      giftScope == null)
+                    if (_monthLabel(
+                          record,
+                          index == 0 ? null : visible.elementAt(index - 1),
+                        )
+                        case final label?)
+                      SettingsLabel(label),
                   if (renewalId != null)
                     _renewalDetail(context, record)
                   else
@@ -1833,6 +1966,17 @@ class _PlanningPageState extends State<PlanningPage> {
                                   : null,
                             ),
                     ),
+                ],
+                if (widget.kind == RecordKind.people &&
+                    detailId == null &&
+                    list.occasions.isNotEmpty) ...[
+                  const SettingsLabel('Saved as occasions'),
+                  for (final entry in list.occasions)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: _occasionRow(context, entry),
+                    ),
+                ],
               ],
             ),
           ),
@@ -1857,11 +2001,7 @@ class _PlanningPageState extends State<PlanningPage> {
 enum _RenewalFilter { all, upcoming, overdue }
 
 enum _OccasionFilter {
-  all('All', 'Add an occasion or a birthday to get started.'),
-  birthdays(
-    'Birthdays',
-    'Add a birthday in People or create a birthday occasion.',
-  ),
+  all('All', 'Add an occasion to get started.'),
   holidays('Holidays', 'No holidays added yet.'),
   anniversaries('Anniversaries', 'No anniversaries added yet.'),
   other('Other', 'No other occasions added yet.');
@@ -1873,7 +2013,6 @@ enum _OccasionFilter {
 
   bool includes(OccasionArt art) => switch (this) {
     all => true,
-    birthdays => art == OccasionArt.birthday,
     anniversaries => art == OccasionArt.anniversary,
     other => art == OccasionArt.custom,
     holidays => switch (art) {
