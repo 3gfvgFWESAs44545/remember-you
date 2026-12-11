@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_look.dart';
+import 'ry_icons.dart';
 
 // Notebook palette: warm paper ground, ink text, one accent and a colour per area.
 const ink = Color(0xff1e2433);
@@ -33,7 +34,6 @@ enum AreaColour {
 }
 
 const appFont = 'Plus Jakarta Sans';
-const christmasArt = 'assets/art/christmas.png';
 const cardRadius = BorderRadius.all(Radius.circular(22));
 
 const editorial = TextStyle(fontFamily: 'Instrument Serif', height: 1);
@@ -57,61 +57,18 @@ class HouseholdIllustration extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Image.asset(
-      'assets/art/household-cottage.png',
-      height: height,
-      width: height * 2,
-      fit: BoxFit.contain,
-      excludeFromSemantics: true,
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Center(child: RyIconTile('section-household', size: height * .6));
 }
 
+/// The plain paper background used behind settings-style pages.
 class LandscapeBackdrop extends StatelessWidget {
   const LandscapeBackdrop({super.key, required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(gradient: blushWash),
-    child: Stack(
-      fit: StackFit.passthrough,
-      children: [
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: IgnorePointer(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (bounds) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Color(0xbbffffff)],
-                    stops: [0.03, 0.7],
-                  ).createShader(bounds),
-                  child: Image.asset(
-                    'assets/art/pastel-landscape.png',
-                    width: double.infinity,
-                    height: 164,
-                    fit: BoxFit.cover,
-                    alignment: Alignment.bottomCenter,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        child,
-      ],
-    ),
-  );
+  Widget build(BuildContext context) => ColoredBox(color: paper, child: child);
 }
 
 ThemeData rememberYouTheme([AccentColour choice = AccentColour.ink]) {
@@ -507,7 +464,7 @@ class FeatureBanner extends StatelessWidget {
     this.foreground = warmWhite,
     this.footer,
     this.artColor,
-    this.artwork,
+    this.leading,
   });
 
   final String title;
@@ -517,7 +474,9 @@ class FeatureBanner extends StatelessWidget {
   final Color foreground;
   final Color? artColor;
   final Widget? footer;
-  final String? artwork;
+
+  /// An icon tile shown before the title, in place of the decorative rings.
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -530,24 +489,7 @@ class FeatureBanner extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
-            if (artwork != null)
-              Positioned.fill(
-                child: DecoratedBox(
-                  position: DecorationPosition.foreground,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xf0301739), Color(0x50431e36)],
-                    ),
-                  ),
-                  child: Image.asset(
-                    artwork!,
-                    fit: BoxFit.cover,
-                    alignment: const Alignment(0, .56),
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              )
-            else
+            if (leading == null)
               Positioned(
                 right: wide ? -24 : -84,
                 top: -55,
@@ -579,6 +521,10 @@ class FeatureBanner extends StatelessWidget {
               padding: EdgeInsets.all(wide ? 30 : 22),
               child: Row(
                 children: [
+                  if (leading case final tile?) ...[
+                    tile,
+                    const SizedBox(width: 16),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -609,7 +555,7 @@ class FeatureBanner extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (wide && artwork == null) ...[
+                  if (wide && leading == null) ...[
                     const SizedBox(width: 25),
                     ExcludeSemantics(
                       child: Icon(icon, size: 66, color: accent),

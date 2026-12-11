@@ -329,6 +329,8 @@ void main() {
         matching: find.byType(Scrollable),
       ),
     );
+    await tester.ensureVisible(find.text('Thanksgiving'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Thanksgiving'));
     await tester.pumpAndSettle();
     expect(find.text('US Thanksgiving'), findsOneWidget);

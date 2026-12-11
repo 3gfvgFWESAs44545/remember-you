@@ -744,132 +744,70 @@ class _HomePageState extends State<HomePage> {
     final open = _syncing
         ? null
         : () => _open(item.area, recordId: item.recordId);
+    final isAdmin = item.area == Area.admin;
+    final summary = <String>[
+      if (isAdmin && item.nextStep != null) 'Next: ${item.nextStep}',
+      if (!isAdmin && giftCount != null) '$giftCount purchased',
+      if (!isAdmin && remaining != null) remaining,
+    ];
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
-      child: item.area != Area.admin
-          ? InkWell(
-              onTap: open,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      Positioned.fill(child: OccasionArtwork(art: art)),
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                art.color,
-                                art.color.withValues(alpha: .86),
-                                art.color.withValues(alpha: 0),
-                              ],
-                              stops: const [0, .39, .96],
-                            ),
-                          ),
-                        ),
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          child: Row(
+            children: [
+              isAdmin
+                  ? LifeAdminArtwork(title: item.title, size: 44)
+                  : OccasionArtwork(art: art, size: 44),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 138),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-                          child: FractionallySizedBox(
-                            widthFactor: .69,
-                            alignment: Alignment.centerLeft,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  art.icon,
-                                  color: const Color(0xffffdee4),
-                                  size: 22,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.title,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.12,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  timing,
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      timing,
+                      style: TextStyle(
+                        color: days < 0 ? coral : muted,
+                        fontWeight: days <= 1
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    for (final line in summary) ...[
+                      const SizedBox(height: 2),
+                      Text(line, style: const TextStyle(color: pine)),
+                    ],
+                    if (hasProgress) ...[
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: progress.completedFraction,
+                        semanticsLabel:
+                            'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
+                        borderRadius: BorderRadius.circular(8),
+                        minHeight: 6,
+                        backgroundColor: track,
+                        color: pine,
                       ),
                     ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 11, 14, 11),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                giftCount == null
-                                    ? remaining ?? 'Open ${item.title} plan'
-                                    : '$giftCount purchased',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (giftCount != null && remaining != null) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  remaining,
-                                  style: const TextStyle(color: pine),
-                                ),
-                              ],
-                              if (hasProgress) ...[
-                                const SizedBox(height: 8),
-                                LinearProgressIndicator(
-                                  value: progress.completedFraction,
-                                  semanticsLabel:
-                                      'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
-                                  borderRadius: BorderRadius.circular(8),
-                                  minHeight: 7,
-                                  backgroundColor: const Color(0xffeadbdc),
-                                  color: const Color(0xff568459),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right_rounded),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            )
-          : ListTile(
-              leading: LifeAdminArtwork(title: item.title, size: 44),
-              title: Text(
-                item.title,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                [
-                  timing,
-                  if (item.nextStep case final step?) 'Next: $step',
-                ].join(' · '),
-              ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: open,
-            ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

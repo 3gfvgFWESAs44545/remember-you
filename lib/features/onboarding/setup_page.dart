@@ -3,6 +3,7 @@ import '../household/create_household_repository.dart';
 import '../household/household_setup_guide.dart';
 import '../planning/occasion_art.dart';
 
+import '../../app/app_look.dart';
 import '../../app/design.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
@@ -223,76 +224,38 @@ class _SetupPageState extends State<SetupPage> {
     );
   }
 
-  Widget _welcome(double height) => Stack(
-    children: [
-      Positioned.fill(
-        child: Image.asset(
-          'assets/art/welcome.png',
-          alignment: Alignment.bottomCenter,
-          fit: BoxFit.cover,
-          excludeFromSemantics: true,
-        ),
-      ),
-      const Positioned.fill(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0x55140e2f),
-                Colors.transparent,
-                Color(0xcb17132e),
+  Widget _welcome(double height) => ColoredBox(
+    color: paper,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(26, 42, 26, 25),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              children: [
+                const SizedBox(height: 24),
+                AppIconPreview(colour: appLook.value.icon, size: 96),
+                const SizedBox(height: 22),
+                Text(
+                  'Remember You',
+                  textAlign: TextAlign.center,
+                  style: pageHeading.copyWith(fontSize: 38),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Remember special days,\nplan thoughtful gifts, and share the joy.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted, fontSize: 16, height: 1.45),
+                ),
               ],
-              stops: [0, .64, 1],
             ),
-          ),
+            CoralButton(label: 'Get started', onPressed: () => _go(_Step.mode)),
+          ],
         ),
       ),
-      ConstrainedBox(
-        constraints: BoxConstraints(minHeight: height),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(26, 42, 26, 25),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                children: [
-                  const Icon(
-                    Icons.favorite_border_rounded,
-                    color: Color(0xffff9a9c),
-                    size: 54,
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Remember\nYou',
-                    textAlign: TextAlign.center,
-                    style: editorial.copyWith(
-                      color: Colors.white,
-                      fontSize: 64,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Remember special days,\nplan thoughtful gifts, and share the joy.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ),
-              CoralButton(
-                label: 'Get started',
-                onPressed: () => _go(_Step.mode),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ],
+    ),
   );
 
   Widget _setup(double height, _Step back) => LandscapeBackdrop(

@@ -626,15 +626,9 @@ class _PlanningPageState extends State<PlanningPage> {
                       Card(
                         clipBehavior: Clip.antiAlias,
                         child: ListTile(
-                          leading: SizedBox(
-                            width: 64,
-                            height: 42,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: OccasionArtwork(
-                                art: OccasionArt.forTitle(title),
-                              ),
-                            ),
+                          leading: OccasionArtwork(
+                            art: OccasionArt.forTitle(title),
+                            size: 44,
                           ),
                           title: Text(title),
                           subtitle: Text(
