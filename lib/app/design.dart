@@ -1,15 +1,36 @@
 import 'package:flutter/material.dart';
 
-const pine = Color(0xff203e33);
-const ink = Color(0xff21192e);
-const paper = Color(0xfff7f7f1);
-const porcelain = Color(0xfffffefa);
-const rule = Color(0xffdce2da);
-const warmWhite = Color(0xfffff7f5);
-const coral = Color(0xffb62850);
-const plum = Color(0xff46335f);
-const sage = Color(0xff365e4e);
-const softSage = Color(0xffe5eee7);
+// Notebook palette: warm paper ground, ink text, one accent and a colour per area.
+const ink = Color(0xff1e2433);
+const muted = Color(0xff596074);
+const paper = Color(0xfff7f5f0);
+const porcelain = Color(0xffffffff);
+const rule = Color(0xffe7e3da);
+const track = Color(0xffefece4);
+const warmWhite = Color(0xffffffff);
+const accent = Color(0xff2f4bb8);
+const accentSoft = Color(0xffe3e8fa);
+const highlight = Color(0xffcfd9ff);
+const sage = accent;
+const softSage = accentSoft;
+const pine = Color(0xff21786a);
+const coral = Color(0xffc4553c);
+const plum = accent;
+
+/// Each area of the notebook has its own ink and wash.
+enum AreaColour {
+  occasions(Color(0xffc4553c), Color(0xfffbe4dc)),
+  birthdays(Color(0xffc23e6c), Color(0xfffadde8)),
+  lists(Color(0xff21786a), Color(0xffd8efe9)),
+  admin(Color(0xff8a6512), Color(0xfff6eacb)),
+  ink(Color(0xff2f4bb8), Color(0xffe3e8fa));
+
+  const AreaColour(this.foreground, this.background);
+  final Color foreground;
+  final Color background;
+}
+
+const appFont = 'Plus Jakarta Sans';
 const christmasArt = 'assets/art/christmas.png';
 const cardRadius = BorderRadius.all(Radius.circular(22));
 
@@ -17,19 +38,15 @@ const editorial = TextStyle(fontFamily: 'Instrument Serif', height: 1);
 const pageHeading = TextStyle(
   fontSize: 30,
   fontWeight: FontWeight.w800,
-  letterSpacing: -1.3,
+  letterSpacing: -0.8,
   height: 1.1,
 );
-const blushWash = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xfffcfaf4), Color(0xfff4f6ef), Color(0xffeaf1eb)],
-);
+const blushWash = LinearGradient(colors: [paper, paper]);
 
 const _fieldRadius = BorderRadius.all(Radius.circular(12));
 const _fieldBorder = OutlineInputBorder(
   borderRadius: _fieldRadius,
-  borderSide: BorderSide(color: Color(0xffcbd5cc)),
+  borderSide: BorderSide(color: rule),
 );
 
 class HouseholdIllustration extends StatelessWidget {
@@ -97,17 +114,33 @@ class LandscapeBackdrop extends StatelessWidget {
 
 ThemeData rememberYouTheme() {
   final colors = ColorScheme.fromSeed(
-    seedColor: sage,
-    primary: sage,
+    seedColor: accent,
+    primary: accent,
     onPrimary: warmWhite,
+    primaryContainer: accentSoft,
+    onPrimaryContainer: ink,
+    secondaryContainer: accentSoft,
+    onSecondaryContainer: ink,
     surface: porcelain,
     onSurface: ink,
+    onSurfaceVariant: muted,
+    outline: Color(0xffa3a8b5),
     outlineVariant: rule,
   );
+  const buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(14)),
+  );
+  const buttonText = TextStyle(
+    fontFamily: appFont,
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+  );
   return ThemeData(
+    fontFamily: appFont,
     colorScheme: colors,
     scaffoldBackgroundColor: paper,
     dividerColor: rule,
+    dividerTheme: const DividerThemeData(color: rule, space: 1, thickness: 1),
     appBarTheme: const AppBarTheme(
       backgroundColor: paper,
       foregroundColor: ink,
@@ -115,38 +148,305 @@ ThemeData rememberYouTheme() {
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
+        fontFamily: appFont,
         color: ink,
         fontSize: 19,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
       ),
     ),
     cardTheme: const CardThemeData(
       color: porcelain,
-      elevation: 2,
-      shadowColor: Color(0x40784058),
+      elevation: 0,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: rule),
-        borderRadius: cardRadius,
+        borderRadius: BorderRadius.all(Radius.circular(18)),
       ),
     ),
+    listTileTheme: const ListTileThemeData(
+      titleTextStyle: TextStyle(
+        fontFamily: appFont,
+        color: ink,
+        fontSize: 15.5,
+        fontWeight: FontWeight.w600,
+      ),
+      subtitleTextStyle: TextStyle(
+        fontFamily: appFont,
+        color: muted,
+        fontSize: 13,
+      ),
+      iconColor: muted,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 46),
+        shape: buttonShape,
+        textStyle: buttonText,
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: ink,
+        minimumSize: const Size(64, 46),
+        shape: buttonShape,
+        side: const BorderSide(color: rule, width: 1.5),
+        textStyle: buttonText,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: accent,
+        textStyle: buttonText,
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      thumbColor: WidgetStateProperty.all(porcelain),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? accent
+            : const Color(0xffd6d2c8),
+      ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+      side: const BorderSide(color: Color(0xffa3a8b5), width: 2),
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: ink,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+      ),
+    ),
+    dialogTheme: const DialogThemeData(
+      backgroundColor: porcelain,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(22)),
+      ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: paper,
+      surfaceTintColor: Colors.transparent,
+    ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: sage,
+      backgroundColor: accent,
       foregroundColor: warmWhite,
       elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(18)),
+      ),
     ),
     inputDecorationTheme: const InputDecorationTheme(
       filled: true,
-      fillColor: Color(0xfffcfdf9),
+      fillColor: porcelain,
       contentPadding: EdgeInsets.symmetric(horizontal: 15, vertical: 15),
       border: _fieldBorder,
       enabledBorder: _fieldBorder,
       focusedBorder: OutlineInputBorder(
         borderRadius: _fieldRadius,
-        borderSide: BorderSide(color: sage, width: 1.6),
+        borderSide: BorderSide(color: accent, width: 1.6),
       ),
-      floatingLabelStyle: TextStyle(color: sage, fontWeight: FontWeight.w600),
-      hintStyle: TextStyle(color: Color(0xff626c66)),
+      floatingLabelStyle: TextStyle(color: accent, fontWeight: FontWeight.w600),
+      hintStyle: TextStyle(color: muted),
+    ),
+  );
+}
+
+/// A word underlined with a highlighter stroke, as in the notebook design.
+class Highlighted extends StatelessWidget {
+  const Highlighted(this.text, {super.key, this.style = pageHeading});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: CustomPaint(
+      painter: const _HighlightPainter(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Text(text, style: style),
+      ),
+    ),
+  );
+}
+
+class _HighlightPainter extends CustomPainter {
+  const _HighlightPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Rect.fromLTRB(0, size.height * .58, size.width, size.height * .92),
+      Paint()..color = highlight,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// The heading at the top of an area: a small line above a highlighted title.
+class PageHeader extends StatelessWidget {
+  const PageHeader({
+    super.key,
+    required this.title,
+    this.subtitle = '',
+    this.actions = const [],
+  });
+
+  final String title;
+  final String subtitle;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (subtitle.isNotEmpty)
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: muted,
+                ),
+              ),
+            const SizedBox(height: 2),
+            Highlighted(title),
+          ],
+        ),
+      ),
+      for (final action in actions) ...[const SizedBox(width: 8), action],
+    ],
+  );
+}
+
+/// A round white button with a hairline border, used for gear and back.
+class CircleIconButton extends StatelessWidget {
+  const CircleIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: onPressed,
+    style: IconButton.styleFrom(
+      backgroundColor: porcelain,
+      foregroundColor: ink,
+      fixedSize: const Size.square(44),
+      side: const BorderSide(color: rule),
+    ),
+    icon: Icon(icon, size: 20),
+  );
+}
+
+/// A rounded square with the area's wash behind its icon.
+class AreaTile extends StatelessWidget {
+  const AreaTile({
+    super.key,
+    required this.icon,
+    required this.colour,
+    this.size = 40,
+  });
+
+  final IconData icon;
+  final AreaColour colour;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: colour.background,
+      borderRadius: BorderRadius.circular(size * .3),
+    ),
+    child: Icon(icon, size: size * .55, color: colour.foreground),
+  );
+}
+
+/// The small capitalised label above a group of settings.
+class SettingsLabel extends StatelessWidget {
+  const SettingsLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
+    child: Text(
+      text.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.2,
+        color: muted,
+      ),
+    ),
+  );
+}
+
+/// A white card holding rows separated by hairlines.
+class SettingsGroup extends StatelessWidget {
+  const SettingsGroup({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < children.length; index++) ...[
+          if (index > 0) const Divider(height: 1),
+          children[index],
+        ],
+      ],
+    ),
+  );
+}
+
+/// The standard layout for a settings page in the notebook style.
+class SettingsScaffold extends StatelessWidget {
+  const SettingsScaffold({
+    super.key,
+    required this.title,
+    required this.children,
+  });
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
+          children: children,
+        ),
+      ),
     ),
   );
 }
@@ -172,90 +472,18 @@ class SectionBanner extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.art,
+    this.actions = const [],
   });
 
   final String title;
   final String subtitle;
   final SectionArtwork art;
-
-  Widget _artwork(double size) => Image.asset(
-    'assets/art/section-${art.assetName}.png',
-    width: size,
-    height: size,
-    fit: BoxFit.contain,
-    excludeFromSemantics: true,
-  );
+  final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    color: art.background,
-    clipBehavior: Clip.antiAlias,
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final textScaler = MediaQuery.textScalerOf(context);
-        var artSize = textScaler.scale(30) > 42 && constraints.maxWidth < 360
-            ? 0.0
-            : (constraints.maxWidth * .32).clamp(76.0, 122.0).toDouble();
-        final heading = Semantics(
-          header: true,
-          child: Text(title, style: pageHeading),
-        );
-        if (artSize > 0 && !title.contains(' ')) {
-          final painter = TextPainter(
-            text: TextSpan(
-              text: title,
-              style: DefaultTextStyle.of(context).style.merge(pageHeading),
-            ),
-            textDirection: Directionality.of(context),
-            textScaler: textScaler,
-          )..layout();
-          final room = constraints.maxWidth - 34 - painter.width;
-          painter.dispose();
-          if (room < 56) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 10, 5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  heading,
-                  Row(
-                    children: [
-                      Expanded(child: Text(subtitle)),
-                      _artwork(60),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          }
-          artSize = artSize.clamp(0.0, room).toDouble();
-        }
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 6, 10, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      heading,
-                      if (subtitle.isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Text(subtitle),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              if (artSize > 0) _artwork(artSize),
-            ],
-          ),
-        );
-      },
-    ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: PageHeader(title: title, subtitle: subtitle, actions: actions),
   );
 }
 

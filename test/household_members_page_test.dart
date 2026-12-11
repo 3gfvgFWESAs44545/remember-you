@@ -24,10 +24,12 @@ void main() {
         home: HouseholdInvitePage(repository: 'example-household/data'),
       ),
     );
-    final inviteList = find.descendant(
-      of: find.byType(ListView),
-      matching: find.byType(Scrollable),
-    ).first;
+    final inviteList = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     final instructions = find.text('Copy joining instructions');
     await tester.scrollUntilVisible(instructions, 250, scrollable: inviteList);
     await tester.pumpAndSettle();

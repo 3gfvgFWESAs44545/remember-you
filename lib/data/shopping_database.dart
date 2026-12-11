@@ -403,6 +403,26 @@ class ShoppingDatabase extends GeneratedDatabase {
         if (removed != 1) throw const StaleRecordException();
       });
 
+  /// Moves every item in [from] into [to], for renaming or removing an aisle.
+  /// An item that is already saved in [to] keeps that entry.
+  Future<void> moveAisle(String from, String to) => _changeShopping(() async {
+    final target = to.trim();
+    if (target.isEmpty) throw ArgumentError('An aisle needs a name.');
+    if (from.trim().toLowerCase() != target.toLowerCase()) {
+      await customStatement(
+        '''
+        DELETE FROM shopping_items WHERE aisle = ?
+          AND name IN (SELECT name FROM shopping_items WHERE aisle = ?)
+        ''',
+        [from, target],
+      );
+    }
+    await customStatement(
+      'UPDATE shopping_items SET aisle = ? WHERE aisle = ?',
+      [target, from],
+    );
+  });
+
   Future<void> restoreShoppingItems() => _changeShopping(
     () => customStatement(
       'UPDATE shopping_items SET checked = 0 WHERE checked = 1',
