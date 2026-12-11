@@ -518,8 +518,13 @@ class FeatureBanner extends StatelessWidget {
                 ),
               ),
             Padding(
-              padding: EdgeInsets.all(wide ? 30 : 22),
+              padding: EdgeInsets.all(
+                leading != null ? (wide ? 22 : 16) : (wide ? 30 : 22),
+              ),
               child: Row(
+                crossAxisAlignment: leading == null
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
                 children: [
                   if (leading case final tile?) ...[
                     tile,
@@ -534,11 +539,13 @@ class FeatureBanner extends StatelessWidget {
                           title,
                           style: pageHeading.copyWith(
                             color: foreground,
-                            fontSize: wide ? 36 : 30,
+                            fontSize: leading != null
+                                ? (wide ? 30 : 26)
+                                : (wide ? 36 : 30),
                           ),
                         ),
                         if (subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 8),
+                          SizedBox(height: leading == null ? 8 : 2),
                           Text(
                             subtitle,
                             style: TextStyle(
@@ -549,7 +556,7 @@ class FeatureBanner extends StatelessWidget {
                           ),
                         ],
                         if (footer != null) ...[
-                          const SizedBox(height: 16),
+                          SizedBox(height: leading == null ? 16 : 10),
                           footer!,
                         ],
                       ],

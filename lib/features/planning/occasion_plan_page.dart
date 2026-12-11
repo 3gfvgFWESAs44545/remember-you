@@ -381,7 +381,6 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           if (!taskTitles.contains(title.toLowerCase()))
             (title: title, done: false),
       ];
-      const bannerText = warmWhite;
       return Scaffold(
         appBar: AppBar(
           title: Text(pageTitle),
@@ -447,8 +446,8 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                             value: progress.completedFraction,
                             minHeight: 5,
                             borderRadius: BorderRadius.circular(5),
-                            color: const Color(0xffffd8ba),
-                            backgroundColor: bannerText.withValues(alpha: 0.2),
+                            color: pine,
+                            backgroundColor: track,
                             semanticsLabel:
                                 'Plan progress, ${total - left} of $total done',
                           ),
@@ -459,8 +458,8 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                         total == 0
                             ? 'No tasks added yet'
                             : occasionRemainingLabel(left),
-                        style: TextStyle(
-                          color: bannerText,
+                        style: const TextStyle(
+                          color: muted,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
