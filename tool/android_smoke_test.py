@@ -172,7 +172,8 @@ def main():
     adb("shell", "input", "text", "BackupSmokeBread")
     tap("Add new item")
     # Aisles are picked from the list in Shopping settings, not typed.
-    tap("Aisle")
+    # Android reads the picker's value and then its label.
+    tap("Choose an aisle, Aisle")
     tap("Bakery")
     tap("Add")
     visible_node("BackupSmokeBread")
