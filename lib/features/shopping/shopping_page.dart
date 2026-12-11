@@ -885,7 +885,14 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
                   ),
               if (_showDetails) ...[
                 const SizedBox(height: 10),
-                MergeSemantics(
+                // A read-only field isn't announced as a text box, so give it
+                // a label and make it a button that opens the aisle picker.
+                Semantics(
+                  button: true,
+                  label: 'Aisle',
+                  value: _aisle.text.isEmpty ? 'Choose an aisle' : _aisle.text,
+                  excludeSemantics: true,
+                  onTap: _saving ? null : _pickAisle,
                   child: TextFormField(
                     controller: _aisle,
                     readOnly: true,
