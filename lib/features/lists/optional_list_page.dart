@@ -12,6 +12,7 @@ import '../../data/optional_list_dates.dart';
 import '../../data/shopping_database.dart';
 import '../../data/task_repeat.dart';
 import 'list_settings_page.dart';
+import 'task_editor_page.dart';
 import 'task_settings_page.dart';
 
 typedef _ListData = ({
@@ -188,6 +189,12 @@ class _OptionalListPageState extends State<OptionalListPage> {
   }
 
   Future<void> _edit(_ListData data, [HouseholdRecord? record]) async {
+    if (widget.list == OptionalList.tasks) {
+      await _save(() async {
+        await editTask(context, widget.database, record: record);
+      });
+      return;
+    }
     if (widget.list == OptionalList.catchUp &&
         record == null &&
         data.people.isEmpty) {
@@ -315,6 +322,10 @@ class _OptionalListPageState extends State<OptionalListPage> {
         'Due ${_date(fields['date']!)}',
       if (task && (fields['assignedTo'] ?? '').isNotEmpty)
         'Assigned to @${fields['assignedTo']}',
+      if (task && (fields['person'] ?? '').isNotEmpty)
+        (fields['autoGift'] ?? '').isNotEmpty
+            ? 'Added for ${fields['person']}’s ${fields['occasion'] ?? 'occasion'} · Auto'
+            : 'For ${fields['person']}',
       if (catchUp)
         visits.isEmpty
             ? 'No visits logged'
@@ -343,7 +354,16 @@ class _OptionalListPageState extends State<OptionalListPage> {
             children: [
               Expanded(
                 child: task
-                    ? CheckboxListTile(
+                    ? ListTile(
+                        key: ValueKey('task-${record.id}'),
+                        contentPadding: const EdgeInsets.only(left: 4),
+                        leading: Checkbox(
+                          value: fields['complete'] == 'yes',
+                          onChanged: _saving
+                              ? null
+                              : (checked) =>
+                                    _setTaskDone(record, checked == true, data),
+                        ),
                         title: Text(
                           title,
                           style: fields['complete'] == 'yes'
@@ -354,12 +374,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
                               : null,
                         ),
                         subtitle: footer,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        value: fields['complete'] == 'yes',
-                        onChanged: _saving
-                            ? null
-                            : (checked) =>
-                                  _setTaskDone(record, checked == true, data),
+                        onTap: _saving ? null : () => _edit(data, record),
                       )
                     : ListTile(title: Text(title), subtitle: footer),
               ),

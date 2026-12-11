@@ -76,14 +76,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Task'),
+      find.widgetWithText(TextFormField, 'What needs doing?'),
       'Bins out',
     );
-    await tester.tap(find.text('Does not repeat'));
+    await tester.tap(find.text('Doesn’t repeat'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Weekly on set days').last);
+    await tester.tap(find.text('Weekly').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save'));
+    expect(find.byType(FilterChip), findsNWidgets(7));
+    await tester.tap(find.text('Save task'));
     await tester.pumpAndSettle();
     final task = (await database.loadRecords(RecordKind.tasks)).single;
     expect(task.fields['repeat'], startsWith('weekly:'));

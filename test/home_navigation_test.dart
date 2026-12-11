@@ -44,15 +44,15 @@ void main() {
       );
       await tester.tap(task);
       await tester.pumpAndSettle();
-      expect(find.text('Add task'), findsOneWidget);
+      expect(find.text('New task'), findsOneWidget);
       await tester.enterText(
         find.byType(TextFormField),
         'Book the dog groomer',
       );
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save task'));
       await tester.pumpAndSettle();
       expect(find.text('Book the dog groomer'), findsOneWidget);
-      expect(find.text('Add task'), findsNothing);
+      expect(find.text('New task'), findsNothing);
 
       await tester.tap(find.text('Lists'));
       await tester.pumpAndSettle();
