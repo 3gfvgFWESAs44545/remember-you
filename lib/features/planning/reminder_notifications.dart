@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -8,7 +10,10 @@ import '../../data/shopping_database.dart';
 import '../../data/optional_list_dates.dart';
 import 'birthday_dates.dart';
 import 'occasion_plan_page.dart';
+import 'reminder_messages.dart';
 import 'reminder_rules.dart';
+
+export 'reminder_messages.dart' show ReminderLink;
 
 List<timezone.TZDateTime> stagedReminderTimes(
   RecordKind kind,
@@ -46,6 +51,16 @@ bool reminderPlanComplete(
   List<HouseholdRecord> gifts,
   DateTime today,
 ) {
+  final progress = reminderPlanProgress(kind, record, gifts, today);
+  return progress.total > 0 && progress.left == 0;
+}
+
+OccasionProgress reminderPlanProgress(
+  RecordKind kind,
+  HouseholdRecord record,
+  List<HouseholdRecord> gifts,
+  DateTime today,
+) {
   final birthday = kind == RecordKind.people
       ? birthdayPlanDate(record, today)
       : null;
@@ -65,13 +80,20 @@ bool reminderPlanComplete(
       _ => false,
     },
   );
-  final progress = occasionProgress(
+  return occasionProgress(
     tasks,
     gifts: planGifts.length,
     bought: planGifts.where((gift) => !isGiftOutstanding(gift)).length,
   );
-  return progress.total > 0 && progress.left == 0;
 }
+
+typedef _Scheduled = ({
+  int id,
+  timezone.TZDateTime at,
+  ReminderMessage message,
+  ReminderLink link,
+  RecordKind kind,
+});
 
 timezone.TZDateTime? reminderTime(
   RecordKind kind,
@@ -117,6 +139,35 @@ class ReminderNotifications {
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+  static final _taps = StreamController<ReminderLink>.broadcast();
+  static bool _launchChecked = false;
+
+  /// Reminders the person tapped while the app was open or in the background.
+  static Stream<ReminderLink> get taps => _taps.stream;
+
+  static void _onTap(NotificationResponse response) =>
+      handleTapPayload(response.payload);
+
+  @visibleForTesting
+  static void handleTapPayload(String? payload) {
+    final link = decodeReminderLink(payload);
+    if (link != null) _taps.add(link);
+  }
+
+  /// The reminder that opened the app from closed, once per app launch.
+  Future<ReminderLink?> launchLink() async {
+    if (!supported || _launchChecked) return null;
+    _launchChecked = true;
+    try {
+      await _ensureInitialized();
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp != true) return null;
+      return decodeReminderLink(launch!.notificationResponse?.payload);
+    } catch (_) {
+      return null;
+    }
+  }
+
   static const _channel = "remember_you_reminders";
   static const _testNotificationId = 2147483647;
 
@@ -133,7 +184,10 @@ class ReminderNotifications {
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('remember_you_notification'),
     );
-    await _plugin.initialize(settings: settings);
+    await _plugin.initialize(
+      settings: settings,
+      onDidReceiveNotificationResponse: _onTap,
+    );
     timezone_data.initializeTimeZones();
   }
 
@@ -191,7 +245,7 @@ class ReminderNotifications {
     await _plugin.show(
       id: _testNotificationId,
       title: 'Remember You test notification',
-      body: 'Your phone received a test reminder.',
+      body: '🔔 Ding! Your phone is ready for reminders.',
       notificationDetails: _details,
     );
     return true;
@@ -204,8 +258,12 @@ class ReminderNotifications {
       (await FlutterTimezone.getLocalTimezone()).identifier,
     );
     final now = timezone.TZDateTime.now(zone);
-    final upcoming =
-        <({int id, String title, timezone.TZDateTime at, RecordKind kind})>[];
+    final upcoming = <_Scheduled>[];
+    int daysBetween(DateTime from, DateTime to) => DateTime.utc(
+      to.year,
+      to.month,
+      to.day,
+    ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
     final visibleIds = <int>{};
     final assignments =
         <
@@ -215,6 +273,7 @@ class ReminderNotifications {
             String marker,
             String login,
             String title,
+            ReminderLink link,
           })
         >[];
     for (final source in {settingsDatabase, database}) {
@@ -228,7 +287,8 @@ class ReminderNotifications {
         for (final record in await source.loadRecords(kind)) {
           final fields = record.fields;
           final stages = await reminderStages(settingsDatabase, kind, fields);
-          final complete = reminderPlanComplete(kind, record, gifts, now);
+          final progress = reminderPlanProgress(kind, record, gifts, now);
+          final complete = progress.total > 0 && progress.left == 0;
           final due = kind == RecordKind.people
               ? birthdayPlanDate(record, now)
               : DateTime.tryParse(fields['date'] ?? '');
@@ -251,11 +311,22 @@ class ReminderNotifications {
             stages,
             planComplete: complete,
           )) {
+            final dueDate = kind == RecordKind.people
+                ? nextBirthday(DateTime.parse(fields['date']!), at)
+                : DateTime.parse(fields['date']!);
             upcoming.add((
               id: _stageId(workspace, record.id, at),
-              title: fields['title']!,
               at: at,
               kind: kind,
+              message: reminderMessage(
+                kind: kind,
+                name: fields['title']!,
+                daysToGo: daysBetween(at, dueDate),
+                seed: record.id + at.day,
+                progress: kind == RecordKind.renewals ? null : progress,
+                provider: fields['provider'],
+              ),
+              link: (kind: kind, recordId: record.id, workspace: workspace),
             ));
           }
         }
@@ -297,6 +368,11 @@ class ReminderNotifications {
               marker: marker,
               login: login,
               title: fields['title']!,
+              link: (
+                kind: RecordKind.tasks,
+                recordId: task.id,
+                workspace: workspace,
+              ),
             ));
           }
         }
@@ -308,9 +384,19 @@ class ReminderNotifications {
         if (at.isAfter(now)) {
           upcoming.add((
             id: id,
-            title: fields['title']!,
             at: at,
             kind: RecordKind.tasks,
+            message: reminderMessage(
+              kind: RecordKind.tasks,
+              name: fields['title']!,
+              daysToGo: 0,
+              seed: task.id,
+            ),
+            link: (
+              kind: RecordKind.tasks,
+              recordId: task.id,
+              workspace: workspace,
+            ),
           ));
         }
       }
@@ -348,9 +434,19 @@ class ReminderNotifications {
           visibleIds.add(id);
           upcoming.add((
             id: id,
-            title: catchUpSuggestion(person, visit.id),
             at: at,
             kind: RecordKind.catchUp,
+            message: reminderMessage(
+              kind: RecordKind.catchUp,
+              name: catchUpSuggestion(person, visit.id),
+              daysToGo: 0,
+              seed: visit.id,
+            ),
+            link: (
+              kind: RecordKind.catchUp,
+              recordId: visit.id,
+              workspace: workspace,
+            ),
           ));
         }
       }
@@ -381,11 +477,16 @@ class ReminderNotifications {
       await _plugin.cancel(id: id);
     }
     for (final assignment in assignments) {
+      final message = taskAssignedMessage(
+        assignment.title,
+        assignment.link.recordId,
+      );
       await _plugin.show(
         id: assignment.id,
-        title: 'Task assigned to you',
-        body: assignment.title,
+        title: message.title,
+        body: message.body,
         notificationDetails: _details,
+        payload: encodeReminderLink(assignment.link),
       );
       await assignment.source.writeSetting(assignment.marker, assignment.login);
     }
@@ -395,16 +496,11 @@ class ReminderNotifications {
       }
       await _plugin.zonedSchedule(
         id: entry.id,
-        title: switch (entry.kind) {
-          RecordKind.people => 'Birthday reminder',
-          RecordKind.renewals => 'Life Admin reminder',
-          RecordKind.tasks => 'Task due',
-          RecordKind.catchUp => 'Time to catch up',
-          _ => 'Occasion reminder',
-        },
-        body: entry.title,
+        title: entry.message.title,
+        body: entry.message.body,
         scheduledDate: entry.at,
         notificationDetails: _details,
+        payload: encodeReminderLink(entry.link),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
     }

@@ -156,6 +156,7 @@ class _HomePageState extends State<HomePage> {
   final _homeChanges = ValueNotifier(0);
   bool get _household => widget.householdRepository != null;
   StreamSubscription<void>? _sharedChanges;
+  StreamSubscription<ReminderLink>? _reminderTaps;
 
   @override
   void initState() {
@@ -169,10 +170,13 @@ class _HomePageState extends State<HomePage> {
       });
     }
     unawaited(_refreshNotifications());
+    _reminderTaps = ReminderNotifications.taps.listen(_openReminder);
+    unawaited(_openLaunchReminder());
   }
 
   @override
   void dispose() {
+    _reminderTaps?.cancel();
     _sharedChanges?.cancel();
     _homeChanges.dispose();
     super.dispose();
@@ -212,6 +216,46 @@ class _HomePageState extends State<HomePage> {
         );
       }
     }
+  }
+
+  Future<void> _openLaunchReminder() async {
+    final link = await _notifications.launchLink();
+    if (link != null && mounted) _openReminder(link);
+  }
+
+  /// Opens the birthday, occasion, renewal, task or catch-up a reminder is about.
+  void _openReminder(ReminderLink link) {
+    if (!mounted) return;
+    final here = widget.householdRepository ?? 'personal';
+    if (link.workspace != here) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            link.workspace == 'personal'
+                ? 'That reminder is from your personal lists, not this household.'
+                : 'That reminder is from a household. Open the household to see it.',
+          ),
+        ),
+      );
+      return;
+    }
+    final area = switch (link.kind) {
+      RecordKind.people => Area.people,
+      RecordKind.occasions => Area.occasions,
+      RecordKind.renewals => Area.admin,
+      RecordKind.tasks => Area.tasks,
+      RecordKind.catchUp => Area.catchUp,
+      _ => null,
+    };
+    final navigator = _sectionNavigator.currentState;
+    if (area == null) return;
+    if (navigator == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openReminder(link));
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    navigator.popUntil((route) => route.isFirst);
+    unawaited(_open(area, recordId: link.recordId));
   }
 
   void _notificationSettings() {
@@ -313,6 +357,7 @@ class _HomePageState extends State<HomePage> {
         database: widget.database,
         list: area.optionalList!,
         addOnOpen: add,
+        highlightRecordId: recordId,
         onChanged: _refreshNotifications,
       ),
       Area.more => MorePage(
