@@ -199,7 +199,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SwitchListTile, 'Recommendations'));
+      final recommendationsSwitch = find.descendant(
+        of: find.widgetWithText(ListTile, 'Recommendations'),
+        matching: find.byType(Switch),
+      );
+      await tester.ensureVisible(recommendationsSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(recommendationsSwitch);
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -220,7 +226,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Movie · From Avery'), findsOneWidget);
       expect(find.textContaining('Added'), findsOneWidget);
-      await tester.tap(find.widgetWithText(CheckboxListTile, 'The Iron Giant'));
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'The Iron Giant'),
+          matching: find.byType(Checkbox),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Let Avery know?'), findsOneWidget);
       expect(message, isNull);
@@ -236,7 +247,12 @@ void main() {
       )).single;
       expect(DateTime.tryParse(record.fields['addedAt']!), isNotNull);
       expect(record.fields['finished'], 'yes');
-      await tester.tap(find.widgetWithText(CheckboxListTile, 'The Iron Giant'));
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'The Iron Giant'),
+          matching: find.byType(Checkbox),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Let Avery know?'), findsNothing);
       expect(find.text('1 to try'), findsOneWidget);
@@ -426,7 +442,7 @@ void main() {
     expect(find.text('Birthdays'), findsNothing);
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
-    expect(find.text('NOT ON YOUR BOTTOM BAR'), findsOneWidget);
+    expect(find.text('EVERYTHING ELSE'), findsOneWidget);
     await tester.ensureVisible(find.text('Birthdays'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Birthdays'));

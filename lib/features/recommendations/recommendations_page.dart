@@ -90,6 +90,10 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
       builder: (_) => _RecommendationEditor(fields: record?.fields),
     );
     if (fields == null || !mounted) return;
+    if (fields.containsKey('__delete') && record != null) {
+      await _delete(record);
+      return;
+    }
     await _save(
       () => widget.database.saveRecord(
         RecordKind.recommendations,
@@ -177,55 +181,32 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     final friend = fields['recommendedBy'] ?? '';
     final added = DateTime.tryParse(fields['addedAt'] ?? '')?.toLocal();
     final dates = MaterialLocalizations.of(context);
+    // Laid out like a task: tick on the left, tap the row to edit it.
     return Card(
       key: ValueKey(record.id),
       margin: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: CheckboxListTile(
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: const EdgeInsets.only(left: 4, right: 8),
-              value: fields['finished'] == 'yes',
-              onChanged: _saving
-                  ? null
-                  : (value) => _toggle(record, value == true),
-              title: Text(
-                fields['title']!,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    friend.isEmpty
-                        ? category.label
-                        : '${category.label} · From $friend',
-                  ),
-                  if (added != null)
-                    Text('Added ${dates.formatMediumDate(added)}'),
-                ],
-              ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.only(left: 4, right: 16),
+        leading: Checkbox(
+          value: fields['finished'] == 'yes',
+          onChanged: _saving ? null : (value) => _toggle(record, value == true),
+        ),
+        title: Text(
+          fields['title']!,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              friend.isEmpty
+                  ? category.label
+                  : '${category.label} · From $friend',
             ),
-          ),
-          PopupMenuButton<String>(
-            enabled: !_saving,
-            tooltip: 'Options for ${fields['title']}',
-            icon: Icon(category.icon, color: sage, size: 21),
-            onSelected: (action) {
-              if (action == 'edit') {
-                _edit(record);
-              } else {
-                _delete(record);
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Edit')),
-              PopupMenuItem(value: 'delete', child: Text('Delete')),
-            ],
-          ),
-          const SizedBox(width: 4),
-        ],
+            if (added != null) Text('Added ${dates.formatMediumDate(added)}'),
+          ],
+        ),
+        onTap: _saving ? null : () => _edit(record),
       ),
     );
   }
@@ -419,6 +400,12 @@ class _RecommendationEditorState extends State<_RecommendationEditor> {
       ),
     ),
     actions: [
+      if (widget.fields != null)
+        TextButton(
+          onPressed: () => Navigator.pop(context, {'__delete': 'yes'}),
+          style: TextButton.styleFrom(foregroundColor: coral),
+          child: const Text('Delete'),
+        ),
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),

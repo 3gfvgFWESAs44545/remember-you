@@ -10,7 +10,7 @@
 | **Occasions** | Holidays, anniversaries and your own dates, with their checklists and gifts. |
 | **+** | Asks **What are you adding?**. **A gift** and **A task** sit at the bottom, in reach of your thumb, with **Something else** above them. The + knows where you are: on Occasions a big **Add an occasion** button appears at the bottom, on an occasion plan the gift and task are added to that plan, and on a person they’re added for that person. It replaces the round + buttons screens used to have. |
 | **Birthdays** | Everyone you celebrate, sorted by whose birthday is next, with their gift ideas. |
-| **More** | **People** at the top, then Shopping, Tasks, Life Admin, Catch Up, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Not on your bottom bar**. |
+| **More** | **People** at the top, then Shopping, Tasks, Life Admin, Catch Up, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Everything else**. |
 
 Every area has its own gear in the top right for its settings, with **Filter** beside it where a list can be narrowed down. **Settings** on Home gathers them in one place, along with notifications, the bottom bar, the app’s look, sync and backup.
 
@@ -85,7 +85,7 @@ Tap the gear for **Life Admin settings**: when to warn you, whether to show Life
 
 ## More
 
-Open **More** to see every list as a card. Tap the gear to switch lists on or off. Turning a list off hides it and keeps its entries.
+Open **More** to see every list as a card. Tap the gear to switch lists on or off, or tap the gear on a list’s row for that list’s own settings. Turning a list off hides it and keeps its entries.
 
 ### Task List
 
