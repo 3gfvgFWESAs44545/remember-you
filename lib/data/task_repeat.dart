@@ -1,0 +1,204 @@
+import 'occasion_calendar.dart';
+import 'shopping_database.dart';
+
+/// How a task comes back once it is ticked off.
+///
+/// Stored in a task's `repeat` field as `daily`, `weekly:1,4` (ISO weekdays,
+/// Monday is 1), `monthly`, `yearly` or `every:3` (days). Empty means once.
+sealed class TaskRepeat {
+  const TaskRepeat();
+
+  static TaskRepeat? parse(String? value) {
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return null;
+    if (text == 'daily') return const EveryDays(1);
+    if (text == 'monthly') return const Monthly();
+    if (text == 'yearly') return const Yearly();
+    if (text.startsWith('every:')) {
+      final days = int.tryParse(text.substring(6));
+      return days == null || days < 1 || days > 365 ? null : EveryDays(days);
+    }
+    if (text == 'weekly') return const Weekly({});
+    if (text.startsWith('weekly:')) {
+      final days = {
+        for (final part in text.substring(7).split(','))
+          if (int.tryParse(part) case final day? when day >= 1 && day <= 7) day,
+      };
+      return Weekly(days);
+    }
+    return null;
+  }
+
+  String get value;
+  String get label;
+
+  /// The next due date after [from].
+  DateTime next(DateTime from);
+}
+
+class EveryDays extends TaskRepeat {
+  const EveryDays(this.days);
+  final int days;
+
+  @override
+  String get value => days == 1 ? 'daily' : 'every:$days';
+
+  @override
+  String get label => days == 1 ? 'Daily' : 'Every $days days';
+
+  @override
+  DateTime next(DateTime from) =>
+      DateTime(from.year, from.month, from.day + days);
+}
+
+class Weekly extends TaskRepeat {
+  const Weekly(this.weekdays);
+
+  /// ISO weekdays. Empty means the same weekday as the due date.
+  final Set<int> weekdays;
+
+  static const names = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  @override
+  String get value => weekdays.isEmpty
+      ? 'weekly'
+      : 'weekly:${(weekdays.toList()..sort()).join(',')}';
+
+  @override
+  String get label {
+    if (weekdays.isEmpty) return 'Weekly';
+    final sorted = weekdays.toList()..sort();
+    if (sorted.length == 1) return 'Every ${names[sorted.single - 1]}';
+    return 'Every ${sorted.map((day) => names[day - 1].substring(0, 3)).join(', ')}';
+  }
+
+  @override
+  DateTime next(DateTime from) {
+    if (weekdays.isEmpty) {
+      return DateTime(from.year, from.month, from.day + 7);
+    }
+    for (var offset = 1; offset <= 7; offset++) {
+      final candidate = DateTime(from.year, from.month, from.day + offset);
+      if (weekdays.contains(candidate.weekday)) return candidate;
+    }
+    return DateTime(from.year, from.month, from.day + 7);
+  }
+}
+
+class Monthly extends TaskRepeat {
+  const Monthly();
+
+  @override
+  String get value => 'monthly';
+
+  @override
+  String get label => 'Monthly';
+
+  @override
+  DateTime next(DateTime from) {
+    final lastDay = DateTime(from.year, from.month + 2, 0).day;
+    return DateTime(
+      from.year,
+      from.month + 1,
+      from.day > lastDay ? lastDay : from.day,
+    );
+  }
+}
+
+class Yearly extends TaskRepeat {
+  const Yearly();
+
+  @override
+  String get value => 'yearly';
+
+  @override
+  String get label => 'Yearly';
+
+  @override
+  DateTime next(DateTime from) {
+    final lastDay = DateTime(from.year + 1, from.month + 1, 0).day;
+    return DateTime(
+      from.year + 1,
+      from.month,
+      from.day > lastDay ? lastDay : from.day,
+    );
+  }
+}
+
+enum TaskDoneStyle { keep, hideAfterDay, section }
+
+enum TaskSort { due, newest }
+
+/// The Task list's own settings, kept on this device.
+typedef TaskPreferences = ({
+  bool allowRepeats,
+  bool repeatFromDone,
+  TaskDoneStyle done,
+  TaskSort sort,
+  bool assignToMe,
+});
+
+const tasksAllowRepeatsKey = 'tasksAllowRepeats';
+const tasksRepeatFromKey = 'tasksRepeatFrom';
+const tasksDoneKey = 'tasksDone';
+const tasksSortKey = 'tasksSort';
+const tasksAssignKey = 'tasksDefaultAssignee';
+
+Future<TaskPreferences> loadTaskPreferences(ShoppingDatabase database) async {
+  final done = await database.readSetting(tasksDoneKey);
+  return (
+    allowRepeats: await database.readSetting(tasksAllowRepeatsKey) != 'no',
+    repeatFromDone: await database.readSetting(tasksRepeatFromKey) == 'done',
+    done:
+        TaskDoneStyle.values.where((style) => style.name == done).firstOrNull ??
+        TaskDoneStyle.section,
+    sort: await database.readSetting(tasksSortKey) == 'newest'
+        ? TaskSort.newest
+        : TaskSort.due,
+    assignToMe: await database.readSetting(tasksAssignKey) == 'me',
+  );
+}
+
+/// Ticks a task off. A repeating task leaves a completed copy in history and
+/// comes back with its next due date.
+Future<void> completeTask(
+  ShoppingDatabase database,
+  HouseholdRecord task, {
+  required bool repeatFromDone,
+  DateTime? now,
+}) => database.transaction(() async {
+  final today = dateOnly(now ?? DateTime.now());
+  final fields = task.fields;
+  final repeat = TaskRepeat.parse(fields['repeat']);
+  await database.saveRecord(
+    RecordKind.tasks,
+    {...fields, 'complete': 'yes', 'completedAt': dateValue(today)},
+    id: task.id,
+    expected: fields,
+  );
+  if (repeat == null) return;
+  final due = DateTime.tryParse(fields['date'] ?? '');
+  var base = repeatFromDone || due == null ? today : due;
+  var next = repeat.next(base);
+  // A long-overdue task comes back once, on its next date from today.
+  while (next.isBefore(today)) {
+    base = next;
+    next = repeat.next(base);
+  }
+  await database.saveRecord(RecordKind.tasks, {
+    ...fields,
+    'date': dateValue(next),
+    'complete': 'no',
+    'completedAt': '',
+  });
+});
+
+DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
