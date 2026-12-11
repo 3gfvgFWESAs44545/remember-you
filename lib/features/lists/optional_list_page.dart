@@ -567,6 +567,12 @@ class _OptionalListPageState extends State<OptionalListPage> {
             _ => SectionArtwork.gifts,
           },
           actions: [
+            if (showFilter)
+              ListFilterButton(
+                value: _filtered,
+                options: {false: 'All', true: filterLabel},
+                onChanged: (selected) => setState(() => _filtered = selected),
+              ),
             if (switch (widget.list) {
                   OptionalList.tasks =>
                     'Task list settings: repeats, done tasks, defaults',
@@ -604,41 +610,15 @@ class _OptionalListPageState extends State<OptionalListPage> {
             ],
           ),
         ],
-        if (!task || showFilter) ...[
+        if (wish && mine.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 10,
-                  children: [
-                    if (!task)
-                      FilledButton.icon(
-                        onPressed: _saving ? null : () => _edit(data),
-                        icon: const Icon(Icons.add_rounded),
-                        label: Text(
-                          widget.list == OptionalList.catchUp
-                              ? 'Track a person'
-                              : 'Add $_itemName',
-                        ),
-                      ),
-                    if (wish && mine.isNotEmpty)
-                      OutlinedButton.icon(
-                        onPressed: () => _copy(mine),
-                        icon: const Icon(Icons.copy_rounded),
-                        label: const Text('Copy my list'),
-                      ),
-                  ],
-                ),
-              ),
-              if (showFilter)
-                ListFilterButton(
-                  value: _filtered,
-                  options: {false: 'All', true: filterLabel},
-                  onChanged: (selected) => setState(() => _filtered = selected),
-                ),
-            ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              onPressed: () => _copy(mine),
+              icon: const Icon(Icons.copy_rounded),
+              label: const Text('Copy my list'),
+            ),
           ),
         ],
         const SizedBox(height: 12),

@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../../app/quick_add.dart';
+
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
 import 'birthday_dates.dart';
@@ -123,14 +125,19 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
   late final StreamSubscription<void> _updates;
   bool _saving = false;
 
+  /// What the bottom bar's + adds here: a gift or a task on this plan.
+  QuickAddTarget _quickAdd = const QuickAddTarget();
+
   @override
   void initState() {
     super.initState();
     _updates = widget.database.sharedUpdates.listen((_) => _refresh());
+    QuickAdd.register(this, () => _quickAdd);
   }
 
   @override
   void dispose() {
+    QuickAdd.unregister(this);
     _updates.cancel();
     super.dispose();
   }
@@ -344,6 +351,11 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           : readBirthdayTasks(record, birthday.year);
       Future<void> saveTasks(List<OccasionTask> updated) =>
           _saveTasks(record, birthday, updated);
+      _quickAdd = QuickAddTarget(
+        forName: title,
+        onGift: () => _change(() => widget.onAddGift(record, birthday)),
+        onTask: () => _addTask(tasks, saveTasks),
+      );
       final pending = [
         for (var index = 0; index < tasks.length; index++)
           if (!tasks[index].done) index,
@@ -381,7 +393,6 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           if (!taskTitles.contains(title.toLowerCase()))
             (title: title, done: false),
       ];
-      const bannerText = warmWhite;
       return Scaffold(
         appBar: AppBar(
           title: Text(pageTitle),
@@ -447,8 +458,8 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                             value: progress.completedFraction,
                             minHeight: 5,
                             borderRadius: BorderRadius.circular(5),
-                            color: const Color(0xffffd8ba),
-                            backgroundColor: bannerText.withValues(alpha: 0.2),
+                            color: pine,
+                            backgroundColor: track,
                             semanticsLabel:
                                 'Plan progress, ${total - left} of $total done',
                           ),
@@ -459,8 +470,8 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                         total == 0
                             ? 'No tasks added yet'
                             : occasionRemainingLabel(left),
-                        style: TextStyle(
-                          color: bannerText,
+                        style: const TextStyle(
+                          color: muted,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -468,25 +479,9 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  children: [
-                    Text(
-                      'What’s left to do',
-                      style: pageHeading.copyWith(fontSize: 22),
-                    ),
-                    TextButton.icon(
-                      onPressed: _saving
-                          ? null
-                          : () => _change(
-                              () => widget.onAddGift(record, birthday),
-                            ),
-                      icon: const Icon(Icons.card_giftcard_outlined, size: 18),
-                      label: const Text('Add gift'),
-                    ),
-                  ],
+                Text(
+                  'What’s left to do',
+                  style: pageHeading.copyWith(fontSize: 22),
                 ),
                 if (left == 0)
                   Padding(
@@ -581,17 +576,6 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                 ],
               ],
             ),
-          ),
-        ),
-        floatingActionButton: SafeArea(
-          top: false,
-          left: false,
-          right: false,
-          child: FloatingActionButton(
-            onPressed: _saving ? null : () => _addTask(tasks, saveTasks),
-            tooltip: 'Add task',
-            shape: const CircleBorder(),
-            child: const Icon(Icons.add),
           ),
         ),
       );

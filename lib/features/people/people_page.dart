@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/quick_add.dart';
 import '../../app/ry_icons.dart';
 import '../../data/shopping_database.dart';
 import '../lists/task_editor_page.dart';
 import '../planning/occasion_plan_page.dart' show isGiftOutstanding;
 import '../planning/planning_page.dart';
-import 'add_chooser.dart';
 import 'people_gifts.dart';
 import 'person_setup_page.dart';
 
@@ -123,6 +123,14 @@ class _PeoplePageState extends State<PeoplePage> {
   @override
   void initState() {
     super.initState();
+    QuickAdd.register(
+      this,
+      () => QuickAddTarget(
+        primaryLabel: 'Add a person',
+        primaryLeading: const RyIconTile('section-people', size: 36),
+        onPrimary: _add,
+      ),
+    );
     _sharedChanges = widget.database.sharedUpdates.listen((_) {
       if (mounted) _reload();
     });
@@ -135,6 +143,7 @@ class _PeoplePageState extends State<PeoplePage> {
 
   @override
   void dispose() {
+    QuickAdd.unregister(this);
     _sharedChanges?.cancel();
     super.dispose();
   }
@@ -168,14 +177,6 @@ class _PeoplePageState extends State<PeoplePage> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: paper,
     appBar: AppBar(backgroundColor: paper),
-    floatingActionButton: FloatingActionButton(
-      tooltip: 'Add a person',
-      onPressed: _add,
-      backgroundColor: ink,
-      foregroundColor: Colors.white,
-      shape: const CircleBorder(),
-      child: const Icon(Icons.person_add_alt_1_outlined),
-    ),
     body: FutureBuilder(
       future: _people,
       builder: (context, snapshot) {
@@ -356,6 +357,29 @@ class PersonPage extends StatefulWidget {
 class _PersonPageState extends State<PersonPage> {
   late var _data = _load();
   var _showTasks = false;
+  String? _name;
+
+  @override
+  void initState() {
+    super.initState();
+    QuickAdd.register(
+      this,
+      () => QuickAddTarget(
+        forName: _name,
+        onGift: () async {
+          final person = (await _data).person;
+          if (person != null && mounted) await _addGift(person);
+        },
+        onTask: _addTask,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    QuickAdd.unregister(this);
+    super.dispose();
+  }
 
   Future<
     ({
@@ -485,26 +509,13 @@ class _PersonPageState extends State<PersonPage> {
     if (mounted) _reload();
   }
 
-  Future<void> _chooseAdd(HouseholdRecord person) async {
-    final choice = await showAddChooser(
-      context,
-      forName: person.fields['title'],
-    );
-    if (!mounted) return;
-    switch (choice) {
-      case 'gift':
-        await _addGift(person);
-      case 'task':
-        await _addTask();
-    }
-  }
-
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: _data,
     builder: (context, snapshot) {
       final data = snapshot.data;
       final person = data?.person;
+      _name = person?.fields['title'];
       return Scaffold(
         backgroundColor: paper,
         appBar: AppBar(
@@ -526,16 +537,6 @@ class _PersonPageState extends State<PersonPage> {
             ],
           ],
         ),
-        floatingActionButton: person == null
-            ? null
-            : FloatingActionButton(
-                tooltip: 'Add for ${person.fields['title']}',
-                onPressed: () => _chooseAdd(person),
-                backgroundColor: ink,
-                foregroundColor: Colors.white,
-                shape: const CircleBorder(),
-                child: const Icon(Icons.add),
-              ),
         body: snapshot.hasError
             ? Center(
                 child: OutlinedButton(

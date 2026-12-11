@@ -8,17 +8,17 @@
 | --- | --- |
 | **Home** | Today’s page: upcoming birthdays, occasions and Life Admin under **Up next**, **Next week**, **Next month**, **Next year** and so on, with a heads-up for anything due soon. Empty sections are hidden. Tap the gear for Settings. |
 | **Occasions** | Holidays, anniversaries and your own dates, with their checklists and gifts. |
-| **+** | Asks **What are you adding?**: **A gift** or **A task**, with **Something else** below for a person, an occasion, shopping, Life Admin and any other list you use. |
+| **+** | Asks **What are you adding?**. **A gift** and **A task** sit at the bottom, in reach of your thumb, with **Something else** above them. The + knows where you are: on Occasions a big **Add an occasion** button appears at the bottom, on an occasion plan the gift and task are added to that plan, and on a person they’re added for that person. It replaces the round + buttons screens used to have. |
 | **Birthdays** | Everyone you celebrate, sorted by whose birthday is next, with their gift ideas. |
-| **Lists** | **People** at the top, then Shopping, Tasks, Life Admin, Catch Up, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Not on your bottom bar**. |
+| **More** | **People** at the top, then Shopping, Tasks, Life Admin, Catch Up, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Not on your bottom bar**. |
 
-Every area has its own gear in the top right for its settings. **Settings** on Home gathers them in one place, along with notifications, the bottom bar, the app’s look, sync and backup.
+Every area has its own gear in the top right for its settings, with **Filter** beside it where a list can be narrowed down. **Settings** on Home gathers them in one place, along with notifications, the bottom bar, the app’s look, sync and backup.
 
 To rearrange the bottom bar, open **Settings → Bottom bar**. Drag tabs into the first five rows to pin them, then tap **Save**.
 
 ## People
 
-Open **Lists → People**, or choose **+ → Something else → Person**. Adding someone takes two steps:
+Open **More → People**, or choose **+ → Something else → Person**. Adding someone takes two steps:
 
 1. **Who are you adding?** Their name, how you know them (Family, Friend, Partner, Work or Other), the relationship, and their birthday. The year is optional.
 2. **When do you buy them presents?** Tick their birthday, Christmas, Valentine’s Day, Mother’s Day or Father’s Day.
@@ -31,7 +31,7 @@ People are grouped by Family, Friends and so on, with **All**, **Family**, **Fri
 
 Add someone with **+ → Something else → Person** and set their birthday to see it coming up on Home. **Birthdays** lists everyone by whose birthday is next, grouped by month, with how old they’re turning. Tap the gift button for **All gift ideas**, or the gear for **Birthday settings** (reminders and whether to show ages).
 
-Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. Birthdays live in their own tab. Tap the round **Filter** button to choose **Holidays**, **Anniversaries** or **Other**.
+Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. Birthdays live in their own tab. Tap **Filter** beside the gear to choose **Holidays**, **Anniversaries** or **Other**.
 
 Tap a birthday or occasion to see the checklist and linked gifts. Every preset has an **Add … starter checklist** button. It adds suggested tasks that aren’t already on your plan. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents.
 
@@ -43,7 +43,7 @@ Tick off planning tasks and mark gifts as bought as you go. Both count toward th
 
 ## Gifts
 
-Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Birthdays → All gift ideas** later to search ideas or update their status. Tap any gift to edit it, or to **Delete** it.
+Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Birthdays → All gift ideas** later to search ideas or update their status, and use **Filter** to see only gifts **Still to get** or **Bought**. Tap any gift to edit it, or to **Delete** it.
 
 Keep **Private surprise** on when a gift should stay on your device. Turn it off if you want the household to help with the purchase. Earlier GitHub history can retain details of gifts you previously shared. [How household privacy works](household-guide.md#what-syncs).
 
@@ -73,7 +73,7 @@ Tap the gear on the Shopping list for **Shopping settings**:
 
 ## Life Admin
 
-Life Admin is for the things that come round again: car insurance, MOT, boiler service, passport and so on. Open it from **Lists**, or add one with **+ → Life Admin item**. Save the due date and how often it repeats. Provider, price, reference, link and notes are optional.
+Life Admin is for the things that come round again: car insurance, MOT, boiler service, passport and so on. Open it from **More**, or add one with **+ → Life Admin item**. Save the due date and how often it repeats. Provider, price, reference, link and notes are optional.
 
 Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. The list shows the next step, and the item says **What to do now**. Tick steps off as you go and add your own. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
 
@@ -83,9 +83,9 @@ Tap the gear for **Life Admin settings**: when to warn you, whether to show Life
 
 <img src="screenshots/life-admin.png" width="238" alt="Sample renewals and costs in Life Admin">
 
-## Lists
+## More
 
-Open **Lists** to see every list as a card. Tap the gear to switch lists on or off. Turning a list off hides it and keeps its entries.
+Open **More** to see every list as a card. Tap the gear to switch lists on or off. Turning a list off hides it and keeps its entries.
 
 ### Task List
 

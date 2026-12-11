@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/shopping_database.dart';
 import 'package:remember_you/features/planning/planning_page.dart';
 
+import 'support/quick_add.dart';
+
 void main() {
   testWidgets('People opens linked gift ideas and preselects the recipient', (
     tester,
@@ -55,7 +57,7 @@ void main() {
     expect(find.text('Previous name'), findsNothing);
     expect(find.text('Board game'), findsNothing);
 
-    await tester.tap(find.byTooltip('Add gift idea'));
+    await quickAdd(tester, 'gift');
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Gift idea name'),

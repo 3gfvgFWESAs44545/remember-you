@@ -6,6 +6,8 @@ import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/planning/occasion_plan_page.dart';
 import 'package:remember_you/features/planning/planning_page.dart';
 
+import 'support/quick_add.dart';
+
 void main() {
   testWidgets(
     'Birthdays gathers both birthday sources and Occasions leaves them out',
@@ -141,7 +143,7 @@ void main() {
         find.widgetWithText(CheckboxListTile, 'Last year’s cookbook'),
         findsNothing,
       );
-      await tester.tap(find.text('Add gift'));
+      await quickAdd(tester, 'gift');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'New gift');
       await tester.pump();
@@ -359,14 +361,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Last year’s flowers'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Add task'));
+      await quickAdd(tester, 'task');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Post a card');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('Post a card'), findsOneWidget);
 
-      await tester.tap(find.text('Add gift'));
+      await quickAdd(tester, 'gift');
       await tester.pumpAndSettle();
       expect(find.text('Private surprise'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).first, 'Garden gloves');
@@ -460,9 +462,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('8 things left to do'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Add gift'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add gift'));
+      await quickAdd(tester, 'gift');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Book tokens');
       await tester.pump();

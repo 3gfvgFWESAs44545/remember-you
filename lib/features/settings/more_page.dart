@@ -150,7 +150,7 @@ class _ListsPageState extends State<ListsPage> {
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 105),
                 children: [
                   PageHeader(
-                    title: 'Lists',
+                    title: 'More',
                     subtitle: enabled == null
                         ? ''
                         : '${enabled.length} ${enabled.length == 1 ? 'list' : 'lists'} in this notebook',
@@ -163,7 +163,7 @@ class _ListsPageState extends State<ListsPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 10),
                   if (widget.openPeople case final openPeople?) ...[
                     SettingsGroup(
                       children: [
@@ -178,8 +178,8 @@ class _ListsPageState extends State<ListsPage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
                   ],
+                  const SettingsLabel('Lists'),
                   if (snapshot.hasError)
                     OutlinedButton(
                       onPressed: () => setState(() {

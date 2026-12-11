@@ -13,6 +13,7 @@ import 'occasion_art.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/design.dart';
+import '../../app/quick_add.dart';
 import '../../app/list_filter_button.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
@@ -152,6 +153,7 @@ class _PlanningPageState extends State<PlanningPage> {
   bool _saving = false;
   _RenewalFilter _renewalFilter = _RenewalFilter.all;
   _OccasionFilter _occasionFilter = _OccasionFilter.all;
+  _GiftFilter _giftFilter = _GiftFilter.all;
   bool _showAges = true;
   bool _showCosts = true;
   Map<int, List<OccasionTask>> _steps = {};
@@ -271,9 +273,35 @@ class _PlanningPageState extends State<PlanningPage> {
     return entries;
   }
 
+  QuickAddTarget _quickAddTarget() {
+    if (widget.openRenewalId != null || widget.openPersonId != null) {
+      return const QuickAddTarget();
+    }
+    return switch (widget.kind) {
+      RecordKind.gifts => QuickAddTarget(
+        forName: widget.giftRecipient?.fields['title'],
+        onGift: _addRecord,
+      ),
+      RecordKind.occasions => QuickAddTarget(
+        primaryLabel: 'Add an occasion',
+        onPrimary: _addRecord,
+      ),
+      RecordKind.renewals => QuickAddTarget(
+        primaryLabel: 'Add a Life Admin item',
+        onPrimary: _addRecord,
+      ),
+      RecordKind.people => QuickAddTarget(
+        primaryLabel: 'Add a birthday',
+        onPrimary: _addRecord,
+      ),
+      _ => const QuickAddTarget(),
+    };
+  }
+
   @override
   void initState() {
     super.initState();
+    QuickAdd.register(this, _quickAddTarget);
     if (widget.addOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _addRecord();
@@ -290,6 +318,7 @@ class _PlanningPageState extends State<PlanningPage> {
 
   @override
   void dispose() {
+    QuickAdd.unregister(this);
     _sharedChanges?.cancel();
     _giftSearch.dispose();
     super.dispose();
@@ -999,17 +1028,32 @@ class _PlanningPageState extends State<PlanningPage> {
     }
   }
 
-  Widget _renewalFilters(int upcoming, int overdue) => Align(
-    alignment: AlignmentDirectional.centerEnd,
-    child: ListFilterButton(
-      value: _renewalFilter,
-      options: {
-        _RenewalFilter.all: 'All',
-        _RenewalFilter.upcoming: 'Due soon ($upcoming)',
-        _RenewalFilter.overdue: 'Overdue ($overdue)',
-      },
-      onChanged: (filter) => setState(() => _renewalFilter = filter),
-    ),
+  Widget _renewalFilters(int upcoming, int overdue) => ListFilterButton(
+    value: _renewalFilter,
+    options: {
+      _RenewalFilter.all: 'All',
+      _RenewalFilter.upcoming: 'Due soon ($upcoming)',
+      _RenewalFilter.overdue: 'Overdue ($overdue)',
+    },
+    onChanged: (filter) => setState(() => _renewalFilter = filter),
+  );
+
+  Widget _giftFilterButton() => ListFilterButton(
+    value: _giftFilter,
+    options: const {
+      _GiftFilter.all: 'All gifts',
+      _GiftFilter.toGet: 'Still to get',
+      _GiftFilter.bought: 'Bought',
+    },
+    onChanged: (filter) => setState(() => _giftFilter = filter),
+  );
+
+  Widget _occasionFilterButton() => ListFilterButton(
+    value: _occasionFilter,
+    options: {
+      for (final filter in _OccasionFilter.values) filter: filter.label,
+    },
+    onChanged: (filter) => setState(() => _occasionFilter = filter),
   );
 
   List<Widget> _occasionRows(
@@ -1020,17 +1064,6 @@ class _PlanningPageState extends State<PlanningPage> {
       (entry) => _occasionFilter.includes(entry.art),
     );
     return [
-      Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: ListFilterButton(
-          value: _occasionFilter,
-          options: {
-            for (final filter in _OccasionFilter.values) filter: filter.label,
-          },
-          onChanged: (filter) => setState(() => _occasionFilter = filter),
-        ),
-      ),
-      const SizedBox(height: 8),
       if (visible.isEmpty)
         Padding(
           padding: const EdgeInsets.all(18),
@@ -1945,33 +1978,6 @@ class _PlanningPageState extends State<PlanningPage> {
         _ => _buildList(context),
       };
 
-  Widget? _addButton() {
-    if (!widget.showAddButton ||
-        widget.openRenewalId != null ||
-        widget.openPersonId != null)
-      return null;
-    final button = SafeArea(
-      top: false,
-      left: false,
-      right: false,
-      child: FloatingActionButton(
-        onPressed: _saving ? null : _addRecord,
-        tooltip: 'Add $_singular',
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add),
-      ),
-    );
-    final recipient = widget.giftRecipient;
-    if (recipient == null) return button;
-    return FutureBuilder<_PlanningList>(
-      future: _records,
-      builder: (context, snapshot) =>
-          snapshot.data?.people.containsKey(recipient.id) == true
-          ? button
-          : const SizedBox.shrink(),
-    );
-  }
-
   Widget _buildList(BuildContext context) => Scaffold(
     appBar: !widget.showAppBar
         ? null
@@ -1984,7 +1990,6 @@ class _PlanningPageState extends State<PlanningPage> {
               _ => widget.title,
             }),
           ),
-    floatingActionButton: _addButton(),
     body: FutureBuilder(
       future: _records,
       builder: (context, snapshot) {
@@ -2073,12 +2078,21 @@ class _PlanningPageState extends State<PlanningPage> {
             _RenewalFilter.upcoming => upcoming,
             _RenewalFilter.overdue => overdue,
           },
-          RecordKind.gifts when query.isNotEmpty => sorted.where(
-            (gift) => [
-              gift.fields['title'],
-              _giftRecipientName(gift, list.people),
-              gift.fields['occasion'],
-            ].nonNulls.any((value) => value.toLowerCase().contains(query)),
+          RecordKind.gifts => sorted.where(
+            (gift) =>
+                switch (_giftFilter) {
+                  _GiftFilter.all => true,
+                  _GiftFilter.toGet => isGiftOutstanding(gift),
+                  _GiftFilter.bought => !isGiftOutstanding(gift),
+                } &&
+                (query.isEmpty ||
+                    [
+                      gift.fields['title'],
+                      _giftRecipientName(gift, list.people),
+                      gift.fields['occasion'],
+                    ].nonNulls.any(
+                      (value) => value.toLowerCase().contains(query),
+                    )),
           ),
           _ => sorted,
         };
@@ -2109,6 +2123,14 @@ class _PlanningPageState extends State<PlanningPage> {
                         : _introduction,
                     art: _sectionArt,
                     actions: [
+                      if (widget.kind == RecordKind.occasions &&
+                          list.occasions.isNotEmpty)
+                        _occasionFilterButton(),
+                      if (widget.kind == RecordKind.renewals &&
+                          sorted.isNotEmpty)
+                        _renewalFilters(upcoming.length, overdue.length),
+                      if (widget.kind == RecordKind.gifts && sorted.isNotEmpty)
+                        _giftFilterButton(),
                       if (widget.kind == RecordKind.occasions)
                         CircleIconButton(
                           icon: Icons.settings_outlined,
@@ -2143,8 +2165,6 @@ class _PlanningPageState extends State<PlanningPage> {
                       sorted.isNotEmpty) ...[
                     _lifeAdminSummary(sorted, upcoming, overdue),
                     const SizedBox(height: 12),
-                    _renewalFilters(upcoming.length, overdue.length),
-                    const SizedBox(height: 8),
                   ],
                 ],
                 if (giftScope != null && recipient == null)
@@ -2193,7 +2213,7 @@ class _PlanningPageState extends State<PlanningPage> {
                     padding: const EdgeInsets.all(18),
                     child: Text(
                       widget.kind == RecordKind.gifts
-                          ? 'No gifts match your search.'
+                          ? 'No gifts match.'
                           : 'No renewals in this view.',
                     ),
                   ),
@@ -2255,6 +2275,8 @@ class _PlanningPageState extends State<PlanningPage> {
 }
 
 enum _RenewalFilter { all, upcoming, overdue }
+
+enum _GiftFilter { all, toGet, bought }
 
 enum _OccasionFilter {
   all('All', 'Add an occasion to get started.'),

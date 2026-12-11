@@ -230,16 +230,13 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     );
   }
 
-  Widget _categoryPicker() => Align(
-    alignment: AlignmentDirectional.centerEnd,
-    child: ListFilterButton<_Category?>(
-      value: _categoryFilter,
-      options: {
-        null: 'All categories',
-        for (final category in _Category.values) category: category.label,
-      },
-      onChanged: (category) => setState(() => _categoryFilter = category),
-    ),
+  Widget _categoryPicker() => ListFilterButton<_Category?>(
+    value: _categoryFilter,
+    options: {
+      null: 'All categories',
+      for (final category in _Category.values) category: category.label,
+    },
+    onChanged: (category) => setState(() => _categoryFilter = category),
   );
 
   @override
@@ -297,11 +294,10 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                             ? 'All caught up'
                             : '${pending.length} to try',
                         art: SectionArtwork.recommendations,
+                        actions: [if (records.isNotEmpty) _categoryPicker()],
                       ),
                       const SizedBox(height: 12),
                       if (records.isNotEmpty) ...[
-                        _categoryPicker(),
-                        const SizedBox(height: 12),
                         if (matching.isEmpty)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 8),
