@@ -134,10 +134,13 @@ nextGiftTask(
 Future<int> addDueGiftTasks(
   ShoppingDatabase database, {
   DateTime? now,
-  String login = '',
+  String? login,
 }) async {
   final preferences = await loadPeoplePreferences(database);
   if (!preferences.autoGiftTasks) return 0;
+  login ??= database.sharedShopping
+      ? await database.readSetting(householdLoginKey) ?? ''
+      : '';
   final today = DateTime(
     (now ?? DateTime.now()).year,
     (now ?? DateTime.now()).month,

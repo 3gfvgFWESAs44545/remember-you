@@ -10,63 +10,52 @@ import 'package:remember_you/features/recommendations/recommendations_page.dart'
 import 'package:remember_you/features/settings/dock_editor_page.dart';
 
 void main() {
-  testWidgets(
-    'Quick add pins the current list action below its other options',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 620);
-      addTearDown(tester.view.reset);
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
-      addTearDown(database.close);
-      await tester.runAsync(() async {
-        await database.initialize();
-        await database.writeOptionalLists(OptionalList.values.toSet());
-      });
-      await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Lists'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Tasks'));
-      await tester.pumpAndSettle();
-      expect(find.text('Add task'), findsNothing);
-      expect(find.text('Tap + to add your first task.'), findsOneWidget);
+  testWidgets('Quick add asks for a gift or a task before anything else', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 720);
+    addTearDown(tester.view.reset);
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.writeOptionalLists(OptionalList.values.toSet());
+    });
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
 
-      final quickAdd = find.byTooltip('Jot something down');
-      final task = find.widgetWithText(ListTile, 'Task');
-      final shopping = find.widgetWithText(ListTile, 'Shopping item');
-      await tester.tap(quickAdd);
-      await tester.pumpAndSettle();
-      expect(task, findsOneWidget);
-      expect(task.hitTestable(), findsOneWidget);
-      expect(
-        tester.getCenter(task).dy,
-        greaterThan(tester.getCenter(shopping).dy),
-      );
-      await tester.tap(task);
-      await tester.pumpAndSettle();
-      expect(find.text('New task'), findsOneWidget);
-      await tester.enterText(
-        find.byType(TextFormField),
-        'Book the dog groomer',
-      );
-      await tester.tap(find.text('Save task'));
-      await tester.pumpAndSettle();
-      expect(find.text('Book the dog groomer'), findsOneWidget);
-      expect(find.text('New task'), findsNothing);
+    final quickAdd = find.byTooltip('Jot something down');
+    await tester.tap(quickAdd);
+    await tester.pumpAndSettle();
+    expect(find.text('What are you adding?'), findsOneWidget);
+    expect(find.text('A gift'), findsOneWidget);
+    expect(find.text('SOMETHING ELSE'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('A task')).dy,
+      lessThan(tester.getCenter(find.text('Shopping item')).dy),
+    );
+    await tester.tap(find.text('A task'));
+    await tester.pumpAndSettle();
+    expect(find.text('New task'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Book the dog groomer',
+    );
+    await tester.tap(find.text('Save task'));
+    await tester.pumpAndSettle();
+    expect(find.text('New task'), findsNothing);
+    final tasks = await tester.runAsync(
+      () => database.loadRecords(RecordKind.tasks),
+    );
+    expect(tasks!.single.fields['title'], 'Book the dog groomer');
 
-      await tester.tap(find.text('Lists'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Shopping'));
-      await tester.pumpAndSettle();
-      await tester.tap(quickAdd);
-      await tester.pumpAndSettle();
-      expect(shopping.hitTestable(), findsOneWidget);
-      expect(
-        tester.getCenter(shopping).dy,
-        greaterThan(tester.getCenter(task).dy),
-      );
-    },
-  );
+    await tester.tap(quickAdd);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A gift'));
+    await tester.pumpAndSettle();
+    expect(find.text('What’s the gift idea?'), findsOneWidget);
+  });
 
   testWidgets('the navigation editor can pin a list and reorder the dock', (
     tester,
@@ -286,15 +275,15 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final (action, editor) in [
-      ('Gift idea', 'What’s the gift idea?'),
-      ('Birthday', 'Add person'),
+      ('A gift', 'What’s the gift idea?'),
+      ('Birthday plan', 'Add person'),
     ]) {
       await tester.tap(find.byTooltip('Jot something down'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(action));
       await tester.pumpAndSettle();
       expect(find.text(editor), findsOneWidget);
-      if (action == 'Gift idea') {
+      if (action == 'A gift') {
         await tester.tap(find.byTooltip('Cancel gift idea'));
       } else {
         await tester.tap(find.text('Cancel'));

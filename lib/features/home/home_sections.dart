@@ -6,9 +6,11 @@ library;
 String homeSectionFor(DateTime due, DateTime today) {
   final start = DateTime(today.year, today.month, today.day);
   final day = DateTime(due.year, due.month, due.day);
-  final days = DateTime.utc(day.year, day.month, day.day)
-      .difference(DateTime.utc(start.year, start.month, start.day))
-      .inDays;
+  final days = DateTime.utc(
+    day.year,
+    day.month,
+    day.day,
+  ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
   if (days < 0) return 'Overdue';
   if (days <= 7) return 'Up next';
   if (days <= 14) return 'Next week';

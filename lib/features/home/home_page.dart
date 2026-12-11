@@ -4,6 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'debug_page.dart';
 import 'home_sections.dart';
+import '../../app/ry_icons.dart';
+import '../lists/task_editor_page.dart';
+import '../people/add_chooser.dart';
+import '../people/people_gifts.dart';
+import '../people/people_page.dart';
 
 import '../../app/design.dart';
 import '../../data/extra_tools.dart';
@@ -215,6 +220,18 @@ class _HomePageState extends State<HomePage> {
       });
     }
     unawaited(_refreshNotifications());
+    unawaited(_addGiftTasks());
+  }
+
+  /// Adds this year's "Arrange and buy a gift" tasks once they are due.
+  Future<void> _addGiftTasks() async {
+    try {
+      if (await addDueGiftTasks(widget.database) > 0 && mounted) {
+        await _refreshNotifications();
+      }
+    } catch (_) {
+      // Gift tasks are added again next time Home opens.
+    }
   }
 
   @override
@@ -377,6 +394,7 @@ class _HomePageState extends State<HomePage> {
         database: widget.database,
         openList: (list) => _open(Area.forAppList(list)),
         openListSettings: _openListSettings,
+        openPeople: () => _openPeople(),
         offTheBar: [
           for (final (destination, area, colour) in [
             (DockDestination.occasions, Area.occasions, AreaColour.occasions),
@@ -533,7 +551,7 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     final options = [
       (Area.occasions, 'Occasion'),
-      (Area.people, 'Birthday'),
+      (Area.people, 'Birthday plan'),
       (Area.gifts, 'Gift idea'),
       if (enabled.contains(AppList.shopping)) (Area.shopping, 'Shopping item'),
       if (enabled.contains(AppList.tasks)) (Area.tasks, 'Task'),
@@ -543,63 +561,47 @@ class _HomePageState extends State<HomePage> {
       if (enabled.contains(AppList.recommendations))
         (Area.recommendations, 'Recommendation'),
     ];
-    final suggested = options
-        .where((option) => option.$1 == _sectionObserver.area)
-        .firstOrNull;
-    final area = await showModalBottomSheet<Area>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        Widget optionTile((Area, String) option) => ListTile(
-          leading: _AreaIcon(area: option.$1),
-          title: Text(option.$2),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => Navigator.pop(sheetContext, option.$1),
-        );
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text(
-                    'Jot something down',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        for (final option in options)
-                          if (option != suggested) optionTile(option),
-                      ],
-                    ),
-                  ),
-                ),
-                if (suggested != null) ...[
-                  const Divider(height: 20),
-                  Material(
-                    color: softSage,
-                    borderRadius: BorderRadius.circular(16),
-                    clipBehavior: Clip.antiAlias,
-                    child: optionTile(suggested),
-                  ),
-                ],
-              ],
+    final choice = await showAddChooser(
+      context,
+      showTask: enabled.contains(AppList.tasks),
+      others: [
+        (
+          key: 'person',
+          label: 'Person',
+          leading: const RyIconTile('section-people', size: 36),
+        ),
+        for (final option in options)
+          if (option.$1 != Area.gifts && option.$1 != Area.tasks)
+            (
+              key: option.$1.name,
+              label: option.$2,
+              leading: _AreaIcon(area: option.$1),
             ),
-          ),
-        );
-      },
+      ],
     );
-    if (area != null && mounted) {
-      _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
-      await _open(area, add: true);
+    if (choice == null || !mounted) return;
+    _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
+    switch (choice) {
+      case 'gift':
+        await _open(Area.gifts, add: true);
+      case 'task':
+        if (await editTask(context, widget.database) && mounted) {
+          await _refreshNotifications();
+        }
+      case 'person':
+        await _openPeople(add: true);
+      default:
+        await _open(Area.values.byName(choice), add: true);
     }
+  }
+
+  Future<void> _openPeople({bool add = false}) async {
+    await _sectionNavigator.currentState!.push<void>(
+      MaterialPageRoute(
+        builder: (_) => PeoplePage(database: widget.database, addOnOpen: add),
+      ),
+    );
+    if (mounted) _refreshHome(() => _upcoming = _loadUpcoming());
   }
 
   Future<void> _showBackups({bool startBackup = false}) async {

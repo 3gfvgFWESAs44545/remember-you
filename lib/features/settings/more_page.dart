@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/ry_icons.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
@@ -30,8 +31,12 @@ class ListsPage extends StatefulWidget {
     required this.database,
     required this.openList,
     required this.openListSettings,
+    this.openPeople,
     this.offTheBar = const [],
   });
+
+  /// Opens People: everyone you buy for, with their occasions.
+  final VoidCallback? openPeople;
 
   final ShoppingDatabase database;
   final ValueChanged<AppList> openList;
@@ -159,6 +164,22 @@ class _ListsPageState extends State<ListsPage> {
                     ],
                   ),
                   const SizedBox(height: 18),
+                  if (widget.openPeople case final openPeople?) ...[
+                    SettingsGroup(
+                      children: [
+                        ListTile(
+                          leading: const RyIconTile('section-people'),
+                          title: const Text('People'),
+                          subtitle: const Text(
+                            'Everyone you buy for and celebrate',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: openPeople,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (snapshot.hasError)
                     OutlinedButton(
                       onPressed: () => setState(() {
