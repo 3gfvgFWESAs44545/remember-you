@@ -10,11 +10,11 @@ Each person uses their own GitHub account. One person owns the private data repo
 
 ## 1. Create the household on the owner’s phone
 
-1. Choose **Get started → With my household**. If you already use the app, go to **More → Settings → Personal mode → Open household**.
+1. Choose **Get started → With my household**. If you already use the app, go to **Settings → Personal mode → Open household**.
 2. Tap **Create a private repository** and give it a name you’ll recognise, such as `family-plans`.
 3. Enter your GitHub access token and tap **Create private repository**. The app checks your account, creates the private repository and fills in the household address.
 4. During onboarding, leave **Use this token for the first sync** selected to reuse it for that sync. Choose **Set up a new household**, add any starter people and occasions, and go to Home.
-5. Open **More → Settings → Sync & backup** to check the last successful sync. If you switched from Settings or skipped the first sync, tap **Sync now** and enter a token that can access the repository.
+5. Open **Settings → Sync & backup** to check the last successful sync. If you switched from Settings or skipped the first sync, tap **Sync now** and enter a token that can access the repository.
 
 | Choose a household | Create a private repository | Check the last sync |
 | :---: | :---: | :---: |
@@ -26,7 +26,7 @@ Expand **How do I get an access token?** in the app for the link and prompts. On
 
 ## 2. Invite a member from the owner’s phone
 
-1. Go to **More → Settings → Household settings → Invite a household member**.
+1. Go to **Settings → Household → Invite a household member**.
 2. Choose **Invite with GitHub username**. Enter the other person’s username and your own access token. Tap **Send invitation**. GitHub gives the other person write access when they accept, so their phone can sync edits.
 3. Tap **Copy joining instructions** and send the copied text. It contains the GitHub acceptance link and the household address. **Copy address only** copies just the owner/repository address.
 4. If the in-app invitation fails, tap **Open GitHub Collaborators** on the same screen to manage access on GitHub.
@@ -60,7 +60,7 @@ Set **Private surprise** before saving a gift for someone who has household acce
 
 ### Shared tasks and wishes
 
-Turn on **Task List** or **Wish List** in **More → Optional lists** on each phone that should show the list. Sync to bring over shared records. If you assign a task, other members can see the task. The assignee gets assignment and due-date alerts after syncing on Android with phone reminders on. Shared wishes appear alongside your own wishes.
+Turn on **Task List** or **Wish List** in **Lists** (tap the gear) on each phone that should show the list. Sync to bring over shared records. If you assign a task, other members can see the task. The assignee gets assignment and due-date alerts after syncing on Android with phone reminders on. Shared wishes appear alongside your own wishes.
 
 | Assigned tasks | Shared wish list |
 | :---: | :---: |
@@ -68,7 +68,7 @@ Turn on **Task List** or **Wish List** in **More → Optional lists** on each ph
 
 ## Sync day to day
 
-Tap **More → Settings → Sync & backup → Sync now** for an immediate update. At the token prompt, select **Keep syncing while this household is open** to check for changes while the workspace is open and the app is in the foreground. Leaving the workspace ends that session. You can still make changes while offline and sync them when you reconnect.
+Tap **Settings → Sync & backup → Sync now** for an immediate update. At the token prompt, select **Keep syncing while this household is open** to check for changes while the workspace is open and the app is in the foreground. Leaving the workspace ends that session. You can still make changes while offline and sync them when you reconnect.
 
 **Leave household** switches workspaces. You can reopen the same household on that device and access its offline records. On a new phone, use **Restore from GitHub** or join the same household again for synced data. Private records remain on the device where you added them.
 

@@ -48,4 +48,4 @@ The **Keep recent dev builds** workflow runs when a prerelease is published. It 
 
 ## Sample data and screenshots
 
-Use an isolated app profile and fictional records when refreshing the guides. **More → Settings → Debug → Add dummy data** fills the personal workspace’s core sections. Optional lists can be populated through **More → Optional lists** and the normal add flows. The household screenshots use two fictional identities and a local GitHub API fixture. Keep live household records, account tokens and signing keys out of screenshots and commits.
+Use an isolated app profile and fictional records when refreshing the guides. **Settings → Debug tools → Add dummy data** fills the personal workspace’s core sections. Optional lists can be populated through **Lists** (tap the gear) and the normal add flows. The household screenshots use two fictional identities and a local GitHub API fixture. Keep live household records, account tokens and signing keys out of screenshots and commits.

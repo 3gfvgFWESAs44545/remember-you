@@ -16,7 +16,7 @@ Updating an existing installation? Make a personal backup first, then open the A
 ## 3. Try your first plan
 
 1. **See what’s left to do.** On **Home** or **Occasions**, tap an occasion, such as Christmas, to open its checklist and gifts. Add an occasion with **+ → Occasion**.
-2. **Shop by aisle.** Tap **+ → Shopping list item** and type a name. Pick a past match or use **Add new item** to choose an aisle. Open **Shopping** and tick it off.
+2. **Shop by aisle.** Tap **+ → Shopping item** and type a name. Pick a past match or use **Add new item** to choose an aisle. Open **Lists → Shopping** and tick it off.
 3. **Save a gift idea.** Tap **+ → Gift idea**, enter the idea and choose who it’s for. Use **Add more details** if you know the price, shop or link. Leave **Private surprise** on to keep a surprise on your device.
 
 | Upcoming plans | What’s left to do |
@@ -25,6 +25,6 @@ Updating an existing installation? Make a personal backup first, then open the A
 
 ## 4. Make it yours
 
-Open **More → Optional lists** to add Task List, Catch Up, Wish List or Recommendations. Open **More → Settings** for reminders, backup and bottom navigation. To explore with sample records, use **More → Settings → Debug → Add dummy data** in personal mode. This adds records to the current personal workspace.
+Open **Lists** and tap the gear to switch on Task List, Catch Up, Wish List or Recommendations. Tap the gear on Home for Settings: reminders, the bottom bar, the app’s look and backup. To explore with sample records, use **Settings → Debug tools → Add dummy data** in personal mode. This adds records to the current personal workspace.
 
 [Explore every section in the user guide](user-guide.md).

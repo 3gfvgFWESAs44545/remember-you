@@ -6,29 +6,23 @@
 
 | Tab | What you’ll find |
 | --- | --- |
-| **Home** | Upcoming birthdays, occasions and renewals. Tap a card to see the plan. |
-| **Occasions** | Birthdays, holidays, anniversaries and other dates, with their tasks and gifts. |
-| **+** | Quick add for shopping items, gifts, people, occasions, Life Admin and enabled optional lists. |
-| **Shopping** | Active shopping, illustrated aisles and the collected catalogue. |
-| **More** | People, Gifts, Life Admin and optional lists. Tap the gear in the top right to open Settings. |
+| **Home** | Today’s page: upcoming birthdays, occasions and Life Admin, with a heads-up for anything due soon. Tap the gear for Settings. |
+| **Occasions** | Holidays, anniversaries and your own dates, with their checklists and gifts. |
+| **+** | Jot something down: occasions, birthdays, gift ideas, shopping, tasks, Life Admin and any other list you use. |
+| **Birthdays** | Everyone you celebrate, sorted by whose birthday is next, with their gift ideas. |
+| **Lists** | Shopping, Tasks, Life Admin, Catch Up, Wish List and Recommendations. |
 
-To rearrange the bottom bar, open **More → Settings → Bottom navigation**. Drag tabs into the first five rows to pin them, then tap **Save**. Home, Quick add and More stay available and can be moved. Enable an optional list before pinning it.
+Every area has its own gear in the top right for its settings. **Settings** on Home gathers them in one place, along with notifications, the bottom bar, the app’s look, sync and backup.
 
-Tap **+** inside a list to find its add action highlighted at the bottom of Quick add, with the other actions above it.
+To rearrange the bottom bar, open **Settings → Bottom bar**. Drag tabs into the first five rows to pin them, then tap **Save**.
 
-<img src="screenshots/quick-add.png" width="238" alt="Quick add with Task highlighted below the other actions">
+## Birthdays and occasions
 
-| More | Settings | Rearrange the bottom bar |
-| :---: | :---: | :---: |
-| <img src="screenshots/more.png" width="220" alt="More with People, Gifts, Life Admin and enabled optional lists"> | <img src="screenshots/settings.png" width="220" alt="Settings with sync, notifications, navigation and debug options"> | <img src="screenshots/dock-editor.png" width="220" alt="Draggable items in the bottom navigation editor"> |
+Add someone with **+ → Birthday** and set their birthday to see it coming up on Home. **Birthdays** lists everyone by whose birthday is next, grouped by month, with how old they’re turning. Tap the gift button for **All gift ideas**, or the gear for **Birthday settings** (reminders and whether to show ages).
 
-## People, birthdays and occasions
+Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. Birthdays live in their own tab. Tap the round **Filter** button to choose **Holidays**, **Anniversaries** or **Other**.
 
-Add someone with **+ → Person** and set a birthday to see it coming up on Home. Open **More → People** to review their details and gift ideas. Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date.
-
-In **Occasions**, tap the round **Filter** button and choose **Birthdays**, **Holidays**, **Anniversaries** or **Other**. **All** shows the full list, with completed occasions at the end. **Birthdays** includes dates saved in People and birthdays added directly as occasions.
-
-Tap a birthday or occasion to see the checklist and linked gifts. Every preset has an **Add … starter checklist** button, including birthdays and anniversaries. It adds suggested tasks that aren’t already on your plan. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents, and Halloween includes getting sweets for trick-or-treaters.
+Tap a birthday or occasion to see the checklist and linked gifts. Every preset has an **Add … starter checklist** button. It adds suggested tasks that aren’t already on your plan. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents.
 
 Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. Finishing a recurring occasion carries it forward to its next date and keeps the previous gifts in history.
 
@@ -38,7 +32,7 @@ Tick off planning tasks and mark gifts as bought as you go. Both count toward th
 
 ## Gifts
 
-Choose **+ → Gift idea**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **More → Gifts** later to search ideas or update their status.
+Choose **+ → Gift idea**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Birthdays → All gift ideas** later to search ideas or update their status.
 
 Keep **Private surprise** on when a gift should stay on your device. Turn it off if you want the household to help with the purchase. Earlier GitHub history can retain details of gifts you previously shared. [How household privacy works](household-guide.md#what-syncs).
 
@@ -50,11 +44,17 @@ Keep **Private surprise** on when a gift should stay on your device. Turn it off
 
 ## Shopping
 
-1. Tap **+ → Shopping list item** and type what you’re looking for. Select a previous match to reuse its details.
-2. For something new, tap **Add new item** and choose a preset aisle or enter your own. Add a quantity or note if useful.
-3. In **Shopping**, tap **Filter → By aisle** to group items or **Filter → All items** for one list. Use **Aisle order** to match your route through the shop.
-4. Tick off items as you go. The **Undo** banner stays for about ten seconds.
-5. In **Collected**, re-add a past item or tap the pencil to change its saved details. Tap the bin and confirm to remove it from the catalogue and from future matches. Collected item deletions sync in a household.
+1. Tap **+ → Shopping item** and type what you’re looking for. Select a previous match to reuse its details.
+2. For something new, tap **Add new item** and pick its aisle. Choose **New aisle…** if it isn’t there. Add a quantity or note if useful.
+3. Tick off items as you go. The **Undo** banner stays for about ten seconds.
+4. In **Collected**, re-add a past item or tap the pencil to change its saved details. Tap the bin and confirm to remove it from the catalogue and from future matches.
+
+Tap the gear on the Shopping list for **Shopping settings**:
+
+- **Aisles**: drag them into the order you walk round the shop, rename or hide one, or delete it and move its items to another aisle.
+- **Show items**: by aisle or as one list.
+- **Ticked-off items**: hide them straight away, or keep them struck through until you tap **Finish the trip**.
+- **Tick sounds**: on or off.
 
 | Shopping by aisle | Frozen and fresh aisles |
 | :---: | :---: |
@@ -62,27 +62,33 @@ Keep **Private surprise** on when a gift should stay on your device. Turn it off
 
 ## Life Admin
 
-Use **+ → Life Admin reminder** to choose a preset, such as car insurance, MOT or boiler service, or add a custom reminder. Save the due date and repeat interval. Provider, price, reference, link and notes are optional.
+Life Admin is for the things that come round again: car insurance, MOT, boiler service, passport and so on. Open it from **Lists**, or add one with **+ → Life Admin item**. Save the due date and how often it repeats. Provider, price, reference, link and notes are optional.
 
-Open **More → Life Admin** and tap **Filter** to see all renewals, those due soon or overdue ones. When you record a renewal, confirm what you paid, who you used and the next date. Earlier details remain in its history. In household mode you can choose whether to share a record.
+Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. The list shows the next step, and the item says **What to do now**. Tick steps off as you go and add your own. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
+
+Anything due in the next two weeks shows as a **Heads up** on Home, with its next step.
+
+Tap the gear for **Life Admin settings**: when to warn you, whether to show Life Admin on Home, whether to show costs and a total for the year, and the steps each type starts with. **Add a renewal type** adds your own, such as a TV licence.
 
 <img src="screenshots/life-admin.png" width="238" alt="Sample renewals and costs in Life Admin">
 
-## Optional lists
+## Lists
 
-Turn lists on in **More → Optional lists**. They’ll appear in More, and you can pin them to the bottom bar. Turning a list off hides it and keeps its entries.
+Open **Lists** to see every list as a card. Tap the gear to switch lists on or off. Turning a list off hides it and keeps its entries.
 
 ### Task List
 
-Tap **+ → Task** to add a task with an optional due date, then check it off when it’s done. In household mode, sync to load members and choose an assignee when adding or editing a task. Use **Filter → Assigned to me** to see your assignments. Assignment and due-date alerts go to the assignee’s Android phone after they sync with **Phone reminders** enabled. Personal tasks can also have due-date reminders.
+Tap **+ → Task** to add a task with an optional due date and repeat, then tick it off when it’s done. A repeating task (daily, weekly on chosen days, monthly, yearly or every few days) adds the next one when you tick it off. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
+
+Tap the gear for **Task list settings**: allow repeating tasks, count the next one from the due date or the day you did it, keep ticked-off tasks, hide them after a day or move them to a **Ticked off** section, sort by due date or newest, and assign new tasks to yourself in a household.
 
 ### Catch Up
 
-Choose a friend or relative from People, set how often you’d like to check in and use **Log visit** after you see them. Use **Filter → Due to catch up** to see who’s due for a visit. Visit history stays on your device. On Android, Catch Up reminders can suggest a coffee, walk, lunch or call.
+Choose a friend or relative from People, set how often you’d like to check in and use **Log visit** after you see them. Use **Filter → Due to catch up** to see who’s due for a visit. Visit history stays on your device. On Android, Catch Up reminders can suggest a coffee, walk, lunch or call. Use the gear to choose how often to catch up with someone new.
 
 ### Wish List
 
-Save items you’d like to receive, with an optional shop link and notes. Use **Copy idea** or **Copy my list** to paste the text into a message. Choose **Share with household** on a wish if you’d like other members to see it after syncing. In a household, use **Filter → My ideas only** to show just your wishes.
+Save items you’d like to receive, with an optional shop link and notes. Use **Copy idea** or **Copy my list** to paste the text into a message. Choose **Share with household** on a wish if you’d like other members to see it after syncing. In a household, use **Filter → My ideas only** to show just your wishes. Use the gear to share new wishes with the household by default.
 
 ### Recommendations
 
@@ -94,24 +100,30 @@ Save a movie, show, game, book, podcast or other recommendation and who sent it.
 
 ## Notifications on Android
 
-Open **More → Settings → Notifications** and turn on **Phone reminders**. Allow notifications when Android asks. Choose a category or Life Admin type to adjust its lead times. The app schedules reminders for 9 am local time.
+Open **Settings → Notifications** and turn on **Phone reminders**. Allow notifications when Android asks. Choose a category or Life Admin type to adjust its lead times. The app schedules reminders for 9 am local time.
 
 To change one item, open its **Reminder schedule** and choose a custom schedule, the category schedule or no reminders. Completing a birthday or occasion plan cancels any remaining alerts for that occurrence. A recurring plan can alert again at its next date.
 
 <img src="screenshots/notifications.png" width="238" alt="Reminder lead times in notification settings">
 
+## Look
+
+Open **Settings → Look** to choose the app icon. The heart-and-tick comes in eight colours: Highlighter, Ink blue, Midnight, Blush, Coral, Washi green, Paper and Lavender. Your home screen icon updates a moment after you pick one. Some launchers take a few seconds.
+
+Choose an **Accent colour** for buttons, switches and highlights, or turn on **Match the app icon**.
+
 ## Back up and restore
 
-In personal mode, open **More → Settings → Sync & backup → Back up now**. Choose a password and save the encrypted .rybackup file somewhere you can reach from a new phone. Keep the password so you can restore it. In a browser, check Downloads if the app starts a download.
+In personal mode, open **Settings → Sync & backup → Back up now**. Choose a password and save the encrypted .rybackup file somewhere you can reach from a new phone. Keep the password so you can restore it. In a browser, check Downloads if the app starts a download.
 
 On Android, open **Sync & backup → Backup and restore → Scheduled backups**. Choose **Every day**, **Every 3 days** or **Weekly**, then pick a writable folder. You can use OneDrive or Google Drive when Android’s file picker exposes a writable location. Android schedules the work, so check **Last saved** and confirm the file appears in that folder.
 
-On a fresh install, choose **Get started → Restore data → Restore from a backup**. In an empty personal workspace, choose **More → Settings → Sync & backup → Backup and restore → Restore from a backup**. Select the file and enter its password. Use **Restore from GitHub** for the shared records in a household. Private local records stay on the original device. [Moving a household to a new phone](household-guide.md#sync-day-to-day).
+On a fresh install, choose **Get started → Restore data → Restore from a backup**. In an empty personal workspace, choose **Settings → Sync & backup → Backup and restore → Restore from a backup**. Select the file and enter its password. Use **Restore from GitHub** for the shared records in a household. Private local records stay on the original device. [Moving a household to a new phone](household-guide.md#sync-day-to-day).
 
 <img src="screenshots/backup-android.png" width="238" alt="Android backup and restore screen with daily backups scheduled">
 
 ## Test with sample records
 
-In a personal test workspace, open **More → Settings → Debug → Add dummy data**. The app adds fictional records to your current workspace. Use the same Debug screen to test notifications or clear a chosen section. Deleting a section removes the records in it, including any real records you entered.
+In a personal test workspace, open **Settings → Debug tools → Add dummy data**. The app adds fictional records to your current workspace. Use the same Debug screen to test notifications or clear a chosen section. Deleting a section removes the records in it, including any real records you entered.
 
 If an alert goes missing, check Android’s notification permission, the item’s date and whether the plan is already complete. For a missing shared record, check both phones are using the same private household and sync them in order.
