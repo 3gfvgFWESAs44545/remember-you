@@ -6,6 +6,8 @@ import 'package:remember_you/features/planning/notification_settings_page.dart';
 import 'package:remember_you/features/planning/planning_page.dart';
 import 'package:remember_you/features/planning/reminder_notifications.dart';
 
+import 'support/quick_add.dart';
+
 void main() {
   testWidgets('a person can save a birthday reminder override', (tester) async {
     final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
@@ -23,7 +25,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add person'));
+    await quickAdd(tester, 'here');
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Name'), 'Sam');
     final schedule = find.text('Reminder schedule');

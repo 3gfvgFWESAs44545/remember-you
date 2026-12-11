@@ -5,6 +5,8 @@ import 'package:remember_you/data/shopping_database.dart';
 import 'package:remember_you/features/people/people_gifts.dart';
 import 'package:remember_you/features/people/people_page.dart';
 
+import 'support/quick_add.dart';
+
 void main() {
   test(
     'gift tasks are added once, 4 weeks before, and not after a delete',
@@ -55,7 +57,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No one here yet'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Add a person'));
+    await quickAdd(tester, 'here');
     await tester.pumpAndSettle();
     expect(find.text('Who are you adding?'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Emma Smith');

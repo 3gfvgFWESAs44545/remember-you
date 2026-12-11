@@ -31,10 +31,12 @@ void main() {
     expect(find.text('What are you adding?'), findsOneWidget);
     expect(find.text('A gift'), findsOneWidget);
     expect(find.text('SOMETHING ELSE'), findsOneWidget);
+    // Gift and task sit below everything else, nearest the thumb.
     expect(
       tester.getCenter(find.text('A task')).dy,
-      lessThan(tester.getCenter(find.text('Shopping item')).dy),
+      greaterThan(tester.getCenter(find.text('Person')).dy),
     );
+    expect(find.text('Add an occasion'), findsNothing);
     await tester.tap(find.text('A task'));
     await tester.pumpAndSettle();
     expect(find.text('New task'), findsOneWidget);
@@ -55,6 +57,24 @@ void main() {
     await tester.tap(find.text('A gift'));
     await tester.pumpAndSettle();
     expect(find.text('What’s the gift idea?'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancel gift idea'));
+    await tester.pumpAndSettle();
+
+    // On Occasions, the sheet offers a big Add an occasion at the bottom.
+    await tester.tap(find.text('Occasions'));
+    await tester.pumpAndSettle();
+    await tester.tap(quickAdd);
+    await tester.pumpAndSettle();
+    final addOccasion = find.text('Add an occasion');
+    expect(addOccasion, findsOneWidget);
+    expect(
+      tester.getCenter(addOccasion).dy,
+      greaterThan(tester.getCenter(find.text('A gift')).dy),
+    );
+    expect(find.widgetWithText(ListTile, 'Occasion'), findsNothing);
+    await tester.tap(addOccasion);
+    await tester.pumpAndSettle();
+    expect(find.text('Add an occasion'), findsOneWidget);
   });
 
   testWidgets('the navigation editor can pin a list and reorder the dock', (
@@ -170,7 +190,7 @@ void main() {
       );
       await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Lists'));
+      await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
       expect(find.text('Recommendations'), findsNothing);
       await tester.tap(
@@ -246,7 +266,7 @@ void main() {
     expect(find.text('Sync & backup'), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lists'));
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.text('Life Admin'), findsOneWidget);
     expect(find.text('Shopping'), findsOneWidget);
@@ -382,7 +402,7 @@ void main() {
     expect(find.text('Remember You'), findsNothing);
     await tester.tap(find.text('Occasions'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lists'));
+    await tester.tap(find.text('More'));
     await tester.pump();
     expect(find.text('Today’s page'), findsNothing);
     await tester.pumpAndSettle();
@@ -404,7 +424,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
     expect(find.text('Birthdays'), findsNothing);
-    await tester.tap(find.text('Lists'));
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.text('NOT ON YOUR BOTTOM BAR'), findsOneWidget);
     await tester.ensureVisible(find.text('Birthdays'));

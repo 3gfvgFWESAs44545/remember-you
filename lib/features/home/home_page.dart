@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'debug_page.dart';
 import 'home_sections.dart';
 import '../../app/ry_icons.dart';
+import '../../app/quick_add.dart';
 import '../lists/task_editor_page.dart';
 import '../people/add_chooser.dart';
 import '../people/people_gifts.dart';
@@ -97,9 +98,9 @@ enum Area {
     optionalList: OptionalList.wishes,
   ),
   more(
-    'Lists',
-    'Shopping, tasks, Life Admin and your other lists.',
-    Icons.checklist_rounded,
+    'More',
+    'People, your lists, and anything not on the bottom bar.',
+    Icons.more_horiz_rounded,
     Color(0xffe6eee7),
   );
 
@@ -561,17 +562,51 @@ class _HomePageState extends State<HomePage> {
       if (enabled.contains(AppList.recommendations))
         (Area.recommendations, 'Recommendation'),
     ];
+    // The screen you're on gets its own big button at the bottom, and a
+    // screen such as an occasion plan or a person can change what the gift
+    // and task buttons add.
+    final target = QuickAdd.current;
+    final here = options
+        .where(
+          (option) =>
+              option.$1 == _sectionObserver.area &&
+              option.$1 != Area.gifts &&
+              option.$1 != Area.tasks,
+        )
+        .firstOrNull;
+    final AddOption? primary = target?.onPrimary != null
+        ? (
+            key: 'here',
+            label: target!.primaryLabel!,
+            leading:
+                target.primaryLeading ??
+                (here == null
+                    ? const Icon(Icons.add_rounded)
+                    : _AreaIcon(area: here.$1)),
+          )
+        : here == null || target?.onGift != null || target?.onTask != null
+        ? null
+        : (
+            key: here.$1.name,
+            label: _addLabel(here.$1, here.$2),
+            leading: _AreaIcon(area: here.$1),
+          );
     final choice = await showAddChooser(
       context,
-      showTask: enabled.contains(AppList.tasks),
+      forName: target?.forName,
+      showTask: enabled.contains(AppList.tasks) || target?.onTask != null,
+      primary: primary,
       others: [
-        (
-          key: 'person',
-          label: 'Person',
-          leading: const RyIconTile('section-people', size: 36),
-        ),
+        if (primary?.label != 'Add a person')
+          (
+            key: 'person',
+            label: 'Person',
+            leading: const RyIconTile('section-people', size: 36),
+          ),
         for (final option in options)
-          if (option.$1 != Area.gifts && option.$1 != Area.tasks)
+          if (option.$1 != Area.gifts &&
+              option.$1 != Area.tasks &&
+              !(primary != null && option == here))
             (
               key: option.$1.name,
               label: option.$2,
@@ -580,6 +615,20 @@ class _HomePageState extends State<HomePage> {
       ],
     );
     if (choice == null || !mounted) return;
+    final onHere = switch (choice) {
+      'here' => target?.onPrimary,
+      'gift' => target?.onGift,
+      'task' => target?.onTask,
+      _ => null,
+    };
+    if (onHere != null) {
+      await onHere();
+      if (mounted) {
+        _refreshHome(() => _upcoming = _loadUpcoming());
+        await _refreshNotifications();
+      }
+      return;
+    }
     _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
     switch (choice) {
       case 'gift':
@@ -594,6 +643,15 @@ class _HomePageState extends State<HomePage> {
         await _open(Area.values.byName(choice), add: true);
     }
   }
+
+  static String _addLabel(Area area, String label) => switch (area) {
+    Area.occasions => 'Add an occasion',
+    Area.people => 'Add a birthday plan',
+    Area.admin => 'Add a Life Admin item',
+    Area.catchUp => label,
+    Area.recommendations => 'Add a recommendation',
+    _ => 'Add a ${label.toLowerCase()}',
+  };
 
   Future<void> _openPeople({bool add = false}) async {
     await _sectionNavigator.currentState!.push<void>(
