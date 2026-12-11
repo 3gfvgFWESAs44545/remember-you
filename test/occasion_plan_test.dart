@@ -184,10 +184,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Tapping a gift opens its editor, like a shopping item.
       await tester.tap(find.text('Book tokens'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit'));
-      await tester.pumpAndSettle();
+      expect(find.text('Delete'), findsOneWidget);
       expect(find.text('Included in the next household sync.'), findsOneWidget);
       final household = find.descendant(
         of: find.byType(AlertDialog),

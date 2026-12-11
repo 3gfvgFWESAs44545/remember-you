@@ -346,6 +346,20 @@ class _HomePageState extends State<HomePage> {
         database: widget.database,
         openList: (list) => _open(Area.forAppList(list)),
         openListSettings: _openListSettings,
+        offTheBar: [
+          for (final (destination, area, colour) in [
+            (DockDestination.occasions, Area.occasions, AreaColour.occasions),
+            (DockDestination.people, Area.people, AreaColour.birthdays),
+            (DockDestination.gifts, Area.gifts, AreaColour.birthdays),
+          ])
+            if (!_dock.contains(destination))
+              (
+                label: destination.label,
+                icon: destination.icon,
+                colour: colour,
+                open: () => _open(area),
+              ),
+        ],
       ),
       _ => PlanningPage(
         database: widget.database,

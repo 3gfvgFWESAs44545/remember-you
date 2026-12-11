@@ -399,4 +399,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Shopping'), findsOneWidget);
   });
+
+  testWidgets('areas taken off the bottom bar stay reachable from Lists', (
+    tester,
+  ) async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.writeSetting(
+        dockSettingKey,
+        '["home","add","shopping","gifts","more"]',
+      );
+    });
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
+    expect(find.text('Birthdays'), findsNothing);
+    await tester.tap(find.text('Lists'));
+    await tester.pumpAndSettle();
+    expect(find.text('NOT ON YOUR BOTTOM BAR'), findsOneWidget);
+    await tester.ensureVisible(find.text('Birthdays'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Birthdays'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('All gift ideas'), findsOneWidget);
+  });
 }
