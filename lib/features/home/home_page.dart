@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'debug_page.dart';
+import 'home_sections.dart';
 
 import '../../app/design.dart';
 import '../../data/extra_tools.dart';
@@ -118,6 +119,36 @@ enum Area {
     AppList.lifeAdmin => admin,
     _ => forList(list.optionalList!),
   };
+}
+
+/// A heading with a rule after it, between Home's time groups.
+class _SectionDivider extends StatelessWidget {
+  const _SectionDivider(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      child: Row(
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+              color: muted,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(child: Divider(height: 1)),
+        ],
+      ),
+    ),
+  );
 }
 
 typedef _Upcoming = ({
@@ -907,15 +938,26 @@ class _HomePageState extends State<HomePage> {
                   ],
                 );
               }
+              final today = DateUtils.dateOnly(DateTime.now());
+              final rows = <Widget>[];
+              String? section;
+              for (final item in upcoming) {
+                final next = homeSectionFor(item.due, today);
+                if (next != section) {
+                  section = next;
+                  rows.add(_SectionDivider(next));
+                }
+                rows.add(_upcomingCard(item));
+              }
               return ListView.builder(
                 padding: padding,
-                itemCount: upcoming.length + 1,
+                itemCount: rows.length + 1,
                 itemBuilder: (context, index) => index == 0
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [header, ?_headsUp(upcoming)],
                       )
-                    : _upcomingCard(upcoming[index - 1]),
+                    : rows[index - 1],
               );
             },
           ),
