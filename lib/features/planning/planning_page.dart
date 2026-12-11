@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'gift_idea_flow.dart';
 import 'life_admin_artwork.dart';
+import 'life_admin_settings_page.dart';
+import 'life_admin_steps.dart';
 import 'notification_settings_page.dart';
 import 'reminder_rules.dart';
 import 'occasion_art.dart';
@@ -149,6 +151,8 @@ class _PlanningPageState extends State<PlanningPage> {
   _RenewalFilter _renewalFilter = _RenewalFilter.all;
   _OccasionFilter _occasionFilter = _OccasionFilter.all;
   bool _showAges = true;
+  bool _showCosts = true;
+  Map<int, List<OccasionTask>> _steps = {};
   final _giftSearch = TextEditingController();
   StreamSubscription<void>? _sharedChanges;
 
@@ -170,6 +174,14 @@ class _PlanningPageState extends State<PlanningPage> {
           await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
     }
     final records = await widget.database.loadRecords(widget.kind);
+    if (widget.kind == RecordKind.renewals) {
+      _showCosts =
+          await widget.database.readSetting(lifeAdminShowCostsKey) != 'no';
+      _steps = {
+        for (final record in records)
+          record.id: await lifeAdminStepsFor(widget.database, record.fields),
+      };
+    }
     final people = widget.kind == RecordKind.gifts
         ? await widget.database.loadRecords(RecordKind.people)
         : const <HouseholdRecord>[];
@@ -793,11 +805,12 @@ class _PlanningPageState extends State<PlanningPage> {
           if (widget.kind == RecordKind.occasions && repeats)
             'occasionOccurrence': (occasionOccurrence(fields) + 1).toString(),
           if (history != null) 'history': jsonEncode(history),
-          if (!isRenewal && repeats)
+          if (repeats)
             'tasks': writeOccasionTasks(
-              readOccasionTasks(
-                fields['tasks'],
-              ).map((task) => (title: task.title, done: false)),
+              (isRenewal
+                      ? _steps[record.id] ?? readOccasionTasks(fields['tasks'])
+                      : readOccasionTasks(fields['tasks']))
+                  .map((task) => (title: task.title, done: false)),
             ),
         },
         id: record.id,
@@ -1028,6 +1041,63 @@ class _PlanningPageState extends State<PlanningPage> {
     ];
   }
 
+  Widget _lifeAdminSummary(
+    List<HouseholdRecord> all,
+    List<HouseholdRecord> upcoming,
+    List<HouseholdRecord> overdue,
+  ) {
+    final year = DateTime.now().year;
+    var total = 0.0;
+    for (final record in all) {
+      final date = DateTime.tryParse(record.fields['date'] ?? '');
+      final cost = parseCost(record.fields['cost']);
+      if (cost == null || date == null || date.year != year) continue;
+      total += cost;
+    }
+    Widget card(String label, String value, {Color colour = ink}) => Expanded(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: rule),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SettingsLabel(label),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: colour,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        if (_showCosts) ...[
+          card(
+            'This year',
+            '£${total.toStringAsFixed(total % 1 == 0 ? 0 : 2)}',
+          ),
+          const SizedBox(width: 10),
+        ],
+        card('Due soon', '${upcoming.length}'),
+        if (overdue.isNotEmpty) ...[
+          const SizedBox(width: 10),
+          card('Overdue', '${overdue.length}', colour: coral),
+        ],
+      ],
+    );
+  }
+
   Widget _renewalRow(BuildContext context, HouseholdRecord record) {
     final values = record.fields;
     final date = DateTime.tryParse(values['date'] ?? '');
@@ -1040,7 +1110,10 @@ class _PlanningPageState extends State<PlanningPage> {
         ? null
         : MaterialLocalizations.of(context).formatMediumDate(date);
     final provider = values['provider'];
-    final cost = values['cost'];
+    final cost = _showCosts ? values['cost'] : null;
+    final steps = _steps[record.id] ?? const <OccasionTask>[];
+    final nextStep = completed ? null : nextLifeAdminStep(steps);
+    final doneSteps = steps.where((step) => step.done).length;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       leading: completed || overdue
@@ -1073,6 +1146,14 @@ class _PlanningPageState extends State<PlanningPage> {
                   : null,
             ),
           if (provider != null && provider.isNotEmpty) Text(provider),
+          if (nextStep != null)
+            Text(
+              'Next: $nextStep · $doneSteps of ${steps.length} done',
+              style: const TextStyle(
+                color: accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
         ],
       ),
       trailing: Row(
@@ -1131,6 +1212,11 @@ class _PlanningPageState extends State<PlanningPage> {
         (field.label, values[field.key]),
     ];
     final history = _history(values);
+    final steps = _steps[record.id] ?? const <OccasionTask>[];
+    final next = complete ? null : nextLifeAdminStep(steps);
+    final daysLeft = date
+        ?.difference(DateUtils.dateOnly(DateTime.now()))
+        .inDays;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1138,6 +1224,73 @@ class _PlanningPageState extends State<PlanningPage> {
           title: values['title']!,
           subtitle: complete ? '$recurrence · Completed' : recurrence,
           art: SectionArtwork.lifeAdmin,
+        ),
+        if (next != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xfffde6d8),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text.rich(
+              TextSpan(
+                style: const TextStyle(color: Color(0xff7c2d12), height: 1.4),
+                children: [
+                  const TextSpan(
+                    text: 'What to do now: ',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  TextSpan(
+                    text: daysLeft == null
+                        ? next
+                        : daysLeft < 0
+                        ? '$next. This is overdue.'
+                        : '$next. ${daysLeft == 0 ? 'It renews today' : '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} to go'}.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SettingsLabel('Before it renews'),
+        SettingsGroup(
+          children: [
+            for (final (index, step) in steps.indexed)
+              CheckboxListTile(
+                controlAffinity: ListTileControlAffinity.leading,
+                value: step.done,
+                title: Text(
+                  step.title,
+                  style: step.done
+                      ? const TextStyle(
+                          color: muted,
+                          decoration: TextDecoration.lineThrough,
+                        )
+                      : null,
+                ),
+                onChanged: _saving
+                    ? null
+                    : (done) => _saveSteps(record, [
+                        for (final (other, item) in steps.indexed)
+                          other == index
+                              ? (title: item.title, done: done == true)
+                              : item,
+                      ]),
+              ),
+            ListTile(
+              leading: const Icon(Icons.add_rounded),
+              title: const Text('Add a step'),
+              onTap: _saving ? null : () => _addStep(record, steps),
+            ),
+          ],
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+          child: Text(
+            'These steps come back every time it renews. Change the usual steps in Life Admin settings.',
+            style: TextStyle(fontSize: 13, color: muted),
+          ),
         ),
         const SizedBox(height: 14),
         Card(
@@ -1222,6 +1375,66 @@ class _PlanningPageState extends State<PlanningPage> {
         if (history.isNotEmpty) _renewalHistory(context, history),
       ],
     );
+  }
+
+  Future<void> _saveSteps(HouseholdRecord record, List<OccasionTask> steps) =>
+      _change(
+        () => widget.database.saveRecord(
+          RecordKind.renewals,
+          {...record.fields, 'tasks': writeOccasionTasks(steps)},
+          id: record.id,
+          expected: record.fields,
+        ),
+      );
+
+  Future<void> _addStep(
+    HouseholdRecord record,
+    List<OccasionTask> steps,
+  ) async {
+    final controller = TextEditingController();
+    final title = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add a step'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(labelText: 'Step'),
+          onSubmitted: (value) => Navigator.pop(context, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (title == null || title.trim().isEmpty || !mounted) return;
+    await _saveSteps(record, [...steps, (title: title.trim(), done: false)]);
+  }
+
+  Future<void> _openLifeAdminSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => LifeAdminSettingsPage(
+          database: widget.database,
+          reminderPreferences: widget.reminderPreferences ?? widget.database,
+          onChanged: widget.onRecordsChanged,
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() {
+        _records = _loadList();
+      });
+    }
   }
 
   Widget _occasionPlan(int id) => OccasionPlanPage(
@@ -1868,6 +2081,13 @@ class _PlanningPageState extends State<PlanningPage> {
                         : _introduction,
                     art: _sectionArt,
                     actions: [
+                      if (widget.kind == RecordKind.renewals)
+                        CircleIconButton(
+                          icon: Icons.settings_outlined,
+                          tooltip:
+                              'Life Admin settings: warnings, steps, costs',
+                          onPressed: _saving ? null : _openLifeAdminSettings,
+                        ),
                       if (widget.kind == RecordKind.people &&
                           giftScope == null) ...[
                         CircleIconButton(
@@ -1887,6 +2107,8 @@ class _PlanningPageState extends State<PlanningPage> {
                   const SizedBox(height: 12),
                   if (widget.kind == RecordKind.renewals &&
                       sorted.isNotEmpty) ...[
+                    _lifeAdminSummary(sorted, upcoming, overdue),
+                    const SizedBox(height: 12),
                     _renewalFilters(upcoming.length, overdue.length),
                     const SizedBox(height: 8),
                   ],

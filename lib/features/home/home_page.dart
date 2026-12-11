@@ -15,6 +15,8 @@ import '../planning/planning_page.dart';
 import '../planning/occasion_plan_page.dart';
 import '../planning/occasion_art.dart';
 import '../planning/life_admin_artwork.dart';
+import '../planning/life_admin_settings_page.dart';
+import '../planning/life_admin_steps.dart';
 import '../planning/reminder_notifications.dart';
 import '../planning/notification_settings_page.dart';
 import '../recommendations/recommendations_page.dart';
@@ -121,6 +123,7 @@ typedef _Upcoming = ({
   int recordId,
   OccasionArt art,
   OccasionProgress? progress,
+  String? nextStep,
 });
 
 class HomePage extends StatefulWidget {
@@ -242,6 +245,9 @@ class _HomePageState extends State<HomePage> {
     ]);
     final upcoming = <_Upcoming>[];
     final today = DateUtils.dateOnly(DateTime.now());
+    final showLifeAdmin =
+        (await widget.database.readEnabledLists()).contains(AppList.lifeAdmin) &&
+        await widget.database.readSetting(lifeAdminOnHomeKey) != 'no';
     for (final person in records[2]) {
       final due = birthdayPlanDate(person, today);
       if (due == null) continue;
@@ -259,6 +265,7 @@ class _HomePageState extends State<HomePage> {
           gifts: gifts.length,
           bought: gifts.where((gift) => !isGiftOutstanding(gift)).length,
         ),
+        nextStep: null,
       ));
     }
     for (var index = 0; index < 2; index++) {
@@ -268,6 +275,7 @@ class _HomePageState extends State<HomePage> {
         if (due == null || fields['complete'] == 'yes') {
           continue;
         }
+        if (index == 1 && !showLifeAdmin) continue;
         final gifts = index == 0
             ? records[3]
                   .where((gift) => isCurrentOccasionGift(gift, record))
@@ -286,6 +294,11 @@ class _HomePageState extends State<HomePage> {
                   bought: gifts
                       .where((gift) => !isGiftOutstanding(gift))
                       .length,
+                )
+              : null,
+          nextStep: index == 1
+              ? nextLifeAdminStep(
+                  await lifeAdminStepsFor(widget.database, fields),
                 )
               : null,
         ));
@@ -578,6 +591,20 @@ class _HomePageState extends State<HomePage> {
             builder: (_) => ShoppingSettingsPage(database: widget.database),
           ),
         );
+      case AppList.lifeAdmin:
+        navigator.push<void>(
+          MaterialPageRoute(
+            builder: (_) => LifeAdminSettingsPage(
+              database: widget.database,
+              reminderPreferences: _notifications.settingsDatabase,
+              onChanged: () async {
+                if (!mounted) return;
+                _refreshHome(() => _upcoming = _loadUpcoming());
+                await _refreshNotifications();
+              },
+            ),
+          ),
+        );
       case AppList.tasks:
         navigator.push<void>(
           MaterialPageRoute(
@@ -791,7 +818,12 @@ class _HomePageState extends State<HomePage> {
                 item.title,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
-              subtitle: Text(timing),
+              subtitle: Text(
+                [
+                  timing,
+                  if (item.nextStep case final step?) 'Next: $step',
+                ].join(' · '),
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: open,
             ),
@@ -883,8 +915,12 @@ class _HomePageState extends State<HomePage> {
               return ListView.builder(
                 padding: padding,
                 itemCount: upcoming.length + 1,
-                itemBuilder: (context, index) =>
-                    index == 0 ? header : _upcomingCard(upcoming[index - 1]),
+                itemBuilder: (context, index) => index == 0
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [header, ?_headsUp(upcoming)],
+                      )
+                    : _upcomingCard(upcoming[index - 1]),
               );
             },
           ),
@@ -892,6 +928,68 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
   );
+
+  /// Warns about the nearest Life Admin item and says what to do about it.
+  Widget? _headsUp(List<_Upcoming> upcoming) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final soon = DateTime(today.year, today.month, today.day + 14);
+    final item = upcoming
+        .where((item) => item.area == Area.admin && !item.due.isAfter(soon))
+        .firstOrNull;
+    if (item == null) return null;
+    final overdue = item.due.isBefore(today);
+    final days = DateTime.utc(
+      item.due.year,
+      item.due.month,
+      item.due.day,
+    ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+    final when = overdue
+        ? 'is overdue'
+        : switch (days) {
+            0 => 'is due today',
+            1 => 'is due tomorrow',
+            _ => 'is due in $days days',
+          };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: overdue ? const Color(0xffFBE4DC) : const Color(0xffF6EACB),
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: _syncing
+              ? null
+              : () => _open(Area.admin, recordId: item.recordId),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.campaign_outlined,
+                  color: overdue ? coral : const Color(0xff8A6512),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Heads up: ${item.title} $when',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      if (item.nextStep case final step?)
+                        Text('Next step: $step'),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _homeHeader() => Padding(
     padding: const EdgeInsets.only(bottom: 18),
