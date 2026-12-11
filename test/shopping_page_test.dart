@@ -222,13 +222,18 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       await tester.pump();
-      for (final label in ['Item', 'Aisle']) {
-        final field = tester.getSemantics(
-          find.widgetWithText(TextFormField, label),
-        );
-        expect(field.getSemanticsData().label, label);
-        expect(field.getSemanticsData().flagsCollection.isTextField, isTrue);
-      }
+      final item = tester
+          .getSemantics(find.widgetWithText(TextFormField, 'Item'))
+          .getSemanticsData();
+      expect(item.label, 'Item');
+      expect(item.flagsCollection.isTextField, isTrue);
+      // The aisle is picked from a list, so it reads as a button.
+      final aisle = tester
+          .getSemantics(find.widgetWithText(TextFormField, 'Aisle'))
+          .getSemanticsData();
+      expect(aisle.label, 'Aisle');
+      expect(aisle.value, 'Choose an aisle');
+      expect(aisle.flagsCollection.isButton, isTrue);
     } finally {
       semantics.dispose();
     }

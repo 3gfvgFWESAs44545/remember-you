@@ -172,7 +172,7 @@ def main():
     adb("shell", "input", "text", "BackupSmokeBread")
     tap("Add new item")
     # Aisles are picked from the list in Shopping settings, not typed.
-    tap("Aisle", edit_index=1)
+    tap("Aisle")
     tap("Bakery")
     tap("Add")
     visible_node("BackupSmokeBread")
