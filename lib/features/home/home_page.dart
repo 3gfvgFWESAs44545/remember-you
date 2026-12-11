@@ -20,19 +20,21 @@ import '../planning/notification_settings_page.dart';
 import '../recommendations/recommendations_page.dart';
 import '../settings/dock_editor_page.dart';
 import '../settings/more_page.dart';
+import '../lists/task_settings_page.dart';
+import '../shopping/shopping_settings_page.dart';
 import '../settings/sync_settings_page.dart';
 import '../shopping/shopping_page.dart';
 
 enum Area {
   people(
-    'People',
-    'Keep the people you plan for together.',
-    Icons.people_outline,
+    'Birthdays',
+    'Everyone you celebrate, with their gift ideas.',
+    Icons.cake_outlined,
     Color(0xffffead6),
   ),
   occasions(
     'Occasions',
-    'Birthdays, anniversaries and dates to remember.',
+    'Holidays, anniversaries and your own dates.',
     Icons.cake_outlined,
     Color(0xfff8e1e4),
   ),
@@ -83,9 +85,9 @@ enum Area {
     optionalList: OptionalList.wishes,
   ),
   more(
-    'More',
-    'Open your other areas and lists.',
-    Icons.grid_view_rounded,
+    'Lists',
+    'Shopping, tasks, Life Admin and your other lists.',
+    Icons.checklist_rounded,
     Color(0xffe6eee7),
   );
 
@@ -104,6 +106,12 @@ enum Area {
 
   static Area forList(OptionalList list) =>
       values.firstWhere((area) => area.optionalList == list);
+
+  static Area forAppList(AppList list) => switch (list) {
+    AppList.shopping => shopping,
+    AppList.lifeAdmin => admin,
+    _ => forList(list.optionalList!),
+  };
 }
 
 typedef _Upcoming = ({
@@ -315,14 +323,10 @@ class _HomePageState extends State<HomePage> {
         addOnOpen: add,
         onChanged: _refreshNotifications,
       ),
-      Area.more => MorePage(
+      Area.more => ListsPage(
         database: widget.database,
-        openPeople: () => _open(Area.people),
-        openGifts: () => _open(Area.gifts),
-        openLifeAdmin: () => _open(Area.admin),
-        openList: (list) => _open(Area.forList(list)),
-        editOptionalLists: _showOptionalLists,
-        openSettings: _showAppSettings,
+        openList: (list) => _open(Area.forAppList(list)),
+        openListSettings: _openListSettings,
       ),
       _ => PlanningPage(
         database: widget.database,
@@ -456,25 +460,24 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _showQuickAdd() async {
     ScaffoldMessenger.of(context).clearSnackBars();
-    Set<OptionalList> enabled = {};
+    Set<AppList> enabled = {AppList.shopping, AppList.lifeAdmin};
     try {
-      enabled = await widget.database.readOptionalLists();
+      enabled = await widget.database.readEnabledLists();
     } catch (_) {
       // Core destinations remain available if the setting cannot load.
     }
     if (!mounted) return;
     final options = [
-      (Area.shopping, 'Shopping list item'),
-      (Area.gifts, 'Gift idea'),
-      (Area.people, 'Person'),
       (Area.occasions, 'Occasion'),
-      (Area.admin, 'Life Admin reminder'),
-      if (enabled.contains(OptionalList.recommendations))
+      (Area.people, 'Birthday'),
+      (Area.gifts, 'Gift idea'),
+      if (enabled.contains(AppList.shopping)) (Area.shopping, 'Shopping item'),
+      if (enabled.contains(AppList.tasks)) (Area.tasks, 'Task'),
+      if (enabled.contains(AppList.lifeAdmin)) (Area.admin, 'Life Admin item'),
+      if (enabled.contains(AppList.catchUp)) (Area.catchUp, 'Track a visit'),
+      if (enabled.contains(AppList.wishes)) (Area.wishes, 'Wish'),
+      if (enabled.contains(AppList.recommendations))
         (Area.recommendations, 'Recommendation'),
-      if (enabled.contains(OptionalList.tasks)) (Area.tasks, 'Task'),
-      if (enabled.contains(OptionalList.catchUp))
-        (Area.catchUp, 'Track a visit'),
-      if (enabled.contains(OptionalList.wishes)) (Area.wishes, 'Wish'),
     ];
     final suggested = options
         .where((option) => option.$1 == _sectionObserver.area)
@@ -497,11 +500,11 @@ class _HomePageState extends State<HomePage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(
-                    'Quick add',
-                    style: pageHeading.copyWith(fontSize: 24),
+                    'Jot something down',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                   ),
                 ),
                 Flexible(
@@ -535,60 +538,6 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> _showOptionalLists(Set<OptionalList> enabled) async {
-    final selected = {...enabled};
-    final selection = await showDialog<Set<OptionalList>>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Optional lists'),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final list in OptionalList.values)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(list.label),
-                  subtitle: Text(list.description),
-                  value: selected.contains(list),
-                  onChanged: (value) => setDialogState(() {
-                    if (value) {
-                      selected.add(list);
-                    } else {
-                      selected.remove(list);
-                    }
-                  }),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, selected),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (selection == null || setEquals(selection, enabled) || !mounted) return;
-    try {
-      await widget.database.writeOptionalLists(selection);
-      await _refreshDock();
-      if (mounted) unawaited(_refreshNotifications());
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update optional lists.')),
-        );
-      }
-    }
-  }
-
   Future<void> _showBackups({bool startBackup = false}) async {
     final restored = await _sectionNavigator.currentState!.push<bool>(
       MaterialPageRoute(
@@ -618,6 +567,26 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
+  }
+
+  void _openListSettings(AppList list) {
+    final navigator = _sectionNavigator.currentState!;
+    switch (list) {
+      case AppList.shopping:
+        navigator.push<void>(
+          MaterialPageRoute(
+            builder: (_) => ShoppingSettingsPage(database: widget.database),
+          ),
+        );
+      case AppList.tasks:
+        navigator.push<void>(
+          MaterialPageRoute(
+            builder: (_) => TaskSettingsPage(database: widget.database),
+          ),
+        );
+      default:
+        unawaited(_open(Area.forAppList(list)));
+    }
   }
 
   void _showAppSettings() => _sectionNavigator.currentState!.push<void>(
@@ -833,7 +802,6 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_syncing,
     child: Scaffold(
-      extendBody: true,
       body: NavigatorPopHandler(
         onPopWithResult: (result) =>
             _sectionNavigator.currentState!.pop(result),
@@ -925,23 +893,21 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  Widget _homeHeader() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        _household
-            ? 'Our Household'
-            : switch (DateTime.now().hour) {
-                < 12 => 'Good morning!',
-                < 18 => 'Good afternoon!',
-                _ => 'Good evening!',
-              },
-        style: pageHeading,
-      ),
-      const SizedBox(height: 7),
-      Text(widget.householdRepository ?? 'Here’s what’s coming up.'),
-      const SizedBox(height: 18),
-    ],
+  Widget _homeHeader() => Padding(
+    padding: const EdgeInsets.only(bottom: 18),
+    child: PageHeader(
+      subtitle: _household
+          ? widget.householdRepository!
+          : MaterialLocalizations.of(context).formatFullDate(DateTime.now()),
+      title: _household ? 'Our page' : 'Today’s page',
+      actions: [
+        CircleIconButton(
+          icon: Icons.settings_outlined,
+          tooltip: 'Settings',
+          onPressed: _syncing ? null : _showAppSettings,
+        ),
+      ],
+    ),
   );
 }
 
@@ -969,20 +935,19 @@ class _BottomDock extends StatelessWidget {
   final ValueChanged<DockDestination> onSelect;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    minimum: const EdgeInsets.fromLTRB(10, 5, 10, 8),
-    child: Center(
-      heightFactor: 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Material(
-          color: porcelain,
-          elevation: 6,
-          shadowColor: const Color(0x4883546e),
-          shape: const StadiumBorder(side: BorderSide(color: rule)),
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: porcelain,
+      border: Border(top: BorderSide(color: rule)),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
           child: SizedBox(
-            height: 64,
+            height: 74,
             child: Row(
               children: [
                 for (final destination in layout)
@@ -990,16 +955,21 @@ class _BottomDock extends StatelessWidget {
                     Expanded(
                       child: Center(
                         child: IconButton.filled(
-                          tooltip: destination.label,
+                          tooltip: 'Jot something down',
                           onPressed: enabled
                               ? () => onSelect(destination)
                               : null,
                           style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xff7043ad),
-                            foregroundColor: Colors.white,
-                            fixedSize: const Size.square(46),
+                            backgroundColor: accent,
+                            foregroundColor: warmWhite,
+                            fixedSize: const Size.square(56),
+                            elevation: 4,
+                            shadowColor: const Color(0x2e1e2433),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
                           ),
-                          icon: Icon(destination.icon, size: 30),
+                          icon: Icon(destination.icon, size: 28),
                         ),
                       ),
                     )
@@ -1024,41 +994,35 @@ class _BottomDock extends StatelessWidget {
     bool selected,
     VoidCallback tap,
   ) {
-    final color = selected ? const Color(0xff6a389d) : const Color(0xff5d5264);
+    final color = selected ? ink : muted;
     return Expanded(
       child: Semantics(
         selected: selected,
         button: true,
         child: InkWell(
           onTap: enabled ? tap : null,
-          customBorder: const StadiumBorder(),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              DecoratedBox(
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 56,
+                height: 30,
                 decoration: BoxDecoration(
-                  color: selected
-                      ? const Color(0xfff0e2fa)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
+                  color: selected ? accentSoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(15),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 3,
-                  ),
-                  child: Icon(icon, color: color, size: 21),
-                ),
+                child: Icon(icon, color: color, size: 22),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 11.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ],
@@ -1075,47 +1039,7 @@ class _HomeBackdrop extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(gradient: blushWash),
-    child: Stack(
-      children: [
-        Positioned(
-          top: -44,
-          left: 0,
-          right: 0,
-          height: 238,
-          child: IgnorePointer(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 820),
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (bounds) => const RadialGradient(
-                    center: Alignment(0.25, 0.1),
-                    radius: 0.64,
-                    colors: [
-                      Color(0xe8ffffff),
-                      Color(0xd8ffffff),
-                      Colors.transparent,
-                    ],
-                    stops: [0, 0.44, 1],
-                  ).createShader(bounds),
-                  child: Image.asset(
-                    'assets/art/home-sky.png',
-                    height: double.infinity,
-                    width: double.infinity,
-                    fit: BoxFit.fill,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        child,
-      ],
-    ),
-  );
+  Widget build(BuildContext context) => ColoredBox(color: paper, child: child);
 }
 
 class _AreaIcon extends StatelessWidget {
@@ -1123,14 +1047,17 @@ class _AreaIcon extends StatelessWidget {
   final Area area;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 44,
-    height: 44,
-    decoration: BoxDecoration(
-      color: area.tint,
-      borderRadius: BorderRadius.circular(13),
-    ),
-    child: Icon(area.icon, size: 23, color: ink),
+  Widget build(BuildContext context) => AreaTile(
+    icon: area.icon,
+    size: 44,
+    colour: switch (area) {
+      Area.occasions => AreaColour.occasions,
+      Area.people || Area.gifts || Area.wishes => AreaColour.birthdays,
+      Area.admin || Area.recommendations => AreaColour.admin,
+      Area.tasks || Area.more => AreaColour.ink,
+      Area.catchUp => AreaColour.occasions,
+      Area.shopping => AreaColour.lists,
+    },
   );
 }
 

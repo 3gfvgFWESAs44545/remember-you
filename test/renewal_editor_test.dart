@@ -35,7 +35,7 @@ void main() {
     expect(find.text('Home insurance'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Here’s what’s coming up.'), findsOneWidget);
+    expect(find.text('Today’s page'), findsOneWidget);
   });
 
   testWidgets('Life Admin separates upcoming and overdue renewals', (

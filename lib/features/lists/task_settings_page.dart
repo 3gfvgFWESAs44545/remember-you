@@ -49,9 +49,9 @@ class _TaskSettingsPageState extends State<TaskSettingsPage> {
           final preferences = snapshot.data;
           if (snapshot.hasError) {
             return OutlinedButton(
-              onPressed: () => setState(
-                () => _preferences = loadTaskPreferences(widget.database),
-              ),
+              onPressed: () => setState(() {
+                _preferences = loadTaskPreferences(widget.database);
+              }),
               child: const Text('Could not load settings. Retry'),
             );
           }

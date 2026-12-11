@@ -2,136 +2,378 @@ import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
 import '../../data/extra_tools.dart';
+import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
 
-class MorePage extends StatefulWidget {
-  const MorePage({
+IconData appListIcon(AppList list) => switch (list) {
+  AppList.shopping => Icons.shopping_basket_outlined,
+  AppList.tasks => Icons.checklist_rounded,
+  AppList.lifeAdmin => Icons.verified_user_outlined,
+  AppList.catchUp => Icons.coffee_outlined,
+  AppList.wishes => Icons.redeem_outlined,
+  AppList.recommendations => Icons.star_outline_rounded,
+};
+
+AreaColour appListColour(AppList list) => switch (list) {
+  AppList.shopping => AreaColour.lists,
+  AppList.tasks => AreaColour.ink,
+  AppList.lifeAdmin => AreaColour.admin,
+  AppList.catchUp => AreaColour.occasions,
+  AppList.wishes => AreaColour.birthdays,
+  AppList.recommendations => AreaColour.admin,
+};
+
+/// The Lists area: every list as a card, with one gear for which lists show.
+class ListsPage extends StatefulWidget {
+  const ListsPage({
     super.key,
     required this.database,
-    required this.openPeople,
-    required this.openGifts,
-    required this.openLifeAdmin,
     required this.openList,
-    required this.editOptionalLists,
-    required this.openSettings,
+    required this.openListSettings,
   });
 
   final ShoppingDatabase database;
-  final VoidCallback openPeople;
-  final VoidCallback openGifts;
-  final VoidCallback openLifeAdmin;
-  final ValueChanged<OptionalList> openList;
-  final Future<void> Function(Set<OptionalList> enabled) editOptionalLists;
-  final VoidCallback openSettings;
+  final ValueChanged<AppList> openList;
+  final ValueChanged<AppList> openListSettings;
 
   @override
-  State<MorePage> createState() => _MorePageState();
+  State<ListsPage> createState() => _ListsPageState();
 }
 
-class _MorePageState extends State<MorePage> {
-  late var _optionalLists = widget.database.readOptionalLists();
+class _ListsPageState extends State<ListsPage> {
+  late var _lists = _load();
 
-  Future<void> _editLists(Set<OptionalList> enabled) async {
-    await widget.editOptionalLists(enabled);
+  Future<(Set<AppList>, Map<AppList, String>)> _load() async {
+    final db = widget.database;
+    final enabled = await db.readEnabledLists();
+    final today = dateValue(DateTime.now());
+    final soon = dateValue(DateTime.now().add(const Duration(days: 30)));
+    final lines = <AppList, String>{};
+    String plural(int count, String one, String many) =>
+        '$count ${count == 1 ? one : many}';
+    for (final list in enabled) {
+      lines[list] = await switch (list) {
+        AppList.shopping => () async {
+          final count = (await db.loadItems())
+              .where((item) => !item.checked)
+              .length;
+          return count == 0 ? 'Nothing to get' : '$count to get';
+        }(),
+        AppList.tasks => () async {
+          final open = (await db.loadRecords(
+            RecordKind.tasks,
+          )).where((task) => task.fields['complete'] != 'yes');
+          final due = open
+              .where(
+                (task) =>
+                    (task.fields['date'] ?? '').isNotEmpty &&
+                    task.fields['date']!.compareTo(today) <= 0,
+              )
+              .length;
+          return due > 0
+              ? '$due due today'
+              : plural(open.length, 'task', 'tasks');
+        }(),
+        AppList.lifeAdmin => () async {
+          final upcoming = (await db.loadRecords(RecordKind.renewals))
+              .where(
+                (renewal) =>
+                    (renewal.fields['date'] ?? '').compareTo(soon) <= 0 &&
+                    renewal.fields['complete'] != 'yes',
+              )
+              .length;
+          return upcoming == 0
+              ? 'Nothing due this month'
+              : '$upcoming due this month';
+        }(),
+        AppList.catchUp => () async {
+          final count = (await db.loadRecords(RecordKind.catchUp)).length;
+          return plural(count, 'person', 'people');
+        }(),
+        AppList.wishes => () async {
+          final count = (await db.loadRecords(RecordKind.wishes)).length;
+          return plural(count, 'wish', 'wishes');
+        }(),
+        AppList.recommendations => () async {
+          final count = (await db.loadRecords(
+            RecordKind.recommendations,
+          )).where((item) => item.fields['done'] != 'yes').length;
+          return '$count to try';
+        }(),
+      };
+    }
+    return (enabled, lines);
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ListsSettingsPage(
+          database: widget.database,
+          openListSettings: widget.openListSettings,
+        ),
+      ),
+    );
     if (mounted) {
       setState(() {
-        _optionalLists = widget.database.readOptionalLists();
+        _lists = _load();
       });
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: LandscapeBackdrop(
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 105),
-              children: [
-                Row(
-                  children: [
-                    const Expanded(child: Text('More', style: pageHeading)),
-                    IconButton.filled(
-                      onPressed: widget.openSettings,
-                      tooltip: 'Settings',
-                      icon: const Icon(Icons.settings_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                _sectionLabel('Planning'),
-                _MenuGroup(
-                  children: [
-                    _MenuDestination(
-                      icon: Icons.people_outline,
-                      title: 'People',
-                      subtitle: 'Birthdays, interests and notes',
-                      onTap: widget.openPeople,
-                    ),
-                    _MenuDestination(
-                      icon: Icons.card_giftcard_outlined,
-                      title: 'Gifts',
-                      subtitle: 'Ideas, purchases and surprises',
-                      onTap: widget.openGifts,
-                    ),
-                    _MenuDestination(
-                      icon: Icons.event_repeat_outlined,
-                      title: 'Life Admin',
-                      subtitle: 'Renewals and due dates',
-                      onTap: widget.openLifeAdmin,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                _sectionLabel('Lists'),
-                FutureBuilder(
-                  future: _optionalLists,
-                  builder: (context, snapshot) {
-                    final enabled = snapshot.data ?? const <OptionalList>{};
-                    return _MenuGroup(
+    body: SafeArea(
+      bottom: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: FutureBuilder(
+            future: _lists,
+            builder: (context, snapshot) {
+              final enabled = snapshot.data?.$1;
+              final lines = snapshot.data?.$2 ?? const {};
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 105),
+                children: [
+                  PageHeader(
+                    title: 'Lists',
+                    subtitle: enabled == null
+                        ? ''
+                        : '${enabled.length} ${enabled.length == 1 ? 'list' : 'lists'} in this notebook',
+                    actions: [
+                      CircleIconButton(
+                        icon: Icons.settings_outlined,
+                        tooltip:
+                            'Lists settings: switch lists on or off and reorder them',
+                        onPressed: _openSettings,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  if (snapshot.hasError)
+                    OutlinedButton(
+                      onPressed: () => setState(() {
+                        _lists = _load();
+                      }),
+                      child: const Text('Could not load your lists. Retry'),
+                    )
+                  else if (enabled == null)
+                    const LinearProgressIndicator()
+                  else
+                    GridView(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        mainAxisExtent: MediaQuery.textScalerOf(
+                          context,
+                        ).scale(140),
+                      ),
                       children: [
-                        for (final list in enabled)
-                          _MenuDestination(
-                            icon: switch (list) {
-                              OptionalList.recommendations =>
-                                Icons.movie_outlined,
-                              OptionalList.tasks => Icons.checklist_rounded,
-                              OptionalList.catchUp => Icons.groups_outlined,
-                              OptionalList.wishes => Icons.redeem_outlined,
-                            },
-                            title: list.label,
-                            subtitle: list.description,
-                            onTap: () => widget.openList(list),
-                          ),
-                        _MenuDestination(
-                          icon: Icons.playlist_add_outlined,
-                          title: 'Optional lists',
-                          subtitle: 'Choose which lists appear here',
-                          onTap: snapshot.hasData
-                              ? () => _editLists(enabled)
-                              : null,
-                        ),
-                        if (snapshot.hasError)
-                          TextButton(
-                            onPressed: () => setState(() {
-                              _optionalLists = widget.database
-                                  .readOptionalLists();
-                            }),
-                            child: const Text('Retry loading lists'),
-                          ),
+                        for (final list in AppList.values)
+                          if (enabled.contains(list))
+                            _ListCard(
+                              list: list,
+                              line: lines[list] ?? list.description,
+                              onTap: () async {
+                                widget.openList(list);
+                              },
+                            ),
                       ],
-                    );
-                  },
-                ),
-              ],
-            ),
+                    ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: const Color(0xffc9c4b8),
+                        width: 1.5,
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Every list has its own settings. Tap the gear inside a list to change it.',
+                            style: TextStyle(fontSize: 13.5, color: muted),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        FilledButton.tonal(
+                          onPressed: _openSettings,
+                          child: const Text('Choose lists'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
     ),
+  );
+}
+
+class _ListCard extends StatelessWidget {
+  const _ListCard({
+    required this.list,
+    required this.line,
+    required this.onTap,
+  });
+
+  final AppList list;
+  final String line;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            AreaTile(
+              icon: appListIcon(list),
+              colour: appListColour(list),
+              size: 42,
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  list.label,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  line,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, color: muted),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Which lists show in the notebook, and a way into each list's settings.
+class ListsSettingsPage extends StatefulWidget {
+  const ListsSettingsPage({
+    super.key,
+    required this.database,
+    required this.openListSettings,
+  });
+
+  final ShoppingDatabase database;
+  final ValueChanged<AppList> openListSettings;
+
+  @override
+  State<ListsSettingsPage> createState() => _ListsSettingsPageState();
+}
+
+class _ListsSettingsPageState extends State<ListsSettingsPage> {
+  late var _enabled = widget.database.readEnabledLists();
+  bool _saving = false;
+
+  Future<void> _toggle(AppList list, bool enabled) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await widget.database.setListEnabled(list, enabled);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not change your lists.')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _enabled = widget.database.readEnabledLists();
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SettingsScaffold(
+    title: 'Lists settings',
+    children: [
+      FutureBuilder(
+        future: _enabled,
+        builder: (context, snapshot) {
+          final enabled = snapshot.data;
+          if (enabled == null) return const LinearProgressIndicator();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SettingsLabel('Lists in your notebook'),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
+                child: Text(
+                  'Turning a list off hides it and keeps everything in it.',
+                  style: TextStyle(fontSize: 13, color: muted),
+                ),
+              ),
+              SettingsGroup(
+                children: [
+                  for (final list in AppList.values)
+                    SwitchListTile(
+                      secondary: AreaTile(
+                        icon: appListIcon(list),
+                        colour: appListColour(list),
+                        size: 36,
+                      ),
+                      title: Text(list.label),
+                      subtitle: Text(list.description),
+                      value: enabled.contains(list),
+                      onChanged: _saving ? null : (on) => _toggle(list, on),
+                    ),
+                ],
+              ),
+              const SettingsLabel('Each list’s own settings'),
+              SettingsGroup(
+                children: [
+                  for (final list in AppList.values)
+                    if (enabled.contains(list))
+                      ListTile(
+                        title: Text(list.label),
+                        subtitle: Text(switch (list) {
+                          AppList.shopping => 'Aisles, view, sounds',
+                          AppList.tasks => 'Repeats, defaults',
+                          AppList.lifeAdmin => 'Types, steps, warnings',
+                          AppList.catchUp => 'Intervals, nudges',
+                          AppList.wishes => 'Sharing',
+                          AppList.recommendations => 'Categories',
+                        }),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => widget.openListSettings(list),
+                      ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    ],
   );
 }
 

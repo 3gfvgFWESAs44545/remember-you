@@ -11,9 +11,9 @@ enum DockDestination {
   occasions('Occasions', Icons.event_outlined),
   add('Quick add', Icons.add_rounded, requiredOnDock: true),
   shopping('Shopping', Icons.shopping_basket_outlined),
-  more('More', Icons.grid_view_rounded, requiredOnDock: true),
-  people('People', Icons.people_outline),
-  gifts('Gifts', Icons.card_giftcard_outlined),
+  more('Lists', Icons.checklist_rounded, requiredOnDock: true),
+  people('Birthdays', Icons.cake_outlined),
+  gifts('Gift ideas', Icons.card_giftcard_outlined),
   lifeAdmin('Life Admin', Icons.event_repeat_outlined),
   recommendations(
     'Recommendations',
@@ -46,9 +46,13 @@ const defaultDock = [
   DockDestination.home,
   DockDestination.occasions,
   DockDestination.add,
-  DockDestination.shopping,
+  DockDestination.people,
   DockDestination.more,
 ];
+
+/// The restructure moved Birthdays and Lists onto the bar, so layouts saved
+/// before it are left behind under the old key.
+const dockSettingKey = 'navigationLayout';
 
 List<DockDestination> availableDockDestinations(
   Set<OptionalList> optionalLists,
@@ -63,7 +67,7 @@ Future<List<DockDestination>> loadDock(
   ShoppingDatabase database, {
   required Set<OptionalList> optionalLists,
 }) async {
-  final saved = await database.readSetting('bottomNavigation');
+  final saved = await database.readSetting(dockSettingKey);
   final available = availableDockDestinations(optionalLists);
   List<String> names = const [];
   if (saved != null) {
@@ -97,7 +101,7 @@ Future<void> saveDock(
   ShoppingDatabase database,
   List<DockDestination> layout,
 ) => database.writeSetting(
-  'bottomNavigation',
+  dockSettingKey,
   jsonEncode(layout.map((destination) => destination.name).toList()),
 );
 

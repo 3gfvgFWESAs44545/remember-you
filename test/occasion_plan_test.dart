@@ -52,7 +52,7 @@ void main() {
     final birthdayOccasion = find.text('Leo turns 30');
     await tester.tap(find.byTooltip('Filter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Birthdays'));
+    await tester.tap(find.text('Birthdays').last);
     await tester.pumpAndSettle();
     expect(birthdayFromPeople, findsOneWidget);
     expect(birthdayOccasion, findsOneWidget);
@@ -232,7 +232,7 @@ void main() {
     expect(find.textContaining('starter checklist'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Here’s what’s coming up.'), findsOneWidget);
+    expect(find.text('Today’s page'), findsOneWidget);
   });
 
   testWidgets('Home reflects checklist changes and counts this year’s gifts', (

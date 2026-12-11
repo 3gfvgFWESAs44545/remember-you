@@ -310,7 +310,9 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return OutlinedButton(
-              onPressed: () => setState(() => _loading = _load()),
+              onPressed: () => setState(() {
+                _loading = _load();
+              }),
               child: const Text('Could not load settings. Retry'),
             );
           }
