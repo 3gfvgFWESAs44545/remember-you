@@ -7,6 +7,7 @@ import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
 import '../../data/shopping_database.dart';
+import '../../data/keep_in_touch.dart';
 import '../../data/optional_list_dates.dart';
 import 'birthday_dates.dart';
 import 'occasion_plan_page.dart';
@@ -400,54 +401,84 @@ class ReminderNotifications {
           ));
         }
       }
-      final visits = await source.loadRecords(RecordKind.catchUp);
-      if (visits.isNotEmpty &&
-          await source.readSetting('showCatchUp') == 'yes') {
+      final keep = await source.loadKeepInTouch();
+      final prefs = await loadKeepInTouchPreferences(source);
+      if (keep.isNotEmpty && prefs.notify != KeepInTouchNotify.off) {
         final people = {
           for (final person in await source.loadRecords(RecordKind.people))
-            '${person.id}': person.fields['title']!,
+            person.id: person.fields['title']!,
         };
-        for (final visit in visits) {
-          final person = people[visit.fields['personId']];
-          final due = catchUpDue(visit.fields);
-          if (person == null || due == null) continue;
-          final date = timezone.TZDateTime(
-            zone,
-            due.year,
-            due.month,
-            due.day,
-            9,
-          );
-          final today = timezone.TZDateTime(
-            zone,
-            now.year,
-            now.month,
-            now.day,
-            9,
-          );
-          final at = date.isAfter(now)
-              ? date
-              : today.isAfter(now)
-              ? today
-              : timezone.TZDateTime(zone, now.year, now.month, now.day + 1, 9);
-          final id = _stageId(workspace, visit.id, date);
-          visibleIds.add(id);
-          upcoming.add((
-            id: id,
-            at: at,
-            kind: RecordKind.catchUp,
-            message: reminderMessage(
+        timezone.TZDateTime at(DateTime day) =>
+            timezone.TZDateTime(zone, day.year, day.month, day.day, prefs.hour);
+        final today = DateTime(now.year, now.month, now.day);
+        if (prefs.notify == KeepInTouchNotify.weekly) {
+          // One round-up on the chosen day, naming everyone due by then.
+          var day = today;
+          while (day.weekday != prefs.weekday || !at(day).isAfter(now)) {
+            day = DateTime(day.year, day.month, day.day + 1);
+          }
+          final due = [
+            for (final entry in keep.entries)
+              if (people[entry.key] case final name?)
+                if (entry.value.due case final date? when !date.isAfter(day))
+                  name,
+          ];
+          if (due.isNotEmpty) {
+            final id = _stageId(workspace, -1, day);
+            visibleIds.add(id);
+            upcoming.add((
+              id: id,
+              at: at(day),
               kind: RecordKind.catchUp,
-              name: catchUpSuggestion(person, visit.id),
-              daysToGo: 0,
-              seed: visit.id,
-            ),
-            link: (
+              message: (
+                title: due.length == 1
+                    ? '👋 Time to catch up with ${due.single}'
+                    : '👋 Time to catch up with ${due.length} people',
+                body: due.length == 1
+                    ? 'Tap to see when you last caught up.'
+                    : '${due.take(due.length - 1).join(', ')} and '
+                          '${due.last}. Tap to see who’s due.',
+              ),
+              link: (
+                kind: RecordKind.catchUp,
+                recordId: -1,
+                workspace: workspace,
+              ),
+            ));
+          }
+        } else {
+          for (final entry in keep.entries) {
+            final name = people[entry.key];
+            final due = entry.value.due;
+            if (name == null || due == null) continue;
+            // On the day it's due, then once a week until you log a
+            // catch-up or change how often.
+            var day = due;
+            while (!at(day).isAfter(now)) {
+              day = DateTime(day.year, day.month, day.day + 7);
+            }
+            final id = _stageId(workspace, entry.value.record.id, day);
+            visibleIds.add(id);
+            final last = entry.value.lastEntry;
+            upcoming.add((
+              id: id,
+              at: at(day),
               kind: RecordKind.catchUp,
-              recordId: visit.id,
-              workspace: workspace,
-            ),
-          ));
+              message: (
+                title: '👋 Time to catch up with $name',
+                body: last == null
+                    ? catchUpSuggestion(name, entry.value.record.id)
+                    : 'Last time: ${last.how.label.toLowerCase()} '
+                          '${agoLabel(last.date, today)}. '
+                          '${catchUpSuggestion(name, entry.value.record.id)}',
+              ),
+              link: (
+                kind: RecordKind.catchUp,
+                recordId: entry.key,
+                workspace: workspace,
+              ),
+            ));
+          }
         }
       }
     }

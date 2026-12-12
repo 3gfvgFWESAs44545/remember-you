@@ -9,7 +9,6 @@ IconData appListIcon(AppList list) => switch (list) {
   AppList.shopping => Icons.shopping_basket_outlined,
   AppList.tasks => Icons.checklist_rounded,
   AppList.lifeAdmin => Icons.verified_user_outlined,
-  AppList.catchUp => Icons.coffee_outlined,
   AppList.wishes => Icons.redeem_outlined,
   AppList.recommendations => Icons.star_outline_rounded,
 };
@@ -18,7 +17,6 @@ AreaColour appListColour(AppList list) => switch (list) {
   AppList.shopping => AreaColour.lists,
   AppList.tasks => AreaColour.ink,
   AppList.lifeAdmin => AreaColour.admin,
-  AppList.catchUp => AreaColour.occasions,
   AppList.wishes => AreaColour.birthdays,
   AppList.recommendations => AreaColour.admin,
 };
@@ -95,10 +93,6 @@ class _ListsPageState extends State<ListsPage> {
           return upcoming == 0
               ? 'Nothing due this month'
               : '$upcoming due this month';
-        }(),
-        AppList.catchUp => () async {
-          final count = (await db.loadRecords(RecordKind.catchUp)).length;
-          return plural(count, 'person', 'people');
         }(),
         AppList.wishes => () async {
           final count = (await db.loadRecords(RecordKind.wishes)).length;

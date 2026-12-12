@@ -110,6 +110,24 @@ extension DebugData on ShoppingDatabase {
         'visibility': 'Private surprise',
         'cost': '£${15 + index * 5}',
       });
+      // Three people to keep in touch with: overdue, due soon, and fine.
+      if (index >= 2 && index <= 4) {
+        final (gap, ago, how) = [
+          (30, 49, 'saw'),
+          (14, 11, 'called'),
+          (42, 9, 'messaged'),
+        ][index - 2];
+        final last = dateValue(daysFromNow(-ago));
+        await seed(RecordKind.catchUp, 'keep-in-touch-$index', {
+          'title': name,
+          'personId': '$person',
+          'remindAfterDays': '$gap',
+          'catchUpCounts': 'saw,called,messaged',
+          'startedAt': dateValue(daysFromNow(-120)),
+          'visitDates': '["$last"]',
+          'catchUpLog': '[{"date":"$last","how":"$how"}]',
+        });
+      }
     }
 
     for (final (index, title) in [

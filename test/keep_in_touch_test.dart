@@ -1,0 +1,157 @@
+import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:remember_you/data/keep_in_touch.dart';
+import 'package:remember_you/data/occasion_calendar.dart';
+import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/features/home/home_page.dart';
+import 'package:remember_you/features/planning/reminder_notifications.dart';
+
+Future<List<MethodCall>> _schedule(ShoppingDatabase database) async {
+  const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+  const zones = MethodChannel('flutter_timezone');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final calls = <MethodCall>[];
+  messenger.setMockMethodCallHandler(zones, (_) async => 'Europe/London');
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    calls.add(call);
+    return switch (call.method) {
+      'initialize' => true,
+      'pendingNotificationRequests' || 'getActiveNotifications' => [],
+      _ => null,
+    };
+  });
+  try {
+    await ReminderNotifications(database, workspaceId: 'personal').refresh();
+  } finally {
+    messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(zones, null);
+  }
+  return calls.where((call) => call.method == 'zonedSchedule').toList();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('old Catch Up visits carry over and only chosen ways count', () async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.initialize();
+    await database.saveRecord(RecordKind.people, {'title': 'Sam Patel'});
+    final sam = (await database.loadRecords(RecordKind.people)).single;
+    // Saved by the old Catch Up list.
+    await database.saveRecord(RecordKind.catchUp, {
+      'title': 'Sam Patel',
+      'personId': '${sam.id}',
+      'startedAt': '2026-01-01',
+      'visitDates': '["2026-10-25"]',
+      'remindAfterDays': '30',
+    });
+    var keep = (await database.loadKeepInTouch())[sam.id]!;
+    expect(keep.log.single.how, CatchUpWay.saw);
+    expect(keep.due, DateTime(2026, 11, 24));
+    expect(keep.daysLeft(DateTime(2026, 12, 12)), -18);
+
+    // A message doesn't count unless messages are ticked.
+    await database.logCatchUp(
+      sam.id,
+      DateTime(2026, 12, 1),
+      CatchUpWay.messaged,
+      'Asked about the gig',
+    );
+    keep = (await database.loadKeepInTouch())[sam.id]!;
+    expect(keep.log.first.note, 'Asked about the gig');
+    expect(keep.last, DateTime(2026, 10, 25));
+    await database.saveKeepInTouch(
+      sam,
+      gapDays: 14,
+      counts: {CatchUpWay.saw, CatchUpWay.messaged},
+    );
+    keep = (await database.loadKeepInTouch())[sam.id]!;
+    expect(keep.last, DateTime(2026, 12, 1));
+    expect(keep.due, DateTime(2026, 12, 15));
+    expect(
+      lastCatchUpLabel(keep, DateTime(2026, 12, 12)),
+      'Messaged 11 days ago',
+    );
+
+    await database.stopKeepingInTouch(sam.id);
+    expect(await database.loadKeepInTouch(), isEmpty);
+  });
+
+  test('nudges come one per person, or as a weekly round-up', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.initialize();
+    await database.writeSetting('notifications', 'enabled');
+    final today = DateTime.now();
+    for (final name in ['Sam', 'Nana']) {
+      await database.saveRecord(RecordKind.people, {'title': name});
+    }
+    for (final person in await database.loadRecords(RecordKind.people)) {
+      await database.saveKeepInTouch(
+        person,
+        gapDays: 7,
+        counts: defaultCatchUpWays,
+        lastCatchUp: DateTime(today.year, today.month, today.day - 10),
+      );
+    }
+
+    // One per person is the default.
+    var calls = await _schedule(database);
+    expect(calls, hasLength(2));
+    expect(calls.first.arguments['title'], 'Time to catch up');
+    expect(
+      calls.map((call) => call.arguments['body']).join(' '),
+      allOf(contains('Sam'), contains('Nana')),
+    );
+
+    await database.writeSetting(keepInTouchNotifyKey, 'weekly');
+    calls = await _schedule(database);
+    expect(calls, hasLength(1));
+    expect(calls.single.arguments['body'], contains('2 people'));
+
+    await database.writeSetting(keepInTouchNotifyKey, 'off');
+    expect(await _schedule(database), isEmpty);
+  });
+
+  testWidgets('Home shows who is due a catch-up', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 1200);
+    addTearDown(tester.view.reset);
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.saveRecord(RecordKind.people, {'title': 'Sam Patel'});
+      final sam = (await database.loadRecords(RecordKind.people)).single;
+      final today = DateTime.now();
+      await database.saveKeepInTouch(
+        sam,
+        gapDays: 30,
+        counts: defaultCatchUpWays,
+        lastCatchUp: DateTime(today.year, today.month, today.day - 49),
+      );
+      await database.saveRecord(RecordKind.occasions, {
+        'title': 'Family dinner',
+        'date': dateValue(DateTime(today.year, today.month, today.day + 3)),
+        'recurrence': 'One-off',
+      });
+    });
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-keep-in-touch')), findsOneWidget);
+    expect(find.text('Overdue'), findsOneWidget);
+    expect(find.text('It’s been 7 weeks since you saw Sam.'), findsOneWidget);
+    await tester.tap(find.text('Sam'));
+    await tester.pumpAndSettle();
+    expect(find.text('Last saw Sam 7 weeks ago'), findsOneWidget);
+  });
+}

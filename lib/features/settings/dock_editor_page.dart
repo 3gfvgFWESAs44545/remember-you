@@ -21,11 +21,6 @@ enum DockDestination {
     optionalList: OptionalList.recommendations,
   ),
   tasks('Tasks', Icons.checklist_rounded, optionalList: OptionalList.tasks),
-  catchUp(
-    'Catch Up',
-    Icons.groups_outlined,
-    optionalList: OptionalList.catchUp,
-  ),
   wishes('Wish List', Icons.redeem_outlined, optionalList: OptionalList.wishes);
 
   const DockDestination(

@@ -446,7 +446,9 @@ void main() {
     await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
     expect(
-      find.byTooltip('People settings: birthdays, gift tasks and occasions'),
+      find.byTooltip(
+        'People settings: birthdays, gift tasks and keeping in touch',
+      ),
       findsOneWidget,
     );
   });

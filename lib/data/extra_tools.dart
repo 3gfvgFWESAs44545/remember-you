@@ -71,7 +71,6 @@ enum AppList {
   shopping('Shopping', 'Aisles and reusable items'),
   tasks('Tasks', 'To-dos, repeats and assignments'),
   lifeAdmin('Life Admin', 'Renewals, steps and history'),
-  catchUp('Catch Up', 'Visit history and nudges'),
   wishes('Wish List', 'Things you would like'),
   recommendations('Recommendations', 'Suggestions from friends');
 
@@ -82,7 +81,6 @@ enum AppList {
 
   OptionalList? get optionalList => switch (this) {
     tasks => OptionalList.tasks,
-    catchUp => OptionalList.catchUp,
     wishes => OptionalList.wishes,
     recommendations => OptionalList.recommendations,
     shopping || lifeAdmin => null,
