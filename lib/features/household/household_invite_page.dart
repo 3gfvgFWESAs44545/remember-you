@@ -77,7 +77,7 @@ class HouseholdInvitePage extends StatelessWidget {
                 28 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 37,
                   backgroundColor: Color(0xfff0e0f6),
                   foregroundColor: plum,
@@ -169,7 +169,7 @@ class HouseholdInvitePage extends StatelessWidget {
                         const SizedBox(height: 12),
                         SelectableText(
                           repository,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: plum,
                             fontWeight: FontWeight.w700,
                           ),
@@ -199,7 +199,7 @@ class HouseholdInvitePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const ListTile(
+                ListTile(
                   contentPadding: EdgeInsets.symmetric(horizontal: 4),
                   leading: Icon(Icons.lock_outline_rounded, color: plum),
                   title: Text(

@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../../app/app_look.dart';
 import '../../app/date_style.dart';
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/shopping_database.dart';
+import 'theme_settings_page.dart';
 
-/// Settings > App > Look: the home screen icon and the accent colour.
+/// Settings > App > Look: the theme, the home screen icon and dates.
 class LookSettingsPage extends StatefulWidget {
   const LookSettingsPage({
     super.key,
@@ -61,10 +63,37 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
         builder: (context, snapshot) {
           final look = snapshot.data;
           if (look == null) return const LinearProgressIndicator();
-          final accent = look.effectiveAccent;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const SettingsLabel('Theme'),
+              SettingsGroup(
+                children: [
+                  ListenableBuilder(
+                    listenable: Listenable.merge([appTheme, appLook]),
+                    builder: (context, _) => ListTile(
+                      key: const ValueKey('open-theme'),
+                      leading: const Icon(Icons.dark_mode_outlined),
+                      title: const Text('Theme'),
+                      subtitle: Text(
+                        themeSummary(appTheme.value, appLook.value),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                ThemeSettingsPage(database: widget.database),
+                          ),
+                        );
+                        if (mounted) {
+                          setState(() => _look = loadAppLook(widget.database));
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
               const SettingsLabel('App icon'),
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -107,51 +136,11 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
                             ? 'Your home screen icon updates in a moment.'
                             : 'The home screen icon changes on Android.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: muted, fontSize: 13),
+                        style: TextStyle(color: muted, fontSize: 13),
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SettingsLabel('Accent colour'),
-              SettingsGroup(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                    child: SegmentedButton<AccentColour>(
-                      showSelectedIcon: false,
-                      segments: [
-                        for (final choice in AccentColour.choices)
-                          ButtonSegment(
-                            value: choice,
-                            label: Text(choice.label),
-                          ),
-                      ],
-                      selected: {look.accent},
-                      onSelectionChanged: _saving || look.matchIcon
-                          ? null
-                          : (selected) => _save((
-                              icon: look.icon,
-                              accent: selected.single,
-                              matchIcon: false,
-                            )),
-                    ),
-                  ),
-                  SwitchListTile(
-                    title: const Text('Match the app icon'),
-                    subtitle: const Text(
-                      'Use your icon’s colour for buttons and highlights',
-                    ),
-                    value: look.matchIcon,
-                    onChanged: _saving
-                        ? null
-                        : (value) => _save((
-                            icon: look.icon,
-                            accent: look.accent,
-                            matchIcon: value,
-                          )),
-                  ),
-                ],
               ),
               const SettingsLabel('Dates'),
               SettingsGroup(
@@ -197,7 +186,7 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
                     children: [
                       AppIconPreview(colour: look.icon, size: 44),
                       const SizedBox(width: 14),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -229,10 +218,10 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
                       ExcludeSemantics(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: accent.colour,
+                            color: accent,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Padding(
+                          child: Padding(
                             padding: EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 10,
@@ -289,7 +278,7 @@ class _IconChoice extends StatelessWidget {
                 boxShadow: selected
                     ? [
                         BoxShadow(color: accent, spreadRadius: 5.5),
-                        const BoxShadow(color: porcelain, spreadRadius: 3),
+                        BoxShadow(color: porcelain, spreadRadius: 3),
                       ]
                     : null,
               ),

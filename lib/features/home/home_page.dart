@@ -16,6 +16,7 @@ import '../people/person_setup_page.dart' show unknownBirthYear;
 import '../planning/birthday_settings_page.dart' show birthdaysShowAgeKey;
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/shopping_database.dart';
 import '../backup/backup_page.dart';
@@ -138,7 +139,7 @@ class _SectionDivider extends StatelessWidget {
         children: [
           Text(
             label.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.2,
@@ -1043,7 +1044,7 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 14),
                   Text(
                     'Next: ${item.nextStep}',
-                    style: const TextStyle(color: muted),
+                    style: TextStyle(color: muted),
                   ),
                 ],
                 if (ticked != null) ...[
@@ -1051,13 +1052,10 @@ class _HomePageState extends State<HomePage> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          ticked,
-                          style: const TextStyle(color: muted),
-                        ),
+                        child: Text(ticked, style: TextStyle(color: muted)),
                       ),
                       if (gifts != null)
-                        Text(gifts, style: const TextStyle(color: muted)),
+                        Text(gifts, style: TextStyle(color: muted)),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -1105,7 +1103,7 @@ class _HomePageState extends State<HomePage> {
                             minimumSize: const Size.fromHeight(50),
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             foregroundColor: ink,
-                            side: const BorderSide(color: rule, width: 1.5),
+                            side: BorderSide(color: rule, width: 1.5),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -1152,7 +1150,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   Text(
                     weekday,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: muted,
@@ -1295,7 +1293,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                 ],
               ),
-              const Divider(height: 24, color: rule),
+              Divider(height: 24, color: rule),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
@@ -1309,7 +1307,7 @@ class _HomePageState extends State<HomePage> {
                     Expanded(
                       child: Text(
                         nudge,
-                        style: const TextStyle(color: muted, fontSize: 13.5),
+                        style: TextStyle(color: muted, fontSize: 13.5),
                       ),
                     ),
                   ],
@@ -1433,7 +1431,7 @@ class _HomePageState extends State<HomePage> {
                     else ...[
                       Card(
                         child: ListTile(
-                          leading: const Icon(
+                          leading: Icon(
                             Icons.event_available_outlined,
                             color: coral,
                           ),
@@ -1491,8 +1489,7 @@ class _HomePageState extends State<HomePage> {
                       child: Column(
                         children: [
                           for (final (index, item) in items.indexed) ...[
-                            if (index > 0)
-                              const Divider(height: 1, color: rule),
+                            if (index > 0) Divider(height: 1, color: rule),
                             _comingUpRow(item),
                           ],
                         ],
@@ -1529,11 +1526,13 @@ class _HomePageState extends State<HomePage> {
             1 => 'is due tomorrow',
             _ => 'is due in $days days',
           };
-    const tint = Color(0xff8a2f1c);
+    final tint = palette.dark
+        ? const Color(0xffffb59a)
+        : const Color(0xff8a2f1c);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
-        color: const Color(0xffFBE4DC),
+        color: palette.dark ? const Color(0xff3d2a20) : const Color(0xffFBE4DC),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           key: const ValueKey('home-heads-up'),
@@ -1545,7 +1544,7 @@ class _HomePageState extends State<HomePage> {
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
             child: Row(
               children: [
-                const Icon(Icons.notifications_none_rounded, color: tint),
+                Icon(Icons.notifications_none_rounded, color: tint),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text.rich(
@@ -1562,10 +1561,10 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
-                    style: const TextStyle(color: tint, height: 1.35),
+                    style: TextStyle(color: tint, height: 1.35),
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: tint),
+                Icon(Icons.chevron_right_rounded, color: tint),
               ],
             ),
           ),
@@ -1617,7 +1616,7 @@ class _BottomDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: porcelain,
       border: Border(top: BorderSide(color: rule)),
     ),
@@ -1857,7 +1856,7 @@ class _ListCard extends StatelessWidget {
     color: porcelain,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
-      side: const BorderSide(color: rule),
+      side: BorderSide(color: rule),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
@@ -1885,7 +1884,7 @@ class _ListCard extends StatelessWidget {
                     detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: muted),
+                    style: TextStyle(color: muted),
                   ),
                 ],
               ),

@@ -89,7 +89,7 @@ class _HouseholdMembersPageState extends State<HouseholdMembersPage> {
                   32 + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 37,
                     backgroundColor: Color(0xfff0e0f6),
                     foregroundColor: plum,

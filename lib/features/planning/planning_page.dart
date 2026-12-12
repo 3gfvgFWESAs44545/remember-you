@@ -881,7 +881,7 @@ class _PlanningPageState extends State<PlanningPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(terms[index].$1, style: const TextStyle(color: plum)),
+                Text(terms[index].$1, style: TextStyle(color: plum)),
                 const SizedBox(height: 3),
                 Text(
                   terms[index].$2,
@@ -921,7 +921,7 @@ class _PlanningPageState extends State<PlanningPage> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.history_rounded, size: 18, color: plum),
+                      Icon(Icons.history_rounded, size: 18, color: plum),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -933,7 +933,7 @@ class _PlanningPageState extends State<PlanningPage> {
                             null =>
                               entry['date']?.toString() ?? 'Earlier renewal',
                           },
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: plum,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1100,10 +1100,10 @@ class _PlanningPageState extends State<PlanningPage> {
       if (cost == null || date == null || date.year != year) continue;
       total += cost;
     }
-    Widget card(String label, String value, {Color colour = ink}) => Expanded(
+    Widget card(String label, String value, {Color? colour}) => Expanded(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: porcelain,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: rule),
         ),
@@ -1118,7 +1118,7 @@ class _PlanningPageState extends State<PlanningPage> {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: colour,
+                  color: colour ?? ink,
                 ),
               ),
             ],
@@ -1194,7 +1194,7 @@ class _PlanningPageState extends State<PlanningPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: overdue
-                  ? const TextStyle(color: coral, fontWeight: FontWeight.w600)
+                  ? TextStyle(color: coral, fontWeight: FontWeight.w600)
                   : null,
             ),
           if (nextStep != null) ...[
@@ -1202,10 +1202,7 @@ class _PlanningPageState extends State<PlanningPage> {
               'Next: $nextStep',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: accent,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: accent, fontWeight: FontWeight.w600),
             ),
             Text('$doneSteps of ${steps.length} steps done'),
           ],
@@ -1222,10 +1219,7 @@ class _PlanningPageState extends State<PlanningPage> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.end,
-                style: const TextStyle(
-                  color: pine,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: TextStyle(color: pine, fontWeight: FontWeight.w800),
               ),
             ),
           const SizedBox(width: 4),
@@ -1318,7 +1312,7 @@ class _PlanningPageState extends State<PlanningPage> {
                 title: Text(
                   step.title,
                   style: step.done
-                      ? const TextStyle(
+                      ? TextStyle(
                           color: muted,
                           decoration: TextDecoration.lineThrough,
                         )
@@ -1340,7 +1334,7 @@ class _PlanningPageState extends State<PlanningPage> {
             ),
           ],
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Text(
             'These steps come back every time it renews. Change the usual steps in Life Admin settings.',
@@ -1375,10 +1369,7 @@ class _PlanningPageState extends State<PlanningPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            label,
-                            style: const TextStyle(color: plum),
-                          ),
+                          child: Text(label, style: TextStyle(color: plum)),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1597,7 +1588,7 @@ class _PlanningPageState extends State<PlanningPage> {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Pick one you’ve already saved, or add a new idea.',
                 style: TextStyle(color: muted),
               ),
@@ -1761,7 +1752,7 @@ class _PlanningPageState extends State<PlanningPage> {
             const SizedBox(height: 6),
             Text(
               left == 0 ? 'All caught up' : occasionRemainingLabel(left),
-              style: const TextStyle(color: pine, fontWeight: FontWeight.w600),
+              style: TextStyle(color: pine, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 5),
             ExcludeSemantics(
@@ -1892,7 +1883,7 @@ class _PlanningPageState extends State<PlanningPage> {
                         Flexible(
                           child: Text(
                             shared ? 'Household' : 'Private surprise',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: plum,
                               fontWeight: FontWeight.w700,
                             ),
@@ -2457,7 +2448,7 @@ class _PlanningPageState extends State<PlanningPage> {
           ),
         );
         return DecoratedBox(
-          decoration: const BoxDecoration(gradient: blushWash),
+          decoration: BoxDecoration(gradient: blushWash),
           child: SizedBox.expand(
             child: SafeArea(
               top: !widget.showAppBar,

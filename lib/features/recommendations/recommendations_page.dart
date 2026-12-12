@@ -223,7 +223,7 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
-      decoration: const BoxDecoration(gradient: blushWash),
+      decoration: BoxDecoration(gradient: blushWash),
       child: SafeArea(
         bottom: false,
         child: SizedBox.expand(
@@ -286,7 +286,7 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                           ),
                       ],
                       if (records.isEmpty)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 8),
                           child: Text(
                             'Tap + to save your first recommendation.',

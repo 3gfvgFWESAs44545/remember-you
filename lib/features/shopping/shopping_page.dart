@@ -233,7 +233,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
             duration: undoDuration,
             child: Text(
               '${item.name} collected',
-              style: const TextStyle(color: warmWhite),
+              style: TextStyle(color: warmWhite),
             ),
             builder: (context, remaining, label) => Column(
               mainAxisSize: MainAxisSize.min,
@@ -285,7 +285,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                 ? item.name
                 : '${item.name} × ${item.quantity}',
             style: item.checked
-                ? const TextStyle(
+                ? TextStyle(
                     color: muted,
                     decoration: TextDecoration.lineThrough,
                   )
@@ -340,7 +340,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
       collapsedShape: const Border(),
       tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      leading: const CircleAvatar(
+      leading: CircleAvatar(
         backgroundColor: Color(0xffe9e1f3),
         foregroundColor: plum,
         child: Icon(Icons.inventory_2_outlined, size: 20),
@@ -521,7 +521,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   '$aisleCount ${aisleCount == 1 ? 'aisle' : 'aisles'}',
           };
           return DecoratedBox(
-            decoration: const BoxDecoration(gradient: blushWash),
+            decoration: BoxDecoration(gradient: blushWash),
             child: SizedBox.expand(
               child: Align(
                 alignment: Alignment.topCenter,
@@ -621,7 +621,7 @@ class _AisleHeader extends StatelessWidget {
           ),
           Text(
             '$count ${count == 1 ? 'item' : 'items'}',
-            style: const TextStyle(fontSize: 13, color: muted),
+            style: TextStyle(fontSize: 13, color: muted),
           ),
         ],
       ),

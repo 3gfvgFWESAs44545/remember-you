@@ -132,7 +132,14 @@ To change one item, open its **Reminder schedule** and choose a custom schedule,
 
 Open **Settings → Look** to choose the app icon. The heart-and-tick comes in eight colours: Highlighter, Ink blue, Midnight, Blush, Coral, Washi green, Paper and Lavender. Your home screen icon updates a moment after you pick one. Some launchers take a few seconds.
 
-Choose an **Accent colour** for buttons, switches and highlights, or turn on **Match the app icon**.
+Tap **Theme** to choose how the app looks:
+
+- **Light** (paper), **Dark** (ink) or **Black**, which saves battery on OLED screens.
+- **Follow the phone** switches to light or dark when your phone does. At night it uses Dark, or Black if you picked Black.
+- **Colours** sets the accent for buttons, switches and highlights: Ink blue, Highlighter, Washi green, or **From your wallpaper**. Wallpaper colours use your phone's Material You colours on Android 12 and later. On older phones the last colour you picked is used instead.
+- **Match the app icon** uses your icon's colour as the accent.
+
+Birthdays stay pink and occasions stay coral in every theme, so you can still tell them apart.
 
 Dates are British by default (24 Dec 2026). Turn on **American dates** under **Dates** to put the month first (Dec 24, 2026) everywhere, including date pickers and the birthday form.
 

@@ -84,7 +84,7 @@ class _OccasionSettingsPageState extends State<OccasionSettingsPage> {
                   ),
                 ],
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
                 child: Text(
                   'Each occasion keeps its own checklist. Open an occasion to '

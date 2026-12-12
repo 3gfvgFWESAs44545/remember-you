@@ -87,7 +87,7 @@ class _DebugPageState extends State<DebugPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Debug')),
     body: DecoratedBox(
-      decoration: const BoxDecoration(gradient: blushWash),
+      decoration: BoxDecoration(gradient: blushWash),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 580),
@@ -101,7 +101,7 @@ class _DebugPageState extends State<DebugPage> {
             children: [
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.playlist_add_rounded, color: plum),
+                  leading: Icon(Icons.playlist_add_rounded, color: plum),
                   title: const Text('Add dummy data'),
                   subtitle: const Text(
                     'Sample people, birthdays, gifts, shopping and renewals.',
@@ -111,7 +111,7 @@ class _DebugPageState extends State<DebugPage> {
               ),
               Card(
                 child: ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.notifications_active_outlined,
                     color: plum,
                   ),

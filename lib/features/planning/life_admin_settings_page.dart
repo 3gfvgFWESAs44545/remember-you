@@ -237,8 +237,8 @@ class _LifeAdminSettingsPageState extends State<LifeAdminSettingsPage> {
                       onTap: _saving ? null : () => _editSteps(title, steps),
                     ),
                   ListTile(
-                    leading: const Icon(Icons.add_rounded, color: accent),
-                    title: const Text(
+                    leading: Icon(Icons.add_rounded, color: accent),
+                    title: Text(
                       'Add a renewal type',
                       style: TextStyle(
                         color: accent,
@@ -249,7 +249,7 @@ class _LifeAdminSettingsPageState extends State<LifeAdminSettingsPage> {
                   ),
                 ],
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
                 child: Text(
                   'Steps are copied onto an item each time it renews, so you '

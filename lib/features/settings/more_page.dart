@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
@@ -211,15 +212,12 @@ class _ListsPageState extends State<ListsPage> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
                     decoration: BoxDecoration(
-                      border: Border.all(
-                        color: const Color(0xffc9c4b8),
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: palette.outline, width: 1.5),
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
                             'Every list has its own settings. Tap the gear inside a list to change it.',
                             style: TextStyle(fontSize: 13.5, color: muted),
@@ -292,7 +290,7 @@ class _ListCard extends StatelessWidget {
                   line,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: muted),
+                  style: TextStyle(fontSize: 13, color: muted),
                 ),
               ],
             ),
@@ -356,7 +354,7 @@ class _ListsSettingsPageState extends State<ListsSettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SettingsLabel('Lists in your notebook'),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
                 child: Text(
                   'Turning a list off hides it and keeps everything in it.',
@@ -490,7 +488,7 @@ class AppSettingsPage extends StatelessWidget {
               icon: Icons.palette_outlined,
               colour: AreaColour.ink,
               title: 'Look',
-              subtitle: 'Icon, colour, dates',
+              subtitle: 'Theme, icon, dates',
               onTap: open,
             ),
         ],

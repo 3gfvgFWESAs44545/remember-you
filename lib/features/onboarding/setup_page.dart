@@ -160,7 +160,7 @@ class _SetupPageState extends State<SetupPage> {
     };
     return Scaffold(
       body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: blushWash),
+        decoration: BoxDecoration(gradient: blushWash),
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, viewport) {
@@ -244,7 +244,7 @@ class _SetupPageState extends State<SetupPage> {
                   style: pageHeading.copyWith(fontSize: 38),
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Remember special days,\nplan thoughtful gifts, and share the joy.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: muted, fontSize: 16, height: 1.45),
@@ -302,7 +302,7 @@ class _SetupPageState extends State<SetupPage> {
                     ),
                   ],
                   _Step.github => [
-                    const Icon(Icons.cloud_sync_outlined, color: ink, size: 58),
+                    Icon(Icons.cloud_sync_outlined, color: ink, size: 58),
                     const SizedBox(height: 13),
                     _heading(
                       'Set up your household',
@@ -410,7 +410,7 @@ class _SetupPageState extends State<SetupPage> {
                     _occasionChoice(OccasionPreset.easter),
                     Card(
                       child: ListTile(
-                        leading: const Icon(Icons.cake_outlined, color: coral),
+                        leading: Icon(Icons.cake_outlined, color: coral),
                         title: const Text('Birthdays'),
                         subtitle: Text(
                           _people.any((person) => person.birthday != null)
@@ -421,7 +421,7 @@ class _SetupPageState extends State<SetupPage> {
                     ),
                     Card(
                       child: ListTile(
-                        leading: const Icon(
+                        leading: Icon(
                           Icons.favorite_border_rounded,
                           color: coral,
                         ),
@@ -476,7 +476,7 @@ class _SetupPageState extends State<SetupPage> {
                     FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: ink,
-                        foregroundColor: Colors.white,
+                        foregroundColor: paper,
                         minimumSize: const Size.fromHeight(50),
                       ),
                       onPressed: _saving
@@ -528,7 +528,7 @@ class _SetupPageState extends State<SetupPage> {
                         onPressed: () => widget.onRestore!(context),
                         child: const Text('Restore data'),
                       ),
-                    const Text(
+                    Text(
                       'You can open a household later from Settings.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: plum, fontSize: 13),
@@ -594,7 +594,7 @@ class _SetupPageState extends State<SetupPage> {
             if (index > 0) const Divider(height: 1, indent: 52, endIndent: 14),
             ListTile(
               dense: true,
-              leading: const Icon(Icons.check_circle_rounded, color: pine),
+              leading: Icon(Icons.check_circle_rounded, color: pine),
               title: Text(label),
               subtitle: description == null ? null : Text(description),
             ),
