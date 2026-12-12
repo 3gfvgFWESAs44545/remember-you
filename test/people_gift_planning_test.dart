@@ -49,6 +49,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rowan'));
     await tester.pumpAndSettle();
+    if (find.byTooltip('Person details').evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip('Person details'));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('Gift ideas'));
     await tester.pumpAndSettle();
     expect(find.text('Gifts for Rowan'), findsOneWidget);

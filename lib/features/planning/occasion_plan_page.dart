@@ -9,6 +9,7 @@ import '../../app/design.dart';
 import '../../data/shopping_database.dart';
 import 'birthday_dates.dart';
 import 'occasion_art.dart';
+import 'occasion_history_page.dart';
 import 'occasion_starter_checklists.dart';
 
 typedef OccasionTask = ({String title, bool done});
@@ -26,6 +27,40 @@ List<OccasionTask> readOccasionTasks(String? encoded) {
 String writeOccasionTasks(Iterable<OccasionTask> tasks) => jsonEncode([
   for (final task in tasks) {'title': task.title, 'done': task.done},
 ]);
+
+/// A past year of a plan's checklist, saved when the occasion moves on.
+typedef SavedPlan = ({int order, String date, List<OccasionTask> tasks});
+
+List<SavedPlan> readPlanHistory(String? encoded) {
+  final decoded = jsonDecode(encoded ?? '[]');
+  if (decoded is! List) return const [];
+  return [
+    for (final item in decoded)
+      if (item is Map)
+        (
+          order: (item['order'] as num).toInt(),
+          date: (item['date'] as String?) ?? '',
+          tasks: readOccasionTasks(jsonEncode(item['tasks'] ?? [])),
+        ),
+  ];
+}
+
+/// Adds [entry] to the saved history, replacing any entry with its order.
+String writePlanHistory(List<SavedPlan> history, SavedPlan entry) =>
+    jsonEncode([
+      for (final saved in [
+        ...history.where((saved) => saved.order != entry.order),
+        entry,
+      ]..sort((a, b) => a.order.compareTo(b.order)))
+        {
+          'order': saved.order,
+          'date': saved.date,
+          'tasks': [
+            for (final task in saved.tasks)
+              {'title': task.title, 'done': task.done},
+          ],
+        },
+    ]);
 
 bool isGiftOutstanding(HouseholdRecord gift) =>
     !{'Bought', 'Given'}.contains(gift.fields['status']);
@@ -88,6 +123,7 @@ class OccasionPlanPage extends StatefulWidget {
     required this.onComplete,
     required this.onDelete,
     required this.onAddGift,
+    this.onEditGift,
     this.onRecordsChanged,
   }) : recordId = occasionId,
        onOpenPerson = null,
@@ -99,6 +135,7 @@ class OccasionPlanPage extends StatefulWidget {
     required int personId,
     required this.onOpenPerson,
     required this.onAddGift,
+    this.onEditGift,
     this.onRecordsChanged,
   }) : recordId = personId,
        onEdit = null,
@@ -114,6 +151,9 @@ class OccasionPlanPage extends StatefulWidget {
   final Future<void> Function(HouseholdRecord)? onDelete;
   final Future<void> Function(HouseholdRecord)? onOpenPerson;
   final Future<void> Function(HouseholdRecord, DateTime?) onAddGift;
+
+  /// Opens a gift's editor. The plan page deletes gifts itself.
+  final Future<void> Function(HouseholdRecord gift)? onEditGift;
   final Future<void> Function()? onRecordsChanged;
 
   @override
@@ -124,6 +164,8 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
   late var _plan = _load();
   late final StreamSubscription<void> _updates;
   bool _saving = false;
+  bool _tasksOpen = true;
+  bool _giftsOpen = true;
 
   /// What the bottom bar's + adds here: a gift or a task on this plan.
   QuickAddTarget _quickAdd = const QuickAddTarget();
@@ -204,6 +246,13 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
         birthdayPlanDate(record, DateTime.now())?.year != birthday.year) {
       throw const StaleRecordException();
     }
+    // Keep last year's birthday checklist for History before starting a
+    // new year's.
+    final savedYear = int.tryParse(record.fields['birthdayTaskYear'] ?? '');
+    final lastYear =
+        birthday != null && savedYear != null && savedYear < birthday.year
+        ? readOccasionTasks(record.fields['birthdayTasks'])
+        : const <OccasionTask>[];
     await widget.database.saveRecord(
       birthday == null ? RecordKind.occasions : RecordKind.people,
       {
@@ -213,6 +262,11 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           'birthdayTaskYear': '${birthday.year}',
           'birthdayTasks': writeOccasionTasks(tasks),
         },
+        if (lastYear.isNotEmpty)
+          'birthdayTaskHistory': writePlanHistory(
+            readPlanHistory(record.fields['birthdayTaskHistory']),
+            (order: savedYear!, date: '$savedYear', tasks: lastYear),
+          ),
       },
       id: record.id,
       expected: record.fields,
@@ -252,25 +306,37 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           : (checked) => saveTasks(
               [...tasks]..[index] = (title: task.title, done: checked ?? false),
             ),
-      secondary: IconButton(
-        tooltip: 'Edit or remove ${task.title}',
-        icon: const Icon(Icons.more_horiz),
-        onPressed: _saving
-            ? null
-            : () async {
-                final result = await showDialog<String>(
-                  context: context,
-                  builder: (_) => _TaskDialog(initial: task.title),
-                );
-                if (result == null || !mounted) return;
-                final updated = [...tasks];
-                if (result.isEmpty) {
-                  updated.removeAt(index);
-                } else {
-                  updated[index] = (title: result, done: task.done);
-                }
-                await saveTasks(updated);
-              },
+      secondary: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Edit ${task.title}',
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            onPressed: _saving
+                ? null
+                : () async {
+                    final result = await showDialog<String>(
+                      context: context,
+                      builder: (_) => _TaskDialog(initial: task.title),
+                    );
+                    if (result == null || !mounted) return;
+                    final updated = [...tasks];
+                    if (result.isEmpty) {
+                      updated.removeAt(index);
+                    } else {
+                      updated[index] = (title: result, done: task.done);
+                    }
+                    await saveTasks(updated);
+                  },
+          ),
+          IconButton(
+            tooltip: 'Delete ${task.title}',
+            icon: const Icon(Icons.delete_outline_rounded, size: 20),
+            onPressed: _saving
+                ? null
+                : () => saveTasks([...tasks]..removeAt(index)),
+          ),
+        ],
       ),
     );
   }
@@ -278,7 +344,6 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
   Widget _gift(HouseholdRecord gift) {
     final fields = gift.fields;
     final outstanding = isGiftOutstanding(gift);
-    final person = fields['person'] ?? '';
     final given = fields['status'] == 'Given';
     return CheckboxListTile(
       controlAffinity: ListTileControlAffinity.leading,
@@ -291,8 +356,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       ),
       subtitle: Text(
         [
-          if (person.isNotEmpty) 'Gift for $person',
-          if (outstanding && person.isEmpty) 'Gift to buy',
+          if (outstanding) 'Idea',
           if (!outstanding) given ? 'Given' : 'Bought',
           if (widget.isBirthday &&
               (fields['visibility'] == 'Private surprise' ||
@@ -311,7 +375,125 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                 expected: fields,
               ),
             ),
+      secondary: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.onEditGift case final edit?)
+            IconButton(
+              tooltip: 'Edit ${fields['title']}',
+              icon: const Icon(Icons.edit_outlined, size: 20),
+              onPressed: _saving ? null : () => _change(() => edit(gift)),
+            ),
+          IconButton(
+            tooltip: 'Delete ${fields['title']}',
+            icon: const Icon(Icons.delete_outline_rounded, size: 20),
+            onPressed: _saving ? null : () => _deleteGift(gift),
+          ),
+        ],
+      ),
     );
+  }
+
+  Future<void> _deleteGift(HouseholdRecord gift) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Delete ${gift.fields['title']}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: coral),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _change(
+      () => widget.database.deleteRecord(
+        RecordKind.gifts,
+        gift.id,
+        expected: gift.fields,
+      ),
+    );
+  }
+
+  Future<void> _editNotes(HouseholdRecord record, String key) async {
+    final notes = await showDialog<String>(
+      context: context,
+      builder: (_) => _NotesDialog(initial: record.fields[key] ?? ''),
+    );
+    if (notes == null || !mounted) return;
+    await _change(
+      () => widget.database.saveRecord(
+        widget.isBirthday ? RecordKind.people : RecordKind.occasions,
+        {...record.fields, key: notes},
+        id: record.id,
+        expected: record.fields,
+      ),
+    );
+  }
+
+  /// Earlier years, oldest first, from saved checklists and earlier gifts.
+  List<PlanHistoryEntry> _historyEntries(
+    HouseholdRecord record,
+    String title,
+    int current,
+    List<HouseholdRecord> earlierGifts,
+    int Function(HouseholdRecord) giftYear,
+  ) {
+    final saved = {
+      for (final entry in readPlanHistory(
+        record.fields[widget.isBirthday
+            ? 'birthdayTaskHistory'
+            : 'planHistory'],
+      ))
+        entry.order: entry,
+    };
+    if (widget.isBirthday) {
+      final year = int.tryParse(record.fields['birthdayTaskYear'] ?? '');
+      final tasks = readOccasionTasks(record.fields['birthdayTasks']);
+      if (year != null && year < current && tasks.isNotEmpty) {
+        saved.putIfAbsent(
+          year,
+          () => (order: year, date: '$year', tasks: tasks),
+        );
+      }
+    }
+    final orders = {
+      ...saved.keys,
+      for (final gift in earlierGifts) giftYear(gift),
+    }.where((order) => order < current).toList()..sort();
+    String yearOf(int order) {
+      if (widget.isBirthday) return '$order';
+      final date =
+          DateTime.tryParse(saved[order]?.date ?? '') ??
+          earlierGifts
+              .where((gift) => giftYear(gift) == order)
+              .map(
+                (gift) => DateTime.tryParse(gift.fields['occasionDate'] ?? ''),
+              )
+              .nonNulls
+              .firstOrNull;
+      return date == null ? '' : '${date.year}';
+    }
+
+    return [
+      for (final order in orders)
+        (
+          order: order,
+          label: [
+            title,
+            yearOf(order),
+          ].where((part) => part.isNotEmpty).join(' '),
+          tasks: saved[order]?.tasks ?? const [],
+          gifts: earlierGifts.where((gift) => giftYear(gift) == order).toList(),
+        ),
+    ];
   }
 
   @override
@@ -385,6 +567,15 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           ? OccasionArt.forRecord(record.fields)
           : OccasionArt.birthday;
       final starter = starterChecklistFor(art);
+      final history = _historyEntries(
+        record,
+        title,
+        year,
+        earlierGifts,
+        giftYear,
+      );
+      final notesKey = birthday == null ? 'notes' : 'birthdayNotes';
+      final notes = record.fields[notesKey] ?? '';
       final taskTitles = {
         for (final task in tasks) task.title.trim().toLowerCase(),
       };
@@ -397,6 +588,17 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
         appBar: AppBar(
           title: Text(pageTitle),
           actions: [
+            if (history.isNotEmpty)
+              IconButton(
+                tooltip: 'History',
+                icon: const Icon(Icons.history_rounded),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        OccasionHistoryPage(title: title, entries: history),
+                  ),
+                ),
+              ),
             if (widget.onOpenPerson case final openPerson?)
               IconButton(
                 tooltip: 'Person details',
@@ -479,101 +681,106 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text(
-                  'What’s left to do',
-                  style: pageHeading.copyWith(fontSize: 22),
+                _SectionHeader(
+                  title: 'Tasks',
+                  summary: tasks.isEmpty
+                      ? 'None yet'
+                      : '${done.length} of ${tasks.length} done',
+                  open: _tasksOpen,
+                  onToggle: () => setState(() => _tasksOpen = !_tasksOpen),
                 ),
-                if (left == 0)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      total == 0
-                          ? 'Add a task to start your plan.'
-                          : 'You’re all caught up.',
-                    ),
-                  ),
-                if (starter != null && missingStarterTasks.isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: _saving
-                          ? null
-                          : () => saveTasks([...tasks, ...missingStarterTasks]),
-                      icon: const Icon(Icons.checklist_rounded, size: 18),
-                      label: Text('Add ${starter.label} starter checklist'),
-                    ),
-                  ),
-                if (left > 0)
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (final index in pending)
-                          _task(tasks, index, saveTasks),
-                        for (final gift in gifts) _gift(gift),
-                      ],
-                    ),
-                  ),
-                if (done.isNotEmpty || doneGifts.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Text('Done', style: pageHeading.copyWith(fontSize: 22)),
-                  Card(
-                    color: const Color(0xffedf0e7),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (final index in done)
-                          _task(tasks, index, saveTasks),
-                        for (final gift in doneGifts) _gift(gift),
-                      ],
-                    ),
-                  ),
-                ],
-                if (earlierGifts.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: ExpansionTile(
-                      leading: const Icon(Icons.history_rounded, color: plum),
-                      title: const Text('Gift history'),
-                      subtitle: Text(
-                        '${earlierGifts.length} ${earlierGifts.length == 1 ? 'gift' : 'gifts'} from earlier ${widget.isBirthday ? 'birthdays' : 'occasions'}',
+                if (_tasksOpen) ...[
+                  if (tasks.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Tap + to add a task to this plan.',
+                        style: TextStyle(color: muted),
                       ),
-                      children: [
-                        for (final gift in earlierGifts)
-                          ListTile(
-                            leading: const Icon(Icons.card_giftcard_outlined),
-                            title: Text(gift.fields['title']!),
-                            subtitle: Text(
-                              [
-                                if (gift.fields['person']
-                                    case final String person
-                                    when person.isNotEmpty)
-                                  'Gift for $person',
-                                if (DateTime.tryParse(
-                                      gift.fields['occasionDate'] ?? '',
-                                    )
-                                    case final DateTime planned)
-                                  MaterialLocalizations.of(
-                                    context,
-                                  ).formatYear(planned),
-                                if (gift.fields['status']
-                                    case final String status
-                                    when status.isNotEmpty)
-                                  status,
-                              ].join(' · '),
-                            ),
-                          ),
-                      ],
+                    )
+                  else
+                    Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (final index in [...pending, ...done])
+                            _task(tasks, index, saveTasks),
+                        ],
+                      ),
                     ),
+                  if (starter != null && missingStarterTasks.isNotEmpty)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving
+                            ? null
+                            : () =>
+                                  saveTasks([...tasks, ...missingStarterTasks]),
+                        icon: const Icon(Icons.checklist_rounded, size: 18),
+                        label: Text('Add ${starter.label} starter checklist'),
+                      ),
+                    ),
+                ],
+                const SizedBox(height: 18),
+                _SectionHeader(
+                  title: 'Gifts',
+                  summary: currentGifts.isEmpty
+                      ? 'None yet'
+                      : '${doneGifts.length} of ${currentGifts.length} bought',
+                  open: _giftsOpen,
+                  onToggle: () => setState(() => _giftsOpen = !_giftsOpen),
+                ),
+                if (_giftsOpen) ...[
+                  if (currentGifts.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Tap + to add a gift idea.',
+                        style: TextStyle(color: muted),
+                      ),
+                    )
+                  else
+                    for (final MapEntry(key: person, value: personGifts)
+                        in giftsByPerson([...gifts, ...doneGifts]).entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                        child: Text(
+                          person,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            for (final gift in personGifts) _gift(gift),
+                          ],
+                        ),
+                      ),
+                    ],
+                ],
+                const SizedBox(height: 18),
+                Text('Notes', style: pageHeading.copyWith(fontSize: 22)),
+                const SizedBox(height: 6),
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    title: Text(
+                      notes.isEmpty ? 'Add notes' : notes,
+                      style: notes.isEmpty
+                          ? const TextStyle(color: muted)
+                          : null,
+                    ),
+                    trailing: Icon(
+                      notes.isEmpty ? Icons.add_rounded : Icons.edit_outlined,
+                      size: 20,
+                    ),
+                    onTap: _saving ? null : () => _editNotes(record, notesKey),
                   ),
-                ],
-                if (birthday == null &&
-                    record.fields['notes']?.isNotEmpty == true) ...[
-                  const SizedBox(height: 18),
-                  Text('Notes', style: pageHeading.copyWith(fontSize: 22)),
-                  Text(record.fields['notes']!),
-                ],
+                ),
               ],
             ),
           ),
@@ -626,6 +833,90 @@ class _TaskDialogState extends State<_TaskDialog> {
         child: const Text('Cancel'),
       ),
       FilledButton(onPressed: _save, child: const Text('Save')),
+    ],
+  );
+}
+
+/// A section title that folds its list away when tapped.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.title,
+    required this.summary,
+    required this.open,
+    required this.onToggle,
+  });
+
+  final String title;
+  final String summary;
+  final bool open;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    expanded: open,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onToggle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Text(title, style: pageHeading.copyWith(fontSize: 22)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(summary, style: const TextStyle(color: muted)),
+            ),
+            Icon(
+              open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              color: muted,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _NotesDialog extends StatefulWidget {
+  const _NotesDialog({required this.initial});
+  final String initial;
+
+  @override
+  State<_NotesDialog> createState() => _NotesDialogState();
+}
+
+class _NotesDialogState extends State<_NotesDialog> {
+  late final _notes = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Notes'),
+    content: TextField(
+      controller: _notes,
+      autofocus: true,
+      minLines: 3,
+      maxLines: 8,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: const InputDecoration(
+        hintText: 'Anything to remember for this one',
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _notes.text.trim()),
+        child: const Text('Save'),
+      ),
     ],
   );
 }
