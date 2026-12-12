@@ -98,7 +98,7 @@ void main() {
     final list = tester.widget<ReorderableListView>(
       find.byType(ReorderableListView),
     );
-    // Pin Gift ideas ahead of Birthdays. Lists must stay available.
+    // Pin Gift ideas ahead of People. Lists must stay available.
     list.onReorder!(6, 3);
     await tester.pumpAndSettle();
     list.onReorder!(2, 0);
@@ -286,10 +286,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Life Admin'), findsOneWidget);
     expect(find.text('Shopping'), findsOneWidget);
-    await tester.tap(find.text('Birthdays'));
+    await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Birthdays'), findsWidgets);
+    expect(find.text('People'), findsWidgets);
     expect(find.byType(BackButton), findsNothing);
 
     await tester.tap(find.text('Occasions'));
@@ -312,7 +312,7 @@ void main() {
 
     for (final (action, editor) in [
       ('A gift', 'What’s the gift idea?'),
-      ('Birthday plan', 'Add person'),
+      ('Person', 'Who are you adding?'),
     ]) {
       await tester.tap(find.byTooltip('Jot something down'));
       await tester.pumpAndSettle();
@@ -322,7 +322,9 @@ void main() {
       if (action == 'A gift') {
         await tester.tap(find.byTooltip('Cancel gift idea'));
       } else {
-        await tester.tap(find.text('Cancel'));
+        await tester.tap(find.byType(CloseButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Home'));
       }
       await tester.pumpAndSettle();
     }
@@ -439,14 +441,17 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    expect(find.text('Birthdays'), findsNothing);
+    expect(find.text('People'), findsNothing);
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.text('EVERYTHING ELSE'), findsOneWidget);
-    await tester.ensureVisible(find.text('Birthdays'));
+    await tester.ensureVisible(find.text('People'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Birthdays'));
+    await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('All gift ideas'), findsOneWidget);
+    expect(
+      find.byTooltip('People settings: birthdays, gift tasks and occasions'),
+      findsOneWidget,
+    );
   });
 }

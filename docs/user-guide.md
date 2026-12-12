@@ -9,8 +9,8 @@
 | **Home** | Today’s page: upcoming birthdays, occasions and Life Admin under **Up next**, **Next week**, **Next month**, **Next year** and so on, with a heads-up for anything due soon. Empty sections are hidden. Tap the gear for Settings. |
 | **Occasions** | Holidays, anniversaries and your own dates, with their checklists and gifts. |
 | **+** | Asks **What are you adding?**. **A gift** and **A task** sit at the bottom, in reach of your thumb, with **Something else** above them. The + knows where you are: on Occasions a big **Add an occasion** button appears at the bottom, on an occasion plan the gift and task are added to that plan, and on a person they’re added for that person. It replaces the round + buttons screens used to have. |
-| **Birthdays** | Everyone you celebrate, sorted by whose birthday is next, with their gift ideas. |
-| **More** | **People** at the top, then Shopping, Tasks, Life Admin, Catch Up, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Everything else**. |
+| **People** | Everyone you buy for and celebrate, with their birthdays, gift ideas and tasks. |
+| **More** | Shopping, Tasks, Life Admin, Catch Up, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Everything else**. |
 
 Every area has its own gear in the top right for its settings, with **Filter** beside it where a list can be narrowed down. **Settings** on Home gathers them in one place, along with notifications, the bottom bar, the app’s look, sync and backup.
 
@@ -18,20 +18,20 @@ To rearrange the bottom bar, open **Settings → Bottom bar**. Drag tabs into th
 
 ## People
 
-Open **More → People**, or choose **+ → Something else → Person**. Adding someone takes two steps:
+Open the **People** tab, or choose **+ → Something else → Person**. On People, the **+** shows a big **Add a person** button. Adding someone takes two steps:
 
-1. **Who are you adding?** Their name, how you know them (Family, Friend, Partner, Work or Other), the relationship, and their birthday. The year is optional.
+1. **Who are you adding?** Their name, how you know them (Family, Friend, Partner, Work or Other), the relationship, their interests, and their birthday. The year is optional.
 2. **When do you buy them presents?** Tick their birthday, Christmas, Valentine’s Day, Mother’s Day or Father’s Day.
 
-Every year, 4 weeks before each ticked occasion, a task appears: “Arrange and buy a Christmas gift for Emma”, due 5 days before. Delete one and it won’t come back that year. Change the timing, who it’s assigned to, and which occasions are ticked for new people in the **People** gear.
+Every year, 4 weeks before each ticked occasion, a task appears: “Arrange and buy a Christmas gift for Emma”, due 5 days before. Delete one and it won’t come back that year. Change the timing, who it’s assigned to, and which occasions are ticked for new people in the **People** gear. The gear also has **Birthday reminders and ages**.
 
-People are grouped by Family, Friends and so on, with **All**, **Family**, **Friends** and **Gifts due** filters. Tap someone to see how old they’re turning, the occasions you buy for, and their **Gifts** and **Tasks**. The **+** on their page asks gift or task, already set up for them. Use the pencil to edit them, or the menu to delete them.
+People are listed by whose birthday is next, grouped by Family, Friends and so on, with **All**, **Family**, **Friends** and **Gifts due** filters. Tap someone to see how old they’re turning, the occasions you buy for, and their **Gifts** and **Tasks**. Tap their birthday card to open the full **Birthday plan**. The **+** on their page asks gift or task, already set up for them. Use the pencil to edit them, or the menu to delete them.
 
 ## Birthdays and occasions
 
-Add someone with **+ → Something else → Person** and set their birthday to see it coming up on Home. **Birthdays** lists everyone by whose birthday is next, grouped by month, with how old they’re turning. Tap the gift button for **All gift ideas**, or the gear for **Birthday settings** (reminders and whether to show ages).
+Add someone with **+ → Something else → Person** and set their birthday to see it coming up on Home. Tap a birthday on Home, or the birthday card on someone’s page, to open its plan.
 
-Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. Birthdays live in their own tab. Tap **Filter** beside the gear to choose **Holidays**, **Anniversaries** or **Other**.
+Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. People’s birthdays live in **People**. Tap **Filter** beside the gear to choose **Holidays**, **Anniversaries** or **Other**.
 
 Tap a birthday or occasion to open its page. **Tasks** and **Gifts** each fold away when you tap their heading. Gifts are grouped by who they’re for: tap one to mark it bought, or use the pencil and bin beside any gift or task to edit or delete it. Add **Notes** at the bottom for anything else to remember.
 
@@ -47,7 +47,7 @@ Tick off planning tasks and mark gifts as bought as you go. Both count toward th
 
 ## Gifts
 
-Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Birthdays → All gift ideas** later to search ideas or update their status, and use **Filter** to see only gifts **Still to get** or **Bought**. Tap any gift to edit it, or to **Delete** it.
+Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Gift ideas** from the bottom bar or **More** later to search ideas or update their status, and use **Filter** to see only gifts **Still to get** or **Bought**. Tap any gift to edit it, or to **Delete** it.
 
 Keep **Private surprise** on when a gift should stay on your device. Turn it off if you want the household to help with the purchase. Earlier GitHub history can retain details of gifts you previously shared. [How household privacy works](household-guide.md#what-syncs).
 
@@ -128,6 +128,8 @@ To change one item, open its **Reminder schedule** and choose a custom schedule,
 Open **Settings → Look** to choose the app icon. The heart-and-tick comes in eight colours: Highlighter, Ink blue, Midnight, Blush, Coral, Washi green, Paper and Lavender. Your home screen icon updates a moment after you pick one. Some launchers take a few seconds.
 
 Choose an **Accent colour** for buttons, switches and highlights, or turn on **Match the app icon**.
+
+Dates are British by default (24 Dec 2026). Turn on **American dates** under **Dates** to put the month first (Dec 24, 2026) everywhere, including date pickers and the birthday form.
 
 ## Back up and restore
 

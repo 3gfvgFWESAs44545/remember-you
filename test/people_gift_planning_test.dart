@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/features/people/people_page.dart';
 import 'package:remember_you/features/planning/planning_page.dart';
 
 import 'support/quick_add.dart';
@@ -35,25 +36,12 @@ void main() {
         'person': 'Morgan',
       });
     });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: PlanningPage(
-          database: database,
-          kind: RecordKind.people,
-          title: 'People',
-          icon: Icons.people_outline,
-          tint: Colors.pink,
-        ),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(home: PeoplePage(database: database)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rowan'));
     await tester.pumpAndSettle();
-    if (find.byTooltip('Person details').evaluate().isNotEmpty) {
-      await tester.tap(find.byTooltip('Person details'));
-      await tester.pumpAndSettle();
-    }
-    await tester.tap(find.text('Gift ideas'));
+    // Their page lists their gift ideas. Tapping one opens them all.
+    await tester.tap(find.text('Baking book'));
     await tester.pumpAndSettle();
     expect(find.text('Gifts for Rowan'), findsOneWidget);
     expect(find.text('Baking book'), findsOneWidget);

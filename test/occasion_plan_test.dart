@@ -10,7 +10,7 @@ import 'support/quick_add.dart';
 
 void main() {
   testWidgets(
-    'Birthdays gathers both birthday sources and Occasions leaves them out',
+    'People holds birthdays and Occasions keeps birthdays saved as occasions',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
@@ -48,36 +48,40 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
       await tester.pumpAndSettle();
 
-      // Birthdays have their own tab, including ones saved as occasions.
-      await tester.tap(find.text('Birthdays'));
+      // People holds everyone's birthdays.
+      await tester.tap(find.text('People'));
       await tester.pumpAndSettle();
       expect(find.text('Avery'), findsOneWidget);
-      expect(find.textContaining('turns 32'), findsOneWidget);
-      expect(find.text('NO BIRTHDAY SAVED'), findsOneWidget);
+      expect(find.textContaining('Turns 32'), findsOneWidget);
       expect(find.text('James'), findsOneWidget);
+      expect(find.text('Leo turns 30'), findsNothing);
+      // Tapping someone opens their page, and their birthday card opens
+      // the full birthday plan.
+      await tester.tap(find.text('Avery'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('person-birthday-plan')));
+      await tester.pumpAndSettle();
+      expect(find.text('Birthday plan'), findsOneWidget);
+      expect(find.text('Bake the cake'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Birthdays saved as occasions stay with Occasions.
+      await tester.tap(find.text('Occasions'));
+      await tester.pumpAndSettle();
+      expect(find.text("Avery's birthday"), findsNothing);
       final birthdayOccasion = find.text('Leo turns 30');
       await tester.scrollUntilVisible(birthdayOccasion, 200);
-      expect(birthdayOccasion, findsOneWidget);
       await tester.tap(birthdayOccasion);
       await tester.pumpAndSettle();
       expect(find.text('Occasion plan'), findsOneWidget);
       expect(find.text('Add birthday starter checklist'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Avery'), -200);
-      // Tapping someone opens their birthday page straight away.
-      await tester.tap(find.text('Avery'));
-      await tester.pumpAndSettle();
-      expect(find.text('Birthday plan'), findsOneWidget);
-      expect(find.text('Bake the cake'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byTooltip('Filter'), -200);
 
-      // Occasions no longer lists birthdays.
-      await tester.tap(find.text('Occasions'));
-      await tester.pumpAndSettle();
-      expect(find.text("Avery's birthday"), findsNothing);
-      expect(find.text('Leo turns 30'), findsNothing);
       for (final (filter, title) in [
         ('Holidays', 'Spooky night'),
         ('Anniversaries', 'Our anniversary'),
@@ -391,10 +395,12 @@ void main() {
 
       await tester.tap(find.byTooltip('Person details'));
       await tester.pumpAndSettle();
-      expect(find.text('Person details'), findsOneWidget);
+      // The person button opens their page in People.
       expect(find.text('Interests: Gardening'), findsOneWidget);
       expect(find.text('James'), findsNothing);
-      await tester.tap(find.text('Gift ideas'));
+      await tester.ensureVisible(find.text('Garden gloves'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Garden gloves'));
       await tester.pumpAndSettle();
       expect(find.text('Gifts for Emma'), findsOneWidget);
       for (var i = 0; i < 3; i++) {

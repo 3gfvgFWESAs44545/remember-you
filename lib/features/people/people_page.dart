@@ -2,17 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/quick_add.dart';
 import '../../app/ry_icons.dart';
 import '../../data/shopping_database.dart';
 import '../lists/task_editor_page.dart';
+import '../planning/birthday_settings_page.dart';
 import '../planning/occasion_plan_page.dart' show isGiftOutstanding;
 import '../planning/planning_page.dart';
 import 'people_gifts.dart';
 import 'person_setup_page.dart';
 
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _weekdayNames = [
   'Monday',
   'Tuesday',
@@ -22,40 +23,20 @@ const _weekdayNames = [
   'Saturday',
   'Sunday',
 ];
-const _monthsShort = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
 
-String _shortDate(DateTime date) =>
-    '${_weekdays[date.weekday - 1]} ${date.day} ${_monthsShort[date.month - 1]}';
+String _shortDate(DateTime date) => shortDayDate(date);
 
 DateTime _today() {
   final now = DateTime.now();
   return DateTime(now.year, now.month, now.day);
 }
 
-/// "Sister · birthday Tue 16 Dec", or just the relationship.
-String personSummary(Map<String, String> person, DateTime today) {
-  final birthday = GiftOccasion.birthday.next(person, today);
-  return [
-    if ((person['relationship'] ?? '').isNotEmpty) person['relationship']!,
-    if (birthday != null) 'birthday ${_shortDate(birthday)}',
-  ].join(' · ');
-}
-
 /// "Turns 34 on Tuesday", "Birthday is today" or "Birthday Tue 16 Dec".
-String? birthdayLine(Map<String, String> person, DateTime today) {
+String? birthdayLine(
+  Map<String, String> person,
+  DateTime today, {
+  bool showAge = true,
+}) {
   final saved = DateTime.tryParse(person['date'] ?? '');
   final next = GiftOccasion.birthday.next(person, today);
   if (saved == null || next == null) return null;
@@ -64,7 +45,9 @@ String? birthdayLine(Map<String, String> person, DateTime today) {
     next.month,
     next.day,
   ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
-  final age = saved.year > unknownBirthYear ? next.year - saved.year : null;
+  final age = showAge && saved.year > unknownBirthYear
+      ? next.year - saved.year
+      : null;
   final when = switch (days) {
     0 => 'today',
     1 => 'tomorrow',
@@ -74,12 +57,46 @@ String? birthdayLine(Map<String, String> person, DateTime today) {
   return age == null ? 'Birthday $when' : 'Turns $age $when';
 }
 
-/// Everyone you buy for and celebrate, grouped by how you know them.
+/// Someone's birthday plan: tasks, gifts, notes and history for this year.
+Widget birthdayPlanPage({
+  required ShoppingDatabase database,
+  required int personId,
+  ShoppingDatabase? reminderPreferences,
+  Future<void> Function()? onRecordsChanged,
+}) => PlanningPage(
+  database: database,
+  kind: RecordKind.people,
+  title: 'People',
+  icon: Icons.people_outline_rounded,
+  tint: const Color(0xffffead6),
+  openBirthdayId: personId,
+  reminderPreferences: reminderPreferences,
+  onRecordsChanged: onRecordsChanged,
+);
+
+/// Everyone you buy for and celebrate, grouped by how you know them, with
+/// their birthdays.
 class PeoplePage extends StatefulWidget {
-  const PeoplePage({super.key, required this.database, this.addOnOpen = false});
+  const PeoplePage({
+    super.key,
+    required this.database,
+    this.addOnOpen = false,
+    this.embedded = false,
+    this.openBirthdayId,
+    this.reminderPreferences,
+    this.onRecordsChanged,
+  });
 
   final ShoppingDatabase database;
   final bool addOnOpen;
+
+  /// Shown as a tab, without its own app bar.
+  final bool embedded;
+
+  /// Opens straight onto this person's birthday plan.
+  final int? openBirthdayId;
+  final ShoppingDatabase? reminderPreferences;
+  final Future<void> Function()? onRecordsChanged;
 
   @override
   State<PeoplePage> createState() => _PeoplePageState();
@@ -90,11 +107,13 @@ enum _PeopleFilter { all, family, friends, giftsDue }
 class _PeoplePageState extends State<PeoplePage> {
   late var _people = _load();
   var _filter = _PeopleFilter.all;
+  var _showAges = true;
   StreamSubscription<void>? _sharedChanges;
 
   Future<(List<HouseholdRecord>, Set<int>)> _load() async {
     final people = await widget.database.loadRecords(RecordKind.people);
     final tasks = await widget.database.loadRecords(RecordKind.tasks);
+    _showAges = await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
     final giftsDue = {
       for (final task in tasks)
         if ((task.fields['autoGift'] ?? '').isNotEmpty &&
@@ -134,7 +153,7 @@ class _PeoplePageState extends State<PeoplePage> {
     _sharedChanges = widget.database.sharedUpdates.listen((_) {
       if (mounted) _reload();
     });
-    if (widget.addOnOpen) {
+    if (widget.addOnOpen && widget.openBirthdayId == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _add();
       });
@@ -158,7 +177,12 @@ class _PeoplePageState extends State<PeoplePage> {
   Future<void> _open(int id) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => PersonPage(database: widget.database, personId: id),
+        builder: (_) => PersonPage(
+          database: widget.database,
+          personId: id,
+          reminderPreferences: widget.reminderPreferences,
+          onRecordsChanged: widget.onRecordsChanged,
+        ),
       ),
     );
     if (mounted) _reload();
@@ -167,16 +191,30 @@ class _PeoplePageState extends State<PeoplePage> {
   Future<void> _openSettings() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => PeopleSettingsPage(database: widget.database),
+        builder: (_) => PeopleSettingsPage(
+          database: widget.database,
+          reminderPreferences: widget.reminderPreferences,
+          onChanged: widget.onRecordsChanged,
+        ),
       ),
     );
     if (mounted) _reload();
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => switch (widget.openBirthdayId) {
+    final int id => birthdayPlanPage(
+      database: widget.database,
+      personId: id,
+      reminderPreferences: widget.reminderPreferences,
+      onRecordsChanged: widget.onRecordsChanged,
+    ),
+    null => _buildList(context),
+  };
+
+  Widget _buildList(BuildContext context) => Scaffold(
     backgroundColor: paper,
-    appBar: AppBar(backgroundColor: paper),
+    appBar: widget.embedded ? null : AppBar(backgroundColor: paper),
     body: FutureBuilder(
       future: _people,
       builder: (context, snapshot) {
@@ -193,7 +231,12 @@ class _PeoplePageState extends State<PeoplePage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 100),
+              padding: EdgeInsets.fromLTRB(
+                18,
+                widget.embedded ? 14 : 0,
+                18,
+                100,
+              ),
               children: [
                 PageHeader(
                   title: 'People',
@@ -201,7 +244,8 @@ class _PeoplePageState extends State<PeoplePage> {
                   actions: [
                     CircleIconButton(
                       icon: Icons.settings_outlined,
-                      tooltip: 'People settings: gift tasks and occasions',
+                      tooltip:
+                          'People settings: birthdays, gift tasks and occasions',
                       onPressed: _openSettings,
                     ),
                   ],
@@ -252,13 +296,19 @@ class _PeoplePageState extends State<PeoplePage> {
                   for (final group in [...personGroups, ''])
                     if (visible.where((p) => _groupOf(p) == group).toList()
                         case final members when members.isNotEmpty) ...[
-                      SettingsLabel(personGroupHeading(group)),
+                      // "Everyone else" only reads well beside other groups.
+                      if (group.isNotEmpty ||
+                          visible.any((p) => _groupOf(p) != ''))
+                        SettingsLabel(personGroupHeading(group))
+                      else
+                        const SizedBox(height: 12),
                       SettingsGroup(
                         children: [
                           for (final person in members)
                             _PersonRow(
                               person: person,
                               today: today,
+                              showAge: _showAges,
                               giftDue: data.$2.contains(person.id),
                               onTap: () => _open(person.id),
                             ),
@@ -284,18 +334,25 @@ class _PersonRow extends StatelessWidget {
   const _PersonRow({
     required this.person,
     required this.today,
+    required this.showAge,
     required this.giftDue,
     required this.onTap,
   });
 
   final HouseholdRecord person;
   final DateTime today;
+  final bool showAge;
   final bool giftDue;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final summary = personSummary(person.fields, today);
+    final summary = [
+      if ((person.fields['relationship'] ?? '').isNotEmpty)
+        person.fields['relationship']!,
+      if (birthdayLine(person.fields, today, showAge: showAge) case final line?)
+        line,
+    ].join(' · ');
     final occasions = giftOccasionsOf(person.fields);
     return ListTile(
       key: ValueKey('person-${person.id}'),
@@ -345,10 +402,18 @@ class _Initial extends StatelessWidget {
 /// One person: their birthday, the occasions you buy for, and their gifts
 /// and tasks.
 class PersonPage extends StatefulWidget {
-  const PersonPage({super.key, required this.database, required this.personId});
+  const PersonPage({
+    super.key,
+    required this.database,
+    required this.personId,
+    this.reminderPreferences,
+    this.onRecordsChanged,
+  });
 
   final ShoppingDatabase database;
   final int personId;
+  final ShoppingDatabase? reminderPreferences;
+  final Future<void> Function()? onRecordsChanged;
 
   @override
   State<PersonPage> createState() => _PersonPageState();
@@ -483,6 +548,20 @@ class _PersonPageState extends State<PersonPage> {
     if (mounted) _reload();
   }
 
+  Future<void> _openBirthdayPlan() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => birthdayPlanPage(
+          database: widget.database,
+          personId: widget.personId,
+          reminderPreferences: widget.reminderPreferences,
+          onRecordsChanged: widget.onRecordsChanged,
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
   Future<void> _addTask() async {
     await editTask(context, widget.database, personId: widget.personId);
     if (mounted) {
@@ -600,6 +679,11 @@ class _PersonPageState extends State<PersonPage> {
                       ),
                       if (about.isNotEmpty)
                         Text(about, style: const TextStyle(color: muted)),
+                      if ((fields['interests'] ?? '').trim().isNotEmpty)
+                        Text(
+                          'Interests: ${fields['interests']!.trim()}',
+                          style: const TextStyle(color: muted),
+                        ),
                     ],
                   ),
                 ),
@@ -607,25 +691,44 @@ class _PersonPageState extends State<PersonPage> {
             ),
             if (line != null) ...[
               const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: porcelain,
+              Material(
+                color: porcelain,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: rule),
+                  side: const BorderSide(color: rule),
                 ),
-                child: Row(
-                  children: [
-                    const RyIconTile('birthday', size: 36),
-                    const SizedBox(width: 12),
-                    Text(
-                      line,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const ValueKey('person-birthday-plan'),
+                  onTap: _openBirthdayPlan,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        const RyIconTile('birthday', size: 36),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                line,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const Text(
+                                'Birthday plan: tasks, gifts and notes',
+                                style: TextStyle(color: muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right_rounded),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -739,11 +842,19 @@ class _PersonPageState extends State<PersonPage> {
   }
 }
 
-/// Settings for People: the yearly gift tasks and default occasions.
+/// Settings for People: birthdays, the yearly gift tasks and default
+/// occasions.
 class PeopleSettingsPage extends StatefulWidget {
-  const PeopleSettingsPage({super.key, required this.database});
+  const PeopleSettingsPage({
+    super.key,
+    required this.database,
+    this.reminderPreferences,
+    this.onChanged,
+  });
 
   final ShoppingDatabase database;
+  final ShoppingDatabase? reminderPreferences;
+  final Future<void> Function()? onChanged;
 
   @override
   State<PeopleSettingsPage> createState() => _PeopleSettingsPageState();
@@ -778,6 +889,26 @@ class _PeopleSettingsPageState extends State<PeopleSettingsPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 40),
               children: [
+                const SettingsLabel('Birthdays'),
+                SettingsGroup(
+                  children: [
+                    ListTile(
+                      leading: const RyIconTile('birthday', size: 32),
+                      title: const Text('Birthday reminders and ages'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => BirthdaySettingsPage(
+                            database: widget.database,
+                            reminderPreferences:
+                                widget.reminderPreferences ?? widget.database,
+                            onChanged: widget.onChanged,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SettingsLabel('Gift tasks'),
                 SettingsGroup(
                   children: [
