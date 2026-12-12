@@ -105,13 +105,14 @@ enum Area {
     this.title,
     this.description,
     this.icon,
-    this.tint, {
+    this._tint, {
     this.optionalList,
   });
   final String title;
   final String description;
   final IconData icon;
-  final Color tint;
+  final Color _tint;
+  Color get tint => washFor(_tint);
   final OptionalList? optionalList;
 
   static Area forList(OptionalList list) =>
@@ -455,9 +456,10 @@ class _HomePageState extends State<HomePage> {
                 )
               : null,
           nextStep: index == 1
-              ? nextLifeAdminStep(
+              ? lifeAdminStepPlan(
                   await lifeAdminStepsFor(widget.database, fields),
-                )
+                  fields,
+                ).now
               : null,
         ));
       }
@@ -1127,6 +1129,28 @@ class _HomePageState extends State<HomePage> {
     final days = _daysUntil(item.due);
     const weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
     final weekday = weekdays[item.due.weekday - 1];
+    const months = [
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
+    ];
+    final now = DateTime.now();
+    // The month shows once a date leaves this month, and the year once it's
+    // past next year, so "Further ahead" dates can still be placed.
+    final month = item.due.year == now.year && item.due.month == now.month
+        ? null
+        : item.due.year > now.year + 1
+        ? '${months[item.due.month - 1]} ${item.due.year}'
+        : months[item.due.month - 1];
     final progress = item.progress;
     final detail = [
       if (days < 0)
@@ -1145,8 +1169,9 @@ class _HomePageState extends State<HomePage> {
         child: Row(
           children: [
             SizedBox(
-              width: 46,
+              width: 52,
               child: Column(
+                key: ValueKey('date-block-${item.recordId}'),
                 children: [
                   Text(
                     weekday,
@@ -1165,6 +1190,18 @@ class _HomePageState extends State<HomePage> {
                       color: days < 0 ? coral : ink,
                     ),
                   ),
+                  if (month != null)
+                    Text(
+                      month,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: accent,
+                      ),
+                    ),
                 ],
               ),
             ),

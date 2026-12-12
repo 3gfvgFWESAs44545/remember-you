@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../app/quick_add.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/shopping_database.dart';
 import 'birthday_dates.dart';
 import 'occasion_art.dart';
@@ -297,7 +298,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
         task.title,
         style: TextStyle(
           decoration: task.done ? TextDecoration.lineThrough : null,
-          color: task.done ? const Color(0xff536158) : ink,
+          color: task.done ? inkFor(const Color(0xff536158)) : ink,
         ),
       ),
       value: task.done,
@@ -351,7 +352,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
         fields['title']!,
         style: TextStyle(
           decoration: outstanding ? null : TextDecoration.lineThrough,
-          color: outstanding ? ink : const Color(0xff536158),
+          color: outstanding ? ink : inkFor(const Color(0xff536158)),
         ),
       ),
       subtitle: Text(

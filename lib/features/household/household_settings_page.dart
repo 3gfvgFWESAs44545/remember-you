@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import 'household_invite_page.dart';
 import 'household_members_page.dart';
 
@@ -176,7 +177,7 @@ class _HouseholdIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CircleAvatar(
     radius: 19,
-    backgroundColor: const Color(0xfff1e4f5),
+    backgroundColor: washFor(const Color(0xfff1e4f5)),
     foregroundColor: plum,
     child: Icon(icon, size: 20),
   );

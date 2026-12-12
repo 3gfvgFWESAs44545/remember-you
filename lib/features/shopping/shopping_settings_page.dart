@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/shopping_database.dart';
 import 'shopping_aisles.dart';
 
@@ -186,9 +187,12 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
               index: index,
               child: Tooltip(
                 message: 'Drag ${aisle.name} to reorder',
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.all(8),
-                  child: Icon(Icons.drag_indicator, color: Color(0xff9a9fad)),
+                  child: Icon(
+                    Icons.drag_indicator,
+                    color: washFor(const Color(0xff9a9fad)),
+                  ),
                 ),
               ),
             ),

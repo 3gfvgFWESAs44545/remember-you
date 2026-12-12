@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../app/date_style.dart';
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/shopping_database.dart';
 
-const _amber = Color(0xff8a6512);
+Color get _amber => inkFor(const Color(0xff8a6512));
 
 IconData catchUpIcon(CatchUpWay way) => switch (way) {
   CatchUpWay.saw => Icons.local_cafe_outlined,

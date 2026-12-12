@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../app/face_picker.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
@@ -244,7 +245,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
             TextButton.icon(
               onPressed: _delete,
               style: TextButton.styleFrom(
-                foregroundColor: const Color(0xffb42318),
+                foregroundColor: inkFor(const Color(0xffb42318)),
               ),
               icon: const Icon(Icons.delete_outline_rounded),
               label: const Text('Delete'),

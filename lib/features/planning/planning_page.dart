@@ -13,6 +13,7 @@ import 'occasion_art.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../app/quick_add.dart';
 import '../../app/list_filter_button.dart';
 import '../../data/occasion_calendar.dart';
@@ -1010,7 +1011,7 @@ class _PlanningPageState extends State<PlanningPage> {
             kind: RecordKind.gifts,
             title: 'Gift ideas',
             icon: Icons.card_giftcard_rounded,
-            tint: const Color(0xffeae2f5),
+            tint: washFor(const Color(0xffeae2f5)),
             giftRecipient: person,
           ),
         ),
@@ -1158,15 +1159,16 @@ class _PlanningPageState extends State<PlanningPage> {
     final provider = values['provider'];
     final cost = _showCosts ? values['cost'] : null;
     final steps = _steps[record.id] ?? const <OccasionTask>[];
-    final nextStep = completed ? null : nextLifeAdminStep(steps);
+    final plan = completed ? null : lifeAdminStepPlan(steps, values);
+    final nextStep = plan?.now;
     final doneSteps = steps.where((step) => step.done).length;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       leading: completed || overdue
           ? CircleAvatar(
               backgroundColor: overdue
-                  ? const Color(0xffffe3e6)
-                  : const Color(0xffefe2f5),
+                  ? washFor(const Color(0xffffe3e6))
+                  : washFor(const Color(0xffefe2f5)),
               foregroundColor: overdue ? coral : plum,
               child: Icon(
                 completed ? Icons.check_rounded : Icons.event_repeat_rounded,
@@ -1205,7 +1207,13 @@ class _PlanningPageState extends State<PlanningPage> {
               style: TextStyle(color: accent, fontWeight: FontWeight.w600),
             ),
             Text('$doneSteps of ${steps.length} steps done'),
-          ],
+          ] else if (plan?.upcoming != null)
+            Text(
+              'Nothing to do for now',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: pine, fontWeight: FontWeight.w600),
+            ),
         ],
       ),
       trailing: Row(
@@ -1262,7 +1270,9 @@ class _PlanningPageState extends State<PlanningPage> {
     ];
     final history = _history(values);
     final steps = _steps[record.id] ?? const <OccasionTask>[];
-    final next = complete ? null : nextLifeAdminStep(steps);
+    final plan = complete ? null : lifeAdminStepPlan(steps, values);
+    final next = plan?.now;
+    final dates = MaterialLocalizations.of(context);
     final daysLeft = date
         ?.difference(DateUtils.dateOnly(DateTime.now()))
         .inDays;
@@ -1277,14 +1287,18 @@ class _PlanningPageState extends State<PlanningPage> {
         if (next != null) ...[
           const SizedBox(height: 12),
           Container(
+            key: const ValueKey('renewal-do-now'),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xfffde6d8),
+              color: washFor(const Color(0xfffde6d8)),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text.rich(
               TextSpan(
-                style: const TextStyle(color: Color(0xff7c2d12), height: 1.4),
+                style: TextStyle(
+                  color: inkFor(const Color(0xff7c2d12)),
+                  height: 1.4,
+                ),
                 children: [
                   const TextSpan(
                     text: 'What to do now: ',
@@ -1299,6 +1313,47 @@ class _PlanningPageState extends State<PlanningPage> {
                   ),
                 ],
               ),
+            ),
+          ),
+        ] else if (plan?.upcoming case final upcoming?) ...[
+          const SizedBox(height: 12),
+          Container(
+            key: const ValueKey('renewal-nothing-yet'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AreaColour.lists.background,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.check_circle_rounded,
+                  color: AreaColour.lists.foreground,
+                  size: 22,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      style: TextStyle(color: ink, height: 1.4),
+                      children: [
+                        TextSpan(
+                          text: 'Nothing to do for now. ',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: AreaColour.lists.foreground,
+                          ),
+                        ),
+                        TextSpan(
+                          text:
+                              '$upcoming from ${dates.formatMediumDate(plan!.startsOn!)}.',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1318,6 +1373,42 @@ class _PlanningPageState extends State<PlanningPage> {
                         )
                       : null,
                 ),
+                subtitle: step.done
+                    ? null
+                    : Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: InkWell(
+                          key: ValueKey('step-lead-$index'),
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: _saving
+                              ? null
+                              : () => _chooseLead(record, step.title),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.schedule_rounded,
+                                  size: 15,
+                                  color: accent,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  stepLeadLabel(
+                                    stepLeadDays(values, step.title),
+                                  ),
+                                  style: TextStyle(
+                                    color: accent,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                 onChanged: _saving
                     ? null
                     : (done) => _saveSteps(record, [
@@ -1351,7 +1442,7 @@ class _PlanningPageState extends State<PlanningPage> {
               if ((values['provider'] ?? '').isNotEmpty ||
                   (values['cost'] ?? '').isNotEmpty)
                 ColoredBox(
-                  color: const Color(0xfff6edf8),
+                  color: washFor(const Color(0xfff6edf8)),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: _policyTerms(
@@ -1432,6 +1523,55 @@ class _PlanningPageState extends State<PlanningPage> {
           expected: record.fields,
         ),
       );
+
+  /// Lets someone choose how long before the renewal a step needs doing.
+  Future<void> _chooseLead(HouseholdRecord record, String step) async {
+    final current = stepLeadDays(record.fields, step);
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text(
+                'When should “$step” start?',
+                style: pageHeading.copyWith(fontSize: 20),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                'Until then the renewal says there’s nothing to do.',
+                style: TextStyle(color: muted, fontSize: 13.5),
+              ),
+            ),
+            for (final days in {...stepLeadChoices, current}.toList()..sort())
+              RadioListTile<int>(
+                value: days,
+                groupValue: current,
+                title: Text(stepLeadLabel(days)),
+                onChanged: (value) => Navigator.pop(context, value),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || picked == current || !mounted) return;
+    final leads = readStepLeads(record.fields['stepLeads'])..[step] = picked;
+    await _change(
+      () => widget.database.saveRecord(
+        RecordKind.renewals,
+        {...record.fields, 'stepLeads': jsonEncode(leads)},
+        id: record.id,
+        expected: record.fields,
+      ),
+    );
+  }
 
   Future<void> _addStep(
     HouseholdRecord record,
@@ -1818,7 +1958,7 @@ class _PlanningPageState extends State<PlanningPage> {
         key: ValueKey('birthday-${record.id}'),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         leading: CircleAvatar(
-          backgroundColor: const Color(0xffffdfe7),
+          backgroundColor: washFor(const Color(0xffffdfe7)),
           foregroundColor: coral,
           child: Text(
             title.trim().characters.firstOrNull?.toUpperCase() ?? '•',
@@ -1850,8 +1990,8 @@ class _PlanningPageState extends State<PlanningPage> {
       tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       leading: CircleAvatar(
         backgroundColor: gift
-            ? const Color(0xfff0e0f6)
-            : const Color(0xffffdfe7),
+            ? washFor(const Color(0xfff0e0f6))
+            : washFor(const Color(0xffffdfe7)),
         foregroundColor: gift ? plum : coral,
         child: gift
             ? const Icon(Icons.card_giftcard_rounded, size: 20)
@@ -2741,7 +2881,9 @@ class _RecordEditorState extends State<_RecordEditor> {
       if (widget.canDelete)
         TextButton(
           onPressed: () => Navigator.pop(context, deleteRequest),
-          style: TextButton.styleFrom(foregroundColor: const Color(0xffb42318)),
+          style: TextButton.styleFrom(
+            foregroundColor: inkFor(const Color(0xffb42318)),
+          ),
           child: const Text('Delete'),
         ),
       TextButton(

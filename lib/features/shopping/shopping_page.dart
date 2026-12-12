@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/shopping_database.dart';
 import 'shopping_aisles.dart';
 import 'shopping_settings_page.dart';
@@ -341,7 +342,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
       tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       leading: CircleAvatar(
-        backgroundColor: Color(0xffe9e1f3),
+        backgroundColor: washFor(const Color(0xffe9e1f3)),
         foregroundColor: plum,
         child: Icon(Icons.inventory_2_outlined, size: 20),
       ),

@@ -5,6 +5,7 @@ import '../planning/occasion_art.dart';
 
 import '../../app/app_look.dart';
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/workspace_setup.dart';
@@ -359,7 +360,7 @@ class _SetupPageState extends State<SetupPage> {
                       Card(
                         child: ListTile(
                           leading: CircleAvatar(
-                            backgroundColor: const Color(0xffefdef7),
+                            backgroundColor: washFor(const Color(0xffefdef7)),
                             child: Text(
                               person.name.characters.first.toUpperCase(),
                             ),
@@ -628,7 +629,7 @@ class _SetupPageState extends State<SetupPage> {
               height: 7,
               margin: const EdgeInsets.symmetric(horizontal: 3),
               decoration: BoxDecoration(
-                color: dot == index ? coral : const Color(0xffe7b8c3),
+                color: dot == index ? coral : washFor(const Color(0xffe7b8c3)),
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
@@ -684,8 +685,8 @@ class _SetupPageState extends State<SetupPage> {
         leading: CircleAvatar(
           radius: 23,
           backgroundColor: featured
-              ? const Color(0xffffe1e8)
-              : const Color(0xffefdef7),
+              ? washFor(const Color(0xffffe1e8))
+              : washFor(const Color(0xffefdef7)),
           child: Icon(icon, color: featured ? coral : plum),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
