@@ -6,7 +6,7 @@
 
 | Tab | What you’ll find |
 | --- | --- |
-| **Home** | Today’s page: upcoming birthdays, occasions and Life Admin under **Up next**, **Next week**, **Next month**, **Next year** and so on, with a heads-up for anything due soon. Empty sections are hidden. Tap the gear for Settings. |
+| **Home** | Today’s page. **Next up** is a big card for the nearest birthday, occasion or Life Admin item, with its progress and buttons to open it or add a gift idea. A **Heads up** banner warns about Life Admin due soon. **Your lists** shows Shopping and Tasks only when they have something on them to do. **Coming up** lists everything else with its date, grouped under **Next week**, **Next month**, **Next year** and so on. Empty sections are hidden. Tap the gear for Settings. |
 | **Occasions** | Holidays, anniversaries and your own dates, with their checklists and gifts. |
 | **+** | Asks **What are you adding?**. **A gift** and **A task** sit at the bottom, in reach of your thumb, with **Something else** above them. The + knows where you are: on Occasions a big **Add an occasion** button appears at the bottom, on an occasion plan the gift and task are added to that plan, and on a person they’re added for that person. It replaces the round + buttons screens used to have. |
 | **People** | Everyone you buy for and celebrate, with their birthdays, gift ideas and tasks. |
