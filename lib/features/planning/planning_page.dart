@@ -1180,25 +1180,34 @@ class _PlanningPageState extends State<PlanningPage> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (completed || overdue || due != null)
+          if (completed ||
+              overdue ||
+              due != null ||
+              (provider != null && provider.isNotEmpty))
             Text(
               [
                 if (completed) 'Completed' else if (overdue) 'Overdue',
                 ?due,
+                if (provider != null && provider.isNotEmpty) provider,
               ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: overdue
                   ? const TextStyle(color: coral, fontWeight: FontWeight.w600)
                   : null,
             ),
-          if (provider != null && provider.isNotEmpty) Text(provider),
-          if (nextStep != null)
+          if (nextStep != null) ...[
             Text(
-              'Next: $nextStep · $doneSteps of ${steps.length} done',
+              'Next: $nextStep',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: accent,
                 fontWeight: FontWeight.w600,
               ),
             ),
+            Text('$doneSteps of ${steps.length} steps done'),
+          ],
         ],
       ),
       trailing: Row(
@@ -1731,21 +1740,10 @@ class _PlanningPageState extends State<PlanningPage> {
     final left = progress.left;
     final total = progress.total;
     final art = entry.art;
-    final christmas = art == OccasionArt.christmas;
     final showSummary = record.fields['complete'] != 'yes' && total > 0;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: christmas
-              ? const Color(0xffdcecdf)
-              : Color.lerp(art.color, Colors.white, .85),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(art.icon, size: 21, color: christmas ? pine : art.color),
-      ),
+      leading: OccasionArtwork(art: art, size: 40),
       title: Text(
         entry.personBirthday
             ? "${record.fields['title']}'s birthday"

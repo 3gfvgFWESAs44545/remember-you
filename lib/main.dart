@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
@@ -201,6 +202,9 @@ class _RememberYouAppState extends State<RememberYouApp> {
   Widget _app(BuildContext context, AppLook look) => MaterialApp(
     title: 'Remember You',
     debugShowCheckedModeBanner: false,
+    // British dates ("Thu 24 Dec") unless the phone is set to US English.
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: const [Locale('en', 'GB'), Locale('en', 'US')],
     theme: rememberYouTheme(look.effectiveAccent),
     home: FutureBuilder<_Startup>(
       future: _startup,

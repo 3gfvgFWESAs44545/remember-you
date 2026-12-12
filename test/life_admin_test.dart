@@ -34,10 +34,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.text('Next: Check this year’s renewal price · 0 of 4 done'),
-      findsOneWidget,
-    );
+    expect(find.text('Next: Check this year’s renewal price'), findsOneWidget);
+    expect(find.text('0 of 4 steps done'), findsOneWidget);
     expect(find.text('DUE SOON'), findsOneWidget);
     expect(
       find.byTooltip('Life Admin settings: types, reminders, costs'),

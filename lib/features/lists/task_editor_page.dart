@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/face_picker.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
 import '../../data/task_repeat.dart';
@@ -272,40 +273,43 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                 ),
                 if (members.isNotEmpty) ...[
                   _question('Who’s doing it?'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
+                  FacePicker(
+                    options: [
                       for (final member in members)
-                        _choice(
-                          member == widget.login ? 'Me' : '@$member',
-                          _assignee == member,
-                          () => setState(() => _assignee = member),
+                        FaceOption(
+                          label: member == widget.login ? 'Me' : '@$member',
+                          colour: member == widget.login
+                              ? AreaColour.ink
+                              : AreaColour.occasions,
+                          selected: _assignee == member,
+                          onTap: () => setState(() => _assignee = member),
                         ),
-                      _choice(
-                        'Anyone',
-                        _assignee.isEmpty,
-                        () => setState(() => _assignee = ''),
+                      FaceOption(
+                        label: 'Anyone',
+                        icon: Icons.groups_outlined,
+                        colour: AreaColour.admin,
+                        selected: _assignee.isEmpty,
+                        onTap: () => setState(() => _assignee = ''),
                       ),
                     ],
                   ),
                 ],
                 if (people.isNotEmpty) ...[
                   _question('Is it for someone?'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
+                  FacePicker(
+                    options: [
                       for (final person in people)
-                        _choice(
-                          person.fields['title'] ?? '',
-                          _person == person.id,
-                          () => setState(() => _person = person.id),
+                        FaceOption(
+                          label: person.fields['title'] ?? '',
+                          selected: _person == person.id,
+                          onTap: () => setState(() => _person = person.id),
                         ),
-                      _choice(
-                        'Just a task',
-                        _person == null,
-                        () => setState(() => _person = null),
+                      FaceOption(
+                        label: 'Just a task',
+                        icon: Icons.checklist_rounded,
+                        colour: AreaColour.ink,
+                        selected: _person == null,
+                        onTap: () => setState(() => _person = null),
                       ),
                     ],
                   ),

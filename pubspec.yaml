@@ -1,13 +1,15 @@
 name: remember_you
 description: An offline-first household organiser.
 publish_to: none
-version: 0.1.0-dev.21+21
+version: 0.1.0-dev.22+22
 
 environment:
   sdk: ^3.10.0
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   # Keep the browser worker and SQLite module on the same Drift release.
   drift: 2.35.4

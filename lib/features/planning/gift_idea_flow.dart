@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/face_picker.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
 import 'occasion_art.dart';
@@ -97,41 +98,68 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
     required ValueChanged<HouseholdRecord?> onSelect,
     required String skip,
     bool people = false,
-  }) => Column(
-    children: [
-      if (!people && _birthdayDate != null)
-        _choice(
-          label: 'Birthday',
-          selected: _birthdaySelected,
-          leading: const Icon(Icons.cake_outlined, color: plum),
-          onTap: () => setState(() {
-            _occasion = null;
-            _birthdaySelected = true;
-          }),
-        ),
-      for (final option in options)
-        _choice(
-          label: option.fields['title']!,
-          selected: selected?.id == option.id,
-          leading: people
-              ? CircleAvatar(
-                  backgroundColor: softSage,
-                  foregroundColor: plum,
-                  child: Text(
-                    option.fields['title']!.characters.first.toUpperCase(),
-                  ),
-                )
-              : Icon(OccasionArt.forRecord(option.fields).icon, color: plum),
-          onTap: () => onSelect(option),
-        ),
-      _choice(
-        label: skip,
-        selected: selected == null && (people || !_birthdaySelected),
-        leading: Icon(people ? Icons.person_outline : Icons.lightbulb_outline),
-        onTap: () => onSelect(null),
-      ),
-    ],
-  );
+  }) => people
+      ? FacePicker(
+          options: [
+            for (final option in options)
+              FaceOption(
+                label: option.fields['title']!,
+                selected: selected?.id == option.id,
+                onTap: () => onSelect(option),
+              ),
+            FaceOption(
+              label: skip,
+              icon: Icons.help_outline_rounded,
+              colour: AreaColour.admin,
+              selected: selected == null,
+              onTap: () => onSelect(null),
+            ),
+          ],
+        )
+      : Column(
+          children: [
+            if (!people && _birthdayDate != null)
+              _choice(
+                label: 'Birthday',
+                selected: _birthdaySelected,
+                leading: const OccasionArtwork(
+                  art: OccasionArt.birthday,
+                  size: 36,
+                ),
+                onTap: () => setState(() {
+                  _occasion = null;
+                  _birthdaySelected = true;
+                }),
+              ),
+            for (final option in options)
+              _choice(
+                label: option.fields['title']!,
+                selected: selected?.id == option.id,
+                leading: people
+                    ? CircleAvatar(
+                        backgroundColor: softSage,
+                        foregroundColor: plum,
+                        child: Text(
+                          option.fields['title']!.characters.first
+                              .toUpperCase(),
+                        ),
+                      )
+                    : OccasionArtwork(
+                        art: OccasionArt.forRecord(option.fields),
+                        size: 36,
+                      ),
+                onTap: () => onSelect(option),
+              ),
+            _choice(
+              label: skip,
+              selected: selected == null && (people || !_birthdaySelected),
+              leading: Icon(
+                people ? Icons.person_outline : Icons.lightbulb_outline,
+              ),
+              onTap: () => onSelect(null),
+            ),
+          ],
+        );
 
   Widget _choice({
     required String label,
