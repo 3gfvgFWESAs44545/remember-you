@@ -1,8 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
 import '../planning/reminder_notifications.dart';
+
+/// Debug tools (sample data, notification tests) only appear in debug runs
+/// and in builds made with --dart-define=REMEMBER_YOU_DEBUG_TOOLS=true.
+/// Release builds leave them out entirely.
+const debugToolsEnabled =
+    kDebugMode || bool.fromEnvironment('REMEMBER_YOU_DEBUG_TOOLS');
 
 class DebugPage extends StatefulWidget {
   const DebugPage({

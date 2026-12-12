@@ -1,7 +1,7 @@
 name: remember_you
 description: An offline-first household organiser.
 publish_to: none
-version: 0.1.0-dev.28+28
+version: 1.0.0+29
 
 environment:
   sdk: ^3.10.0
@@ -23,6 +23,7 @@ dependencies:
   path_drawing: ^1.0.1
   dynamic_color: ^2.1.0
   material_color_utilities: any
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

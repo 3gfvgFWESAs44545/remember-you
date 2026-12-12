@@ -415,6 +415,7 @@ class AppSettingsPage extends StatelessWidget {
     this.openBirthdaySettings,
     this.openListsSettings,
     this.openLook,
+    this.openAbout,
     this.openDebug,
   });
 
@@ -427,6 +428,9 @@ class AppSettingsPage extends StatelessWidget {
   final VoidCallback? openBirthdaySettings;
   final VoidCallback? openListsSettings;
   final VoidCallback? openLook;
+  final VoidCallback? openAbout;
+
+  /// Only set in builds made with debug tools, never in a release.
   final VoidCallback? openDebug;
 
   @override
@@ -516,17 +520,26 @@ class AppSettingsPage extends StatelessWidget {
           ),
         ],
       ),
-      if (openDebug case final open?) ...[
+      if (openAbout != null || openDebug != null) ...[
         const SettingsLabel('Help'),
         SettingsGroup(
           children: [
-            _SettingsRow(
-              icon: Icons.bug_report_outlined,
-              colour: AreaColour.admin,
-              title: 'Debug tools',
-              subtitle: 'Sample data and notification tests',
-              onTap: open,
-            ),
+            if (openAbout case final open?)
+              _SettingsRow(
+                icon: Icons.info_outline_rounded,
+                colour: AreaColour.ink,
+                title: 'About',
+                subtitle: 'Version and what Remember You is for',
+                onTap: open,
+              ),
+            if (openDebug case final open?)
+              _SettingsRow(
+                icon: Icons.bug_report_outlined,
+                colour: AreaColour.admin,
+                title: 'Debug tools',
+                subtitle: 'Sample data and notification tests',
+                onTap: open,
+              ),
           ],
         ),
       ],

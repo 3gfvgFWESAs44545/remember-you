@@ -44,6 +44,13 @@ The SQLite module and Drift worker in `web` come from the same Drift release. Up
 3. Check a clean install and an in-place update from the previous APK. The Android smoke workflow exercises the encrypted backup and restore flow on a disposable emulator.
 4. Attach the verified APK to a prerelease in the private source repository, tag the exact source revision, and record the user-visible changes in the release notes.
 
+The **Publish build** workflow on the `dev-combined` branch does steps 2 and 4 when `pubspec.yaml` gets a new version. It reads the notes from `docs/releases/<version>.md`.
+
+- A version such as `0.1.0-dev.28` becomes a GitHub prerelease. The workflow builds it with `--dart-define=REMEMBER_YOU_DEBUG_TOOLS=true`, so Settings shows **Debug tools**.
+- A version such as `1.0.0` becomes a full release and is marked as the latest. It has no debug tools, and its Dart code is obfuscated, with the symbols kept as a workflow artifact.
+
+Both kinds of build use the same signing key, so a release installs over a dev build. The Android build number must always go up.
+
 The **Keep recent dev builds** workflow runs when a prerelease is published. It keeps the three most recently published dev APK releases and removes older release entries and downloads. Git tags remain available for older source revisions.
 
 ## Sample data and screenshots
