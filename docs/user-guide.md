@@ -88,7 +88,7 @@ Tap the gear on the Shopping list for **Shopping settings**:
 
 Life Admin is for the things that come round again: car insurance, MOT, boiler service, passport and so on. Open it from **More**, or add one with **+ → Life Admin item**. Save the due date and how often it repeats. Provider, price, reference, link and notes are optional.
 
-Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. The list shows the next step, and the item says **What to do now**. Tick steps off as you go and add your own. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
+Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. Each step has a time to start, such as **6 weeks before** for getting quotes or **On the day** for saving documents. Tap the time under a step to change it. Until a step's time comes, the item shows a green tick and **Nothing to do for now**, with the date the next step starts. After that it says **What to do now**. Tick steps off as you go and add your own. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
 
 Anything due in the next two weeks shows as a **Heads up** on Home, with its next step.
 
@@ -112,7 +112,7 @@ Save items you’d like to receive, with an optional shop link and notes. Use **
 
 ### Recommendations
 
-Save a movie, show, game, book, podcast or other recommendation and who sent it. The app records the date you added it. Tap **Filter** and choose a category to narrow the list, including finished items. After you mark one done, the app can suggest telling your friend and let you copy a message. Recommendations stay on your device.
+Save a movie, show, game, book, podcast or other recommendation and who sent it. As you type who recommended it, people already in the app are offered, but you can type any name. The app records the date you added it. Tap **Filter** and choose a category to narrow the list, including finished items. When you tick one off, a task to thank whoever recommended it goes on your Task List, with a ready-made message in its notes. Untick it and the task goes away, unless you've already done it. Recommendations stay on your device.
 
 | Task List | Wish List | Recommendations |
 | :---: | :---: | :---: |

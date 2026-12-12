@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/shopping_database.dart';
 import '../backup/backup_platform.dart'
     if (dart.library.js_interop) '../backup/backup_web.dart';
@@ -291,13 +292,13 @@ class _StatusCard extends StatelessWidget {
     final foreground = good
         ? pine
         : warning
-        ? const Color(0xff784514)
+        ? inkFor(const Color(0xff784514))
         : plum;
     final background = good
         ? softSage
         : warning
-        ? const Color(0xfff9ebd7)
-        : const Color(0xfff0edf4);
+        ? washFor(const Color(0xfff9ebd7))
+        : washFor(const Color(0xfff0edf4));
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(

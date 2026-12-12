@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/date_style.dart';
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../app/quick_add.dart';
 import '../../app/ry_icons.dart';
 import '../../data/keep_in_touch.dart';
@@ -70,7 +71,7 @@ Widget birthdayPlanPage({
   kind: RecordKind.people,
   title: 'People',
   icon: Icons.people_outline_rounded,
-  tint: const Color(0xffffead6),
+  tint: washFor(const Color(0xffffead6)),
   openBirthdayId: personId,
   reminderPreferences: reminderPreferences,
   onRecordsChanged: onRecordsChanged,
@@ -636,7 +637,7 @@ class _PersonPageState extends State<PersonPage> {
           kind: RecordKind.gifts,
           title: 'Gift ideas',
           icon: Icons.card_giftcard_rounded,
-          tint: const Color(0xffeae2f5),
+          tint: washFor(const Color(0xffeae2f5)),
           giftRecipient: person,
           addOnOpen: true,
         ),
@@ -653,7 +654,7 @@ class _PersonPageState extends State<PersonPage> {
           kind: RecordKind.gifts,
           title: 'Gift ideas',
           icon: Icons.card_giftcard_rounded,
-          tint: const Color(0xffeae2f5),
+          tint: washFor(const Color(0xffeae2f5)),
           giftRecipient: person,
         ),
       ),

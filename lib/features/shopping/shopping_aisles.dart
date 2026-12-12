@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../app/ry_icons.dart';
 import '../../data/shopping_database.dart';
 
@@ -106,12 +107,14 @@ enum AislePreset {
     'frozen',
   );
 
-  const AislePreset(this.label, this.icon, this.tint, this.ink, this.art);
+  const AislePreset(this.label, this.icon, this._tint, this._ink, this.art);
 
   final String label;
   final IconData icon;
-  final Color tint;
-  final Color ink;
+  final Color _tint;
+  final Color _ink;
+  Color get tint => washFor(_tint);
+  Color get ink => inkFor(_ink);
   final String art;
 
   static AislePreset? forName(String name) =>

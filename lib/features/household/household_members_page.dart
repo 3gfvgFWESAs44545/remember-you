@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../sync/household_sync.dart';
 
 class HouseholdMembersPage extends StatefulWidget {
@@ -91,7 +92,7 @@ class _HouseholdMembersPageState extends State<HouseholdMembersPage> {
                 children: [
                   CircleAvatar(
                     radius: 37,
-                    backgroundColor: Color(0xfff0e0f6),
+                    backgroundColor: washFor(const Color(0xfff0e0f6)),
                     foregroundColor: plum,
                     child: Icon(Icons.groups_outlined, size: 38),
                   ),
@@ -118,7 +119,7 @@ class _HouseholdMembersPageState extends State<HouseholdMembersPage> {
                     Card(
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: const Color(0xfff0e0f6),
+                          backgroundColor: washFor(const Color(0xfff0e0f6)),
                           foregroundColor: plum,
                           child: Text(
                             member.login.characters.first.toUpperCase(),

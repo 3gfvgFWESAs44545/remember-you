@@ -87,7 +87,9 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
                           ),
                         );
                         if (mounted) {
-                          setState(() => _look = loadAppLook(widget.database));
+                          setState(() {
+                            _look = loadAppLook(widget.database);
+                          });
                         }
                       },
                     ),

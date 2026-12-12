@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../sync/household_sync.dart';
 import 'household_setup_guide.dart';
 
@@ -79,7 +80,7 @@ class HouseholdInvitePage extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 37,
-                  backgroundColor: Color(0xfff0e0f6),
+                  backgroundColor: washFor(const Color(0xfff0e0f6)),
                   foregroundColor: plum,
                   child: Icon(Icons.person_add_alt_1_outlined, size: 38),
                 ),
