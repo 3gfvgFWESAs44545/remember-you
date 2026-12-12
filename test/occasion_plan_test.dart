@@ -65,10 +65,10 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Avery'), -200);
+      // Tapping someone opens their birthday page straight away.
       await tester.tap(find.text('Avery'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Birthday plan'));
-      await tester.pumpAndSettle();
+      expect(find.text('Birthday plan'), findsOneWidget);
       expect(find.text('Bake the cake'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -136,9 +136,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 thing left to do'), findsNothing);
       expect(find.text('Last year’s cookbook'), findsNothing);
-      await tester.tap(find.text('Gift history'));
+      await tester.tap(find.byTooltip('History'));
       await tester.pumpAndSettle();
       expect(find.text('Last year’s cookbook'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       expect(
         find.widgetWithText(CheckboxListTile, 'Last year’s cookbook'),
         findsNothing,
@@ -225,7 +227,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Family dinner'));
     await tester.pumpAndSettle();
-    expect(find.text('What’s left to do'), findsOneWidget);
+    expect(find.text('Tasks'), findsWidgets);
     expect(find.textContaining('starter checklist'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -355,11 +357,13 @@ void main() {
       await tester.tap(find.text("Emma's birthday"));
       await tester.pumpAndSettle();
       expect(find.text('Birthday plan'), findsOneWidget);
-      expect(find.text('What’s left to do'), findsOneWidget);
+      expect(find.text('Tasks'), findsWidgets);
       expect(find.text('Unassigned gift idea'), findsNothing);
-      await tester.tap(find.text('Gift history'));
+      await tester.tap(find.byTooltip('History'));
       await tester.pumpAndSettle();
       expect(find.text('Last year’s flowers'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
       await quickAdd(tester, 'task');
       await tester.pumpAndSettle();
@@ -368,7 +372,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Post a card'), findsOneWidget);
 
+      // Emma's saved idea is offered first.
       await quickAdd(tester, 'gift');
+      await tester.pumpAndSettle();
+      expect(find.text('Ideas for Emma'), findsOneWidget);
+      expect(find.text('Unassigned gift idea'), findsOneWidget);
+      await tester.tap(find.text('A new gift idea'));
       await tester.pumpAndSettle();
       expect(find.text('Private surprise'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).first, 'Garden gloves');
@@ -434,7 +443,7 @@ void main() {
       expect(find.text('1 thing left to do'), findsOneWidget);
       await tester.tap(find.text('Christmas'));
       await tester.pumpAndSettle();
-      expect(find.text('What’s left to do'), findsOneWidget);
+      expect(find.text('Tasks'), findsWidgets);
       expect(find.text('Cookbook'), findsOneWidget);
       await tester.tap(find.text('Add Christmas starter checklist'));
       await tester.pumpAndSettle();
@@ -481,7 +490,11 @@ void main() {
       expect(gift.fields['occasion'], 'Christmas');
       expect(gift.fields['visibility'], 'Private surprise');
       final giftTile = find.widgetWithText(CheckboxListTile, 'Book tokens');
-      await tester.ensureVisible(giftTile);
+      await tester.scrollUntilVisible(
+        giftTile,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       await tester.tap(giftTile);
       await tester.pumpAndSettle();

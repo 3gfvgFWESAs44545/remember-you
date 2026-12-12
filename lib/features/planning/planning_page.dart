@@ -18,6 +18,7 @@ import '../../app/list_filter_button.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
 import 'occasion_plan_page.dart';
+import 'occasion_history_page.dart' show giftsByPerson;
 import 'birthday_dates.dart';
 import '../../app/ry_icons.dart';
 import 'birthday_settings_page.dart';
@@ -834,8 +835,16 @@ class _PlanningPageState extends State<PlanningPage> {
           ...values,
           'date': repeats ? values['date']! : fields['date']!,
           'complete': repeats ? '' : 'yes',
-          if (widget.kind == RecordKind.occasions && repeats)
+          if (widget.kind == RecordKind.occasions && repeats) ...{
             'occasionOccurrence': (occasionOccurrence(fields) + 1).toString(),
+            // Keep this year's checklist for History.
+            'planHistory':
+                writePlanHistory(readPlanHistory(fields['planHistory']), (
+                  order: occasionOccurrence(fields),
+                  date: fields['date']!,
+                  tasks: readOccasionTasks(fields['tasks']),
+                )),
+          },
           if (history != null) 'history': jsonEncode(history),
           if (repeats)
             'tasks': writeOccasionTasks(
@@ -1481,6 +1490,7 @@ class _PlanningPageState extends State<PlanningPage> {
     onComplete: _complete,
     onDelete: _delete,
     onAddGift: (occasion, _) => _addGiftToOccasion(occasion),
+    onEditGift: _editGift,
   );
 
   Widget _birthdayPlan(int id) => OccasionPlanPage.birthday(
@@ -1502,9 +1512,158 @@ class _PlanningPageState extends State<PlanningPage> {
       ),
     ),
     onAddGift: (person, date) => _addGiftToBirthday(person, date!),
+    onEditGift: _editGift,
   );
 
+  /// Edits a gift from an occasion or birthday plan, keeping its link.
+  Future<void> _editGift(HouseholdRecord gift) async {
+    final values = await _showEditor(
+      'Edit gift idea',
+      _fieldsFor(
+        RecordKind.gifts,
+      ).where((field) => field.key != 'occasion').toList(),
+      gift.fields,
+      canDelete: true,
+    );
+    if (values == null || !mounted) return;
+    if (values['__delete'] == 'yes') {
+      await widget.database.deleteRecord(
+        RecordKind.gifts,
+        gift.id,
+        expected: gift.fields,
+      );
+      return;
+    }
+    final updated = {...gift.fields, ...values};
+    if (int.tryParse(updated['personId'] ?? '') case final int id
+        when updated['personId'] != gift.fields['personId']) {
+      final person = (await widget.database.loadRecords(
+        RecordKind.people,
+      )).where((record) => record.id == id).firstOrNull;
+      if (person == null) throw const StaleRecordException();
+      updated['person'] = person.fields['title']!;
+    }
+    await widget.database.saveRecord(
+      RecordKind.gifts,
+      updated,
+      id: gift.id,
+      expected: gift.fields,
+    );
+  }
+
+  /// Gift ideas not yet planned for any occasion or birthday, for [person]
+  /// or for everyone.
+  Future<List<HouseholdRecord>> _looseIdeas({HouseholdRecord? person}) async =>
+      (await widget.database.loadRecords(RecordKind.gifts))
+          .where(
+            (gift) =>
+                isGiftOutstanding(gift) &&
+                (gift.fields['occasionId'] ?? '').isEmpty &&
+                (gift.fields['birthdayGiftYear'] ?? '').isEmpty &&
+                (person == null || gift.fields['personId'] == '${person.id}'),
+          )
+          .toList();
+
+  /// Offers saved ideas before a new one. Returns the idea picked, or null
+  /// with [newIdea] true for a new one. Both null means the sheet closed.
+  Future<({HouseholdRecord? idea, bool newIdea})> _pickIdea(
+    List<HouseholdRecord> ideas, {
+    String? name,
+  }) async {
+    if (ideas.isEmpty) return (idea: null, newIdea: true);
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: paper,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                name == null ? 'Use a saved idea?' : 'Ideas for $name',
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Pick one you’ve already saved, or add a new idea.',
+                style: TextStyle(color: muted),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final MapEntry(key: person, value: group)
+                          in giftsByPerson(ideas).entries) ...[
+                        if (name == null) SettingsLabel(person),
+                        SettingsGroup(
+                          children: [
+                            for (final idea in group)
+                              ListTile(
+                                leading: const RyIconTile(
+                                  'section-gifts',
+                                  size: 32,
+                                ),
+                                title: Text(idea.fields['title'] ?? ''),
+                                subtitle: (idea.fields['cost'] ?? '').isEmpty
+                                    ? null
+                                    : Text(idea.fields['cost']!),
+                                onTap: () => Navigator.pop(sheetContext, idea),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(sheetContext, 'new'),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('A new gift idea'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return switch (picked) {
+      final HouseholdRecord idea => (idea: idea, newIdea: false),
+      'new' => (idea: null, newIdea: true),
+      _ => (idea: null, newIdea: false),
+    };
+  }
+
   Future<void> _addGiftToBirthday(HouseholdRecord person, DateTime date) async {
+    final choice = await _pickIdea(
+      await _looseIdeas(person: person),
+      name: person.fields['title'],
+    );
+    if (!mounted) return;
+    if (choice.idea case final idea?) {
+      await widget.database.saveRecord(
+        RecordKind.gifts,
+        {
+          ...idea.fields,
+          'occasion': 'Birthday',
+          'occasionDate': dateValue(date),
+          'birthdayGiftYear': '${date.year}',
+        },
+        id: idea.id,
+        expected: idea.fields,
+      );
+      return;
+    }
+    if (!choice.newIdea) return;
     final gift = await _showGiftIdea(
       recipient: person,
       occasionLabel: 'Birthday',
@@ -1530,6 +1689,18 @@ class _PlanningPageState extends State<PlanningPage> {
   }
 
   Future<void> _addGiftToOccasion(HouseholdRecord occasion) async {
+    final choice = await _pickIdea(await _looseIdeas());
+    if (!mounted) return;
+    if (choice.idea case final idea?) {
+      await widget.database.saveRecord(
+        RecordKind.gifts,
+        {...idea.fields, ...giftOccasionFields(occasion)},
+        id: idea.id,
+        expected: idea.fields,
+      );
+      return;
+    }
+    if (!choice.newIdea) return;
     final gift = await _showGiftIdea(occasionLabel: occasion.fields['title']!);
     if (gift == null || !mounted) return;
     await widget.database.transaction(() async {
@@ -1650,6 +1821,39 @@ class _PlanningPageState extends State<PlanningPage> {
         ),
         trailing: const Icon(Icons.edit_outlined, size: 20),
         onTap: _saving ? null : () => _edit(record),
+      );
+    }
+    // Tapping someone opens their birthday page, full screen like an
+    // occasion. Its person button has their details, gift ideas and Edit.
+    if (widget.kind == RecordKind.people &&
+        widget.openPersonId == null &&
+        birthdayPlanDate(record, DateTime.now()) != null) {
+      return ListTile(
+        key: ValueKey('birthday-${record.id}'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: CircleAvatar(
+          backgroundColor: const Color(0xffffdfe7),
+          foregroundColor: coral,
+          child: Text(
+            title.trim().characters.firstOrNull?.toUpperCase() ?? '•',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: subtitle.isEmpty ? null : Text(subtitle),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: _saving
+            ? null
+            : () async {
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => _birthdayPlan(record.id)),
+                );
+                if (mounted) {
+                  setState(() {
+                    _records = _loadList();
+                  });
+                }
+              },
       );
     }
     return ExpansionTile(
