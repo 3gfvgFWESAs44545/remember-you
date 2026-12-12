@@ -1,9 +1,12 @@
-name: Publish dev build
+name: Publish build
 
-# When the dev build branch gets a new dev version in pubspec.yaml, this builds
-# the APK with the dev signing key and publishes it as a GitHub pre-release
-# tagged v<version>, so dev builds can be updated from GitHub. Release notes
-# come from docs/releases/<version>.md. Versions already released are skipped.
+# When the dev build branch gets a new version in pubspec.yaml, this builds the
+# APK and publishes it on GitHub, tagged v<version>. A dev version such as
+# 0.1.0-dev.28 becomes a pre-release with debug tools. A version such as 1.0.0
+# becomes a full release without them, with obfuscated Dart code and a smaller
+# APK for 64-bit phones alongside the universal one. Both use the same signing
+# key, so a release installs over a dev build. Release notes come from
+# docs/releases/<version>.md. Versions already released are skipped.
 on:
   push:
     branches: [dev-combined]
@@ -38,8 +41,12 @@ jobs:
         run: |
           set -euo pipefail
           version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]]; then
-            echo "$version is not a dev version, so nothing to publish."
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]]; then
+            echo "channel=dev" >> "$GITHUB_OUTPUT"
+          elif [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "channel=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "$version is neither a dev nor a release version, so nothing to publish."
             echo "publish=no" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -68,6 +75,7 @@ jobs:
         if: steps.version.outputs.publish == 'yes'
         env:
           ANDROID_DEV_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEV_KEYSTORE_BASE64 }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
         run: |
           set -euo pipefail
           if [[ -z "${ANDROID_DEV_KEYSTORE_BASE64:-}" ]]; then
@@ -81,15 +89,36 @@ jobs:
           unset ANDROID_DEV_KEYSTORE_BASE64
           flutter pub get --enforce-lockfile
           flutter test --no-pub
-          flutter build apk --release --no-pub
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-signers.txt"
-          grep -Fx 'Signer #1 certificate SHA-256 digest: d50664eba0b9a2f77c523e2ef34c66e6541f600a18e6ae36e7f77dbe91201bee' "$RUNNER_TEMP/apk-signers.txt"
-      - name: Publish the pre-release
+          if [[ "$CHANNEL" == dev ]]; then
+            flutter build apk --release --no-pub --dart-define=REMEMBER_YOU_DEBUG_TOOLS=true
+          else
+            symbols="$RUNNER_TEMP/symbols"
+            flutter build apk --release --no-pub --obfuscate --split-debug-info="$symbols"
+            mkdir -p "$RUNNER_TEMP/split"
+            cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/universal.apk"
+            flutter build apk --release --no-pub --obfuscate --split-debug-info="$symbols" --split-per-abi --target-platform android-arm64
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$RUNNER_TEMP/split/arm64.apk"
+            cp "$RUNNER_TEMP/universal.apk" build/app/outputs/flutter-apk/app-release.apk
+          fi
+          for apk in build/app/outputs/flutter-apk/app-release.apk $([[ "$CHANNEL" == release ]] && echo "$RUNNER_TEMP/split/arm64.apk"); do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apk-signers.txt"
+            grep -Fx 'Signer #1 certificate SHA-256 digest: d50664eba0b9a2f77c523e2ef34c66e6541f600a18e6ae36e7f77dbe91201bee' "$RUNNER_TEMP/apk-signers.txt"
+          done
+      - name: Keep the debug symbols
+        if: steps.version.outputs.publish == 'yes' && steps.version.outputs.channel == 'release'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: remember-you-${{ steps.version.outputs.version }}-symbols
+          path: ${{ runner.temp }}/symbols
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish the release
         if: steps.version.outputs.publish == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           LABEL: ${{ steps.version.outputs.label }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
         shell: bash
         run: |
           set -euo pipefail
@@ -97,6 +126,17 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           notes="docs/releases/$VERSION.md"
           [[ -f "$notes" ]] || { echo "Test build for Android." > "$RUNNER_TEMP/notes.md"; notes="$RUNNER_TEMP/notes.md"; }
+          if [[ "$CHANNEL" == release ]]; then
+            arm64="$RUNNER_TEMP/remember-you-$VERSION-arm64.apk"
+            cp "$RUNNER_TEMP/split/arm64.apk" "$arm64"
+            gh release create "v$VERSION" "$arm64" "$apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --latest \
+              --title "Remember You $LABEL" \
+              --notes-file "$notes"
+            exit 0
+          fi
           gh release create "v$VERSION" "$apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
