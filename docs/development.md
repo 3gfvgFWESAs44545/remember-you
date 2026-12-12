@@ -35,6 +35,8 @@ The preview is available on port 8767 at localhost by default. The Windows launc
 | `test`, `tool` | Flutter tests, preview scripts and Android smoke tests |
 | `docs` | Guides and screenshots |
 
+Large screens are split into `part` files of the same library. Each part extends the screen's private `State` class with methods for one area, and calls `_update` in place of `setState`. In `lib/features/planning`, `planning_page.dart` is the list screen itself. Next to it are `planning_occasions.dart`, `planning_gifts.dart`, `planning_life_admin.dart` and `planning_record_editor.dart`. In `lib/features/home`, `home_page.dart` is the shell. Next to it are `home_dashboard.dart` for the Home cards, `home_navigation.dart` for sections, the + button and settings, `home_dock.dart` for the bottom bar and `home_widgets.dart` for small shared widgets.
+
 The SQLite module and Drift worker in `web` come from the same Drift release. Update them together. [Drift release assets](https://github.com/simolus3/drift/releases/tag/drift-2.35.4).
 
 ## Test and publish an Android build
