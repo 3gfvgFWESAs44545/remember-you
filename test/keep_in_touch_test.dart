@@ -107,7 +107,7 @@ void main() {
     // One per person is the default.
     var calls = await _schedule(database);
     expect(calls, hasLength(2));
-    expect(calls.first.arguments['title'], 'Time to catch up');
+    expect(calls.first.arguments['title'], contains('Time to catch up'));
     expect(
       calls.map((call) => call.arguments['body']).join(' '),
       allOf(contains('Sam'), contains('Nana')),
@@ -116,7 +116,7 @@ void main() {
     await database.writeSetting(keepInTouchNotifyKey, 'weekly');
     calls = await _schedule(database);
     expect(calls, hasLength(1));
-    expect(calls.single.arguments['body'], contains('2 people'));
+    expect(calls.single.arguments['title'], contains('2 people'));
 
     await database.writeSetting(keepInTouchNotifyKey, 'off');
     expect(await _schedule(database), isEmpty);

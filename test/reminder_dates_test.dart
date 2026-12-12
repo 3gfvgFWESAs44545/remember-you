@@ -71,7 +71,7 @@ void main() {
     await reminders.refresh();
     expect(calls.where((c) => c.method == 'show'), isEmpty);
     final visit = calls.singleWhere((c) => c.method == 'zonedSchedule');
-    expect(visit.arguments['title'], '👋 Time to catch up');
+    expect(visit.arguments['title'], '👋 Time to catch up with Robin');
     expect(visit.arguments['body'], contains('Robin'));
     final visitLink = decodeReminderLink(visit.arguments['payload'] as String);
     expect(visitLink?.kind, RecordKind.catchUp);
@@ -109,7 +109,7 @@ void main() {
     await reminders.refresh();
     expect(
       calls.singleWhere((c) => c.method == 'zonedSchedule').arguments['title'],
-      '👋 Time to catch up',
+      '👋 Time to catch up with Robin',
     );
   });
 
