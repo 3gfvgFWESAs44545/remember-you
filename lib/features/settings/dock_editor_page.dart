@@ -12,7 +12,7 @@ enum DockDestination {
   add('Quick add', Icons.add_rounded, requiredOnDock: true),
   shopping('Shopping', Icons.shopping_basket_outlined),
   more('More', Icons.more_horiz_rounded, requiredOnDock: true),
-  people('Birthdays', Icons.cake_outlined),
+  people('People', Icons.people_outline_rounded),
   gifts('Gift ideas', Icons.card_giftcard_outlined),
   lifeAdmin('Life Admin', Icons.event_repeat_outlined),
   recommendations(

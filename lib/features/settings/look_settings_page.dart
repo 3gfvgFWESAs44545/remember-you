@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_look.dart';
+import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
 
@@ -149,6 +150,37 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
                             accent: look.accent,
                             matchIcon: value,
                           )),
+                  ),
+                ],
+              ),
+              const SettingsLabel('Dates'),
+              SettingsGroup(
+                children: [
+                  ValueListenableBuilder(
+                    valueListenable: americanDates,
+                    builder: (context, american, _) => SwitchListTile(
+                      key: const ValueKey('american-dates'),
+                      title: const Text('American dates'),
+                      subtitle: Text(
+                        american
+                            ? 'Month first, like Dec 24, 2026'
+                            : 'Day first, like 24 Dec 2026',
+                      ),
+                      value: american,
+                      onChanged: (on) async {
+                        try {
+                          await saveAmericanDates(widget.database, on);
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Could not change dates.'),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
                   ),
                 ],
               ),

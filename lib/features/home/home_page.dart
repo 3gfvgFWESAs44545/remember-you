@@ -22,7 +22,6 @@ import '../planning/planning_page.dart';
 import '../planning/occasion_plan_page.dart';
 import '../planning/occasion_art.dart';
 import '../planning/life_admin_artwork.dart';
-import '../planning/birthday_settings_page.dart';
 import '../planning/life_admin_settings_page.dart';
 import '../planning/occasion_settings_page.dart';
 import '../settings/look_settings_page.dart';
@@ -40,9 +39,9 @@ import '../shopping/shopping_page.dart';
 
 enum Area {
   people(
-    'Birthdays',
-    'Everyone you celebrate, with their gift ideas.',
-    Icons.cake_outlined,
+    'People',
+    'Everyone you buy for and celebrate, with their birthdays.',
+    Icons.people_outline_rounded,
     Color(0xffffead6),
   ),
   occasions(
@@ -391,11 +390,18 @@ class _HomePageState extends State<HomePage> {
         addOnOpen: add,
         onChanged: _refreshNotifications,
       ),
+      Area.people => PeoplePage(
+        database: widget.database,
+        addOnOpen: add,
+        embedded: true,
+        openBirthdayId: recordId,
+        reminderPreferences: _notifications.settingsDatabase,
+        onRecordsChanged: _refreshNotifications,
+      ),
       Area.more => ListsPage(
         database: widget.database,
         openList: (list) => _open(Area.forAppList(list)),
         openListSettings: _openListSettings,
-        openPeople: () => _openPeople(),
         offTheBar: [
           for (final (destination, area, colour) in [
             (DockDestination.occasions, Area.occasions, AreaColour.occasions),
@@ -414,10 +420,10 @@ class _HomePageState extends State<HomePage> {
       _ => PlanningPage(
         database: widget.database,
         kind: switch (area) {
-          Area.people => RecordKind.people,
           Area.occasions => RecordKind.occasions,
           Area.gifts => RecordKind.gifts,
           Area.admin => RecordKind.renewals,
+          Area.people ||
           Area.shopping ||
           Area.recommendations ||
           Area.tasks ||
@@ -433,7 +439,6 @@ class _HomePageState extends State<HomePage> {
         showAppBar: recordId != null,
         openOccasionId: area == Area.occasions ? recordId : null,
         openRenewalId: area == Area.admin ? recordId : null,
-        openBirthdayId: area == Area.people ? recordId : null,
         onRecordsChanged: _refreshNotifications,
         reminderPreferences: _notifications.settingsDatabase,
       ),
@@ -552,7 +557,6 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     final options = [
       (Area.occasions, 'Occasion'),
-      (Area.people, 'Birthday plan'),
       (Area.gifts, 'Gift idea'),
       if (enabled.contains(AppList.shopping)) (Area.shopping, 'Shopping item'),
       if (enabled.contains(AppList.tasks)) (Area.tasks, 'Task'),
@@ -638,7 +642,7 @@ class _HomePageState extends State<HomePage> {
           await _refreshNotifications();
         }
       case 'person':
-        await _openPeople(add: true);
+        await _open(Area.people, add: true);
       default:
         await _open(Area.values.byName(choice), add: true);
     }
@@ -646,21 +650,12 @@ class _HomePageState extends State<HomePage> {
 
   static String _addLabel(Area area, String label) => switch (area) {
     Area.occasions => 'Add an occasion',
-    Area.people => 'Add a birthday plan',
+    Area.people => 'Add a person',
     Area.admin => 'Add a Life Admin item',
     Area.catchUp => label,
     Area.recommendations => 'Add a recommendation',
     _ => 'Add a ${label.toLowerCase()}',
   };
-
-  Future<void> _openPeople({bool add = false}) async {
-    await _sectionNavigator.currentState!.push<void>(
-      MaterialPageRoute(
-        builder: (_) => PeoplePage(database: widget.database, addOnOpen: add),
-      ),
-    );
-    if (mounted) _refreshHome(() => _upcoming = _loadUpcoming());
-  }
 
   Future<void> _showBackups({bool startBackup = false}) async {
     final restored = await _sectionNavigator.currentState!.push<bool>(
@@ -757,7 +752,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         openBirthdaySettings: () => _pushSettings(
-          BirthdaySettingsPage(
+          PeopleSettingsPage(
             database: widget.database,
             reminderPreferences: _notifications.settingsDatabase,
             onChanged: _refreshNotifications,

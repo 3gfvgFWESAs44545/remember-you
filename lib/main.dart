@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'app/app_look.dart';
+import 'app/date_style.dart';
 import 'app/design.dart';
 import 'data/shopping_database.dart';
 import 'data/workspace_setup.dart';
@@ -70,6 +71,7 @@ class _RememberYouAppState extends State<RememberYouApp> {
     try {
       await _database.initialize();
       appLook.value = await loadAppLook(_database);
+      americanDates.value = await loadAmericanDates(_database);
       final household = await _database.readSetting('activeHousehold');
       return (
         personal: await _database.readSetting('mode') == 'personal',
@@ -194,15 +196,17 @@ class _RememberYouAppState extends State<RememberYouApp> {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: appLook,
-    builder: (context, look, _) => _app(context, look),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([appLook, americanDates]),
+    builder: (context, _) => _app(context, appLook.value),
   );
 
   Widget _app(BuildContext context, AppLook look) => MaterialApp(
     title: 'Remember You',
     debugShowCheckedModeBanner: false,
-    // British dates ("Thu 24 Dec") unless the phone is set to US English.
+    // British dates ("Thu 24 Dec") unless American dates are chosen in
+    // Settings → Look.
+    locale: dateLocale,
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     supportedLocales: const [Locale('en', 'GB'), Locale('en', 'US')],
     theme: rememberYouTheme(look.effectiveAccent),

@@ -21,6 +21,7 @@ import 'occasion_plan_page.dart';
 import 'occasion_history_page.dart' show giftsByPerson;
 import 'birthday_dates.dart';
 import '../../app/ry_icons.dart';
+import '../people/people_page.dart' show PersonPage;
 import 'birthday_settings_page.dart';
 
 export '../../data/occasion_calendar.dart' show dateValue;
@@ -163,13 +164,13 @@ class _PlanningPageState extends State<PlanningPage> {
 
   Future<_PlanningList> _loadList() async {
     if (widget.kind == RecordKind.occasions) {
-      // Birthdays have their own area now.
+      // People's birthdays live on the People tab. Birthdays saved as
+      // occasions stay here with the other occasions.
       return (
         records: const <HouseholdRecord>[],
         occasions: [
           for (final entry in await _loadOccasions())
-            if (!entry.personBirthday && entry.art != OccasionArt.birthday)
-              entry,
+            if (!entry.personBirthday) entry,
         ],
         people: const <int, HouseholdRecord>{},
       );
@@ -1508,15 +1509,11 @@ class _PlanningPageState extends State<PlanningPage> {
     onRecordsChanged: widget.onRecordsChanged,
     onOpenPerson: (person) => Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => PlanningPage(
+        builder: (_) => PersonPage(
           database: widget.database,
-          kind: RecordKind.people,
-          title: widget.title,
-          icon: widget.icon,
-          tint: widget.tint,
-          openPersonId: person.id,
-          onRecordsChanged: widget.onRecordsChanged,
+          personId: person.id,
           reminderPreferences: widget.reminderPreferences,
+          onRecordsChanged: widget.onRecordsChanged,
         ),
       ),
     ),

@@ -25,7 +25,7 @@ String reminderStagesLabel(List<int> stages) {
   return text[0].toUpperCase() + text.substring(1);
 }
 
-/// Settings that belong to the Birthdays area.
+/// Birthday reminders and ages, opened from People settings.
 class BirthdaySettingsPage extends StatefulWidget {
   const BirthdaySettingsPage({
     super.key,
@@ -120,7 +120,7 @@ class _BirthdaySettingsPageState extends State<BirthdaySettingsPage> {
                   ),
                 ],
               ),
-              const SettingsLabel('On the Birthdays page'),
+              const SettingsLabel('On the People page'),
               SettingsGroup(
                 children: [
                   SwitchListTile(

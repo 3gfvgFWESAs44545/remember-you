@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/ry_icons.dart';
 import '../../data/occasion_calendar.dart';
@@ -80,6 +81,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
   late final _relationship = TextEditingController(
     text: _saved['relationship'],
   );
+  late final _interests = TextEditingController(text: _saved['interests']);
   late final _year = TextEditingController();
   late var _group = _saved['group'] ?? '';
   int? _day;
@@ -103,6 +105,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
   void dispose() {
     _name.dispose();
     _relationship.dispose();
+    _interests.dispose();
     _year.dispose();
     super.dispose();
   }
@@ -141,6 +144,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
       'title': _name.text.trim(),
       'group': _group,
       'relationship': _relationship.text.trim(),
+      'interests': _interests.text.trim(),
       'date': _birthday ?? '',
       'giftOccasions': giftOccasionsValue(_occasions),
     });
@@ -182,6 +186,32 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
     ),
   );
 
+  Widget get _dayField => SizedBox(
+    width: 92,
+    child: DropdownButtonFormField<int>(
+      initialValue: _day,
+      decoration: const InputDecoration(labelText: 'Day'),
+      items: [
+        for (var day = 1; day <= 31; day++)
+          DropdownMenuItem(value: day, child: Text('$day')),
+      ],
+      onChanged: (value) => setState(() => _day = value),
+    ),
+  );
+
+  Widget get _monthField => Expanded(
+    child: DropdownButtonFormField<int>(
+      initialValue: _month,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Month'),
+      items: [
+        for (final (index, month) in _months.indexed)
+          DropdownMenuItem(value: index + 1, child: Text(month)),
+      ],
+      onChanged: (value) => setState(() => _month = value),
+    ),
+  );
+
   Widget _who(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
     children: [
@@ -217,34 +247,26 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
           hintText: 'For example, sister or best friend',
         ),
       ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _interests,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          labelText: 'Interests (optional)',
+          hintText: 'For example, gardening and crime novels',
+        ),
+      ),
       const SettingsLabel('Birthday (optional)'),
       Row(
         children: [
-          SizedBox(
-            width: 92,
-            child: DropdownButtonFormField<int>(
-              initialValue: _day,
-              decoration: const InputDecoration(labelText: 'Day'),
-              items: [
-                for (var day = 1; day <= 31; day++)
-                  DropdownMenuItem(value: day, child: Text('$day')),
-              ],
-              onChanged: (value) => setState(() => _day = value),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: DropdownButtonFormField<int>(
-              initialValue: _month,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Month'),
-              items: [
-                for (final (index, month) in _months.indexed)
-                  DropdownMenuItem(value: index + 1, child: Text(month)),
-              ],
-              onChanged: (value) => setState(() => _month = value),
-            ),
-          ),
+          // Day first, or month first with American dates.
+          ...?(americanDates.value
+              ? null
+              : [_dayField, const SizedBox(width: 10)]),
+          _monthField,
+          ...?(americanDates.value
+              ? [const SizedBox(width: 10), _dayField]
+              : null),
           const SizedBox(width: 10),
           SizedBox(
             width: 96,
