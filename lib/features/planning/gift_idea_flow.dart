@@ -137,8 +137,8 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
                 selected: selected?.id == option.id,
                 leading: people
                     ? CircleAvatar(
-                        backgroundColor: softSage,
-                        foregroundColor: plum,
+                        backgroundColor: accentSoft,
+                        foregroundColor: accent,
                         child: Text(
                           option.fields['title']!.characters.first
                               .toUpperCase(),
@@ -170,7 +170,7 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
     margin: const EdgeInsets.only(bottom: 10),
     shape: RoundedRectangleBorder(
       borderRadius: cardRadius,
-      side: BorderSide(color: selected ? sage : rule),
+      side: BorderSide(color: selected ? accent : rule),
     ),
     child: ListTile(
       selected: selected,
@@ -185,7 +185,7 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
     children: [
       Card(
         margin: const EdgeInsets.only(top: 8, bottom: 10),
-        color: softSage,
+        color: accentSoft,
         child: widget.household
             ? SwitchListTile(
                 secondary: Icon(
@@ -290,8 +290,8 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
             ),
           ],
         ),
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: blushWash),
+        body: ColoredBox(
+          color: paper,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),

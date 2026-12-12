@@ -343,7 +343,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       leading: CircleAvatar(
         backgroundColor: washFor(const Color(0xffe9e1f3)),
-        foregroundColor: plum,
+        foregroundColor: accent,
         child: Icon(Icons.inventory_2_outlined, size: 20),
       ),
       title: Text(
@@ -521,8 +521,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
               '$count to get · '
                   '$aisleCount ${aisleCount == 1 ? 'aisle' : 'aisles'}',
           };
-          return DecoratedBox(
-            decoration: BoxDecoration(gradient: blushWash),
+          return ColoredBox(
+            color: paper,
             child: SizedBox.expand(
               child: Align(
                 alignment: Alignment.topCenter,
@@ -542,7 +542,6 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       SectionBanner(
                         title: widget.title,
                         subtitle: summary,
-                        art: SectionArtwork.shopping,
                         actions: [
                           CircleIconButton(
                             icon: Icons.settings_outlined,

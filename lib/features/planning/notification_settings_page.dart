@@ -145,7 +145,10 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                     child: ListTile(
                       title: Text(entry.value),
                       subtitle: Text(_scheduleLabel(entry.key, settings)),
-                      trailing: Icon(Icons.chevron_right_rounded, color: plum),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: accent,
+                      ),
                       onTap: _saving
                           ? null
                           : () =>

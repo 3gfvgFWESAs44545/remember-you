@@ -353,18 +353,6 @@ class _PlanningPageState extends State<PlanningPage> {
     RecordKind.wishes => throw StateError('This kind does not use the planner'),
   };
 
-  SectionArtwork get _sectionArt => switch (widget.kind) {
-    RecordKind.people => SectionArtwork.people,
-    RecordKind.occasions => SectionArtwork.occasions,
-    RecordKind.gifts => SectionArtwork.gifts,
-    RecordKind.renewals => SectionArtwork.lifeAdmin,
-    RecordKind.settings ||
-    RecordKind.recommendations ||
-    RecordKind.tasks ||
-    RecordKind.catchUp ||
-    RecordKind.wishes => throw StateError('This kind does not use the planner'),
-  };
-
   List<Field> get _fields => _fieldsFor(widget.kind);
 
   List<Field> _fieldsFor(RecordKind kind) => [
@@ -882,7 +870,7 @@ class _PlanningPageState extends State<PlanningPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(terms[index].$1, style: TextStyle(color: plum)),
+                Text(terms[index].$1, style: TextStyle(color: accent)),
                 const SizedBox(height: 3),
                 Text(
                   terms[index].$2,
@@ -922,7 +910,7 @@ class _PlanningPageState extends State<PlanningPage> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.history_rounded, size: 18, color: plum),
+                      Icon(Icons.history_rounded, size: 18, color: accent),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -935,7 +923,7 @@ class _PlanningPageState extends State<PlanningPage> {
                               entry['date']?.toString() ?? 'Earlier renewal',
                           },
                           style: TextStyle(
-                            color: plum,
+                            color: accent,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1169,7 +1157,7 @@ class _PlanningPageState extends State<PlanningPage> {
               backgroundColor: overdue
                   ? washFor(const Color(0xffffe3e6))
                   : washFor(const Color(0xffefe2f5)),
-              foregroundColor: overdue ? coral : plum,
+              foregroundColor: overdue ? coral : accent,
               child: Icon(
                 completed ? Icons.check_rounded : Icons.event_repeat_rounded,
               ),
@@ -1282,7 +1270,6 @@ class _PlanningPageState extends State<PlanningPage> {
         SectionBanner(
           title: values['title']!,
           subtitle: complete ? '$recurrence · Completed' : recurrence,
-          art: SectionArtwork.lifeAdmin,
         ),
         if (next != null) ...[
           const SizedBox(height: 12),
@@ -1460,7 +1447,7 @@ class _PlanningPageState extends State<PlanningPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(label, style: TextStyle(color: plum)),
+                          child: Text(label, style: TextStyle(color: accent)),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1549,13 +1536,22 @@ class _PlanningPageState extends State<PlanningPage> {
                 style: TextStyle(color: muted, fontSize: 13.5),
               ),
             ),
-            for (final days in {...stepLeadChoices, current}.toList()..sort())
-              RadioListTile<int>(
-                value: days,
-                groupValue: current,
-                title: Text(stepLeadLabel(days)),
-                onChanged: (value) => Navigator.pop(context, value),
+            RadioGroup<int>(
+              groupValue: current,
+              onChanged: (value) => Navigator.pop(context, value),
+              child: Column(
+                children: [
+                  for (final days in {
+                    ...stepLeadChoices,
+                    current,
+                  }.toList()..sort())
+                    RadioListTile<int>(
+                      value: days,
+                      title: Text(stepLeadLabel(days)),
+                    ),
+                ],
               ),
+            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -1992,7 +1988,7 @@ class _PlanningPageState extends State<PlanningPage> {
         backgroundColor: gift
             ? washFor(const Color(0xfff0e0f6))
             : washFor(const Color(0xffffdfe7)),
-        foregroundColor: gift ? plum : coral,
+        foregroundColor: gift ? accent : coral,
         child: gift
             ? const Icon(Icons.card_giftcard_rounded, size: 20)
             : Text(
@@ -2017,14 +2013,14 @@ class _PlanningPageState extends State<PlanningPage> {
                               ? Icons.group_outlined
                               : Icons.lock_outline_rounded,
                           size: 15,
-                          color: plum,
+                          color: accent,
                         ),
                         const SizedBox(width: 5),
                         Flexible(
                           child: Text(
                             shared ? 'Household' : 'Private surprise',
                             style: TextStyle(
-                              color: plum,
+                              color: accent,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -2451,7 +2447,6 @@ class _PlanningPageState extends State<PlanningPage> {
                         : widget.kind == RecordKind.people && sorted.isNotEmpty
                         ? '${sorted.length} ${sorted.length == 1 ? 'person' : 'people'} you celebrate'
                         : _introduction,
-                    art: _sectionArt,
                     actions: [
                       if (widget.kind == RecordKind.occasions &&
                           list.occasions.isNotEmpty)
@@ -2587,8 +2582,8 @@ class _PlanningPageState extends State<PlanningPage> {
             ),
           ),
         );
-        return DecoratedBox(
-          decoration: BoxDecoration(gradient: blushWash),
+        return ColoredBox(
+          color: paper,
           child: SizedBox.expand(
             child: SafeArea(
               top: !widget.showAppBar,

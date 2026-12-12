@@ -363,7 +363,7 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   if (!widget.restoreOnly)
                     Card(
                       child: ListTile(
-                        leading: Icon(Icons.download_rounded, color: plum),
+                        leading: Icon(Icons.download_rounded, color: accent),
                         title: const Text('On this device'),
                         subtitle: Text(
                           scheduledBackupAvailable
@@ -379,7 +379,7 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   if (!widget.restoreOnly && backupLocationAvailable)
                     Card(
                       child: ListTile(
-                        leading: Icon(Icons.folder_outlined, color: plum),
+                        leading: Icon(Icons.folder_outlined, color: accent),
                         title: const Text('Choose another location'),
                         subtitle: const Text('Save to a folder you choose'),
                         trailing: const Icon(Icons.chevron_right_rounded),
@@ -391,7 +391,10 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   if (backupAvailable)
                     Card(
                       child: ListTile(
-                        leading: Icon(Icons.description_outlined, color: plum),
+                        leading: Icon(
+                          Icons.description_outlined,
+                          color: accent,
+                        ),
                         title: const Text(
                           'Restore from a backup',
                           style: TextStyle(fontWeight: FontWeight.w700),
@@ -410,7 +413,7 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   if (!widget.restoreOnly && scheduledBackupAvailable)
                     Card(
                       child: ListTile(
-                        leading: Icon(Icons.schedule_rounded, color: plum),
+                        leading: Icon(Icons.schedule_rounded, color: accent),
                         title: const Text('Scheduled backups'),
                         subtitle: Text(_scheduleSummary(context)),
                         trailing: const Icon(Icons.chevron_right_rounded),

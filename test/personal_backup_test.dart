@@ -50,7 +50,7 @@ void main() {
       await source.writeSetting('aisleOrder', '["bakery"]');
       await source.writeSetting('notifications', 'enabled');
       await source.writeExtraTools((shopping: false, lifeAdmin: true));
-      await source.setRecommendationsEnabled(true);
+      await source.writeSetting('showRecommendations', 'yes');
       const recommendation = {
         'title': 'The Iron Giant',
         'recommendedBy': 'Avery',
@@ -108,7 +108,6 @@ void main() {
       expect(await target.readSetting('aisleOrder'), '["bakery"]');
       expect(await target.readSetting('notifications'), isNull);
       expect(await target.readExtraTools(), (shopping: false, lifeAdmin: true));
-      expect(await target.recommendationsEnabled(), isTrue);
       expect(await target.readOptionalLists(), OptionalList.values.toSet());
       expect(
         (await target.loadRecords(RecordKind.tasks)).single.fields['date'],

@@ -55,7 +55,7 @@ void main() {
     final steps = await tester.runAsync(
       () => lifeAdminStepsFor(database, saved!.single.fields),
     );
-    expect(nextLifeAdminStep(steps!), 'Get 3 quotes');
+    expect(steps!.where((step) => !step.done).first.title, 'Get 3 quotes');
   });
 
   testWidgets('Home warns about Life Admin that is due soon', (tester) async {

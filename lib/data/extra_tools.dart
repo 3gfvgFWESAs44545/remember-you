@@ -26,12 +26,6 @@ enum OptionalList {
 }
 
 extension ExtraToolsSettings on ShoppingDatabase {
-  Future<bool> recommendationsEnabled() async =>
-      (await readOptionalLists()).contains(OptionalList.recommendations);
-
-  Future<void> setRecommendationsEnabled(bool enabled) =>
-      writeSetting('showRecommendations', enabled ? 'yes' : 'no');
-
   Future<Set<OptionalList>> readOptionalLists() async {
     final settings = await loadRecords(RecordKind.settings);
     return {

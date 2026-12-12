@@ -93,7 +93,7 @@ class _HouseholdMembersPageState extends State<HouseholdMembersPage> {
                   CircleAvatar(
                     radius: 37,
                     backgroundColor: washFor(const Color(0xfff0e0f6)),
-                    foregroundColor: plum,
+                    foregroundColor: accent,
                     child: Icon(Icons.groups_outlined, size: 38),
                   ),
                   const SizedBox(height: 14),
@@ -120,7 +120,7 @@ class _HouseholdMembersPageState extends State<HouseholdMembersPage> {
                       child: ListTile(
                         leading: CircleAvatar(
                           backgroundColor: washFor(const Color(0xfff0e0f6)),
-                          foregroundColor: plum,
+                          foregroundColor: accent,
                           child: Text(
                             member.login.characters.first.toUpperCase(),
                           ),

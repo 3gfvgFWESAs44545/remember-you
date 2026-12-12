@@ -160,8 +160,8 @@ class _SetupPageState extends State<SetupPage> {
       _Step.welcome => null,
     };
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: blushWash),
+      body: ColoredBox(
+        color: paper,
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, viewport) {
@@ -532,7 +532,7 @@ class _SetupPageState extends State<SetupPage> {
                     Text(
                       'You can open a household later from Settings.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: plum, fontSize: 13),
+                      style: TextStyle(color: accent, fontSize: 13),
                     ),
                   ],
                 ),
@@ -687,7 +687,7 @@ class _SetupPageState extends State<SetupPage> {
           backgroundColor: featured
               ? washFor(const Color(0xffffe1e8))
               : washFor(const Color(0xffefdef7)),
-          child: Icon(icon, color: featured ? coral : plum),
+          child: Icon(icon, color: featured ? coral : accent),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Padding(

@@ -18,13 +18,10 @@ Color get warmWhite => palette.onAccent;
 Color get accent => palette.accent;
 Color get accentSoft => palette.accentSoft;
 Color get highlight => palette.highlight;
-Color get sage => accent;
-Color get softSage => accentSoft;
 Color get pine =>
     palette.dark ? const Color(0xff6fd3c0) : const Color(0xff21786a);
 Color get coral =>
     palette.dark ? const Color(0xffff9e87) : const Color(0xffc4553c);
-Color get plum => accent;
 
 /// Each area of the notebook has its own ink and wash. Birthdays stay pink
 /// and occasions stay coral whatever the accent, so they can be told apart.
@@ -82,14 +79,12 @@ enum AreaColour {
 const appFont = 'Plus Jakarta Sans';
 const cardRadius = BorderRadius.all(Radius.circular(22));
 
-const editorial = TextStyle(fontFamily: 'Instrument Serif', height: 1);
 const pageHeading = TextStyle(
   fontSize: 30,
   fontWeight: FontWeight.w800,
   letterSpacing: -0.8,
   height: 1.1,
 );
-LinearGradient get blushWash => LinearGradient(colors: [paper, paper]);
 
 const _fieldRadius = BorderRadius.all(Radius.circular(12));
 OutlineInputBorder get _fieldBorder => OutlineInputBorder(
@@ -482,33 +477,16 @@ class SettingsScaffold extends StatelessWidget {
   );
 }
 
-enum SectionArtwork {
-  occasions('occasions', Color(0xfff1edf4)),
-  shopping('shopping', Color(0xffedf2e7)),
-  lifeAdmin('life-admin', Color(0xfff5efe2)),
-  people('people', Color(0xffedf1e9)),
-  gifts('gifts', Color(0xfff2edf4)),
-  recommendations('recommendations', Color(0xffecf1ec)),
-  household('household', Color(0xffedf1e9));
-
-  const SectionArtwork(this.assetName, this.background);
-
-  final String assetName;
-  final Color background;
-}
-
 class SectionBanner extends StatelessWidget {
   const SectionBanner({
     super.key,
     required this.title,
     required this.subtitle,
-    required this.art,
     this.actions = const [],
   });
 
   final String title;
   final String subtitle;
-  final SectionArtwork art;
   final List<Widget> actions;
 
   @override
@@ -537,7 +515,7 @@ class FeatureBanner extends StatelessWidget {
   final IconData icon;
   final Color? _background;
   final Color? _foreground;
-  Color get background => _background ?? plum;
+  Color get background => _background ?? accent;
   Color get foreground => _foreground ?? warmWhite;
   final Color? artColor;
   final Widget? footer;

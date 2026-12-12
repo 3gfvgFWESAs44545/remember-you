@@ -514,11 +514,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
         SectionBanner(
           title: widget.list.label,
           subtitle: widget.list.description,
-          art: switch (widget.list) {
-            OptionalList.tasks => SectionArtwork.lifeAdmin,
-            OptionalList.catchUp => SectionArtwork.people,
-            _ => SectionArtwork.gifts,
-          },
           actions: [
             if (showFilter)
               ListFilterButton(
@@ -604,8 +599,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: DecoratedBox(
-      decoration: BoxDecoration(gradient: blushWash),
+    body: ColoredBox(
+      color: paper,
       child: SafeArea(
         bottom: false,
         child: Center(

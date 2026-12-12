@@ -293,9 +293,9 @@ class _StatusCard extends StatelessWidget {
         ? pine
         : warning
         ? inkFor(const Color(0xff784514))
-        : plum;
+        : accent;
     final background = good
-        ? softSage
+        ? accentSoft
         : warning
         ? washFor(const Color(0xfff9ebd7))
         : washFor(const Color(0xfff0edf4));
