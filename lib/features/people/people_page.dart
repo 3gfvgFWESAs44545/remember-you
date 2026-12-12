@@ -672,7 +672,7 @@ class _PersonPageState extends State<PersonPage> {
               if (gifts.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text('No gift ideas yet.'),
+                  child: Text('No gift ideas yet. Tap + to add one.'),
                 )
               else
                 SettingsGroup(
@@ -693,17 +693,11 @@ class _PersonPageState extends State<PersonPage> {
                       ),
                   ],
                 ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => _addGift(person),
-                icon: const Icon(Icons.card_giftcard_rounded),
-                label: const Text('Add gift'),
-              ),
             ] else ...[
               if (tasks.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text('No tasks for them yet.'),
+                  child: Text('No tasks for them yet. Tap + to add one.'),
                 )
               else
                 SettingsGroup(
@@ -737,12 +731,6 @@ class _PersonPageState extends State<PersonPage> {
                       ),
                   ],
                 ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _addTask,
-                icon: const Icon(Icons.add_task_rounded),
-                label: const Text('Add task'),
-              ),
             ],
           ],
         ),

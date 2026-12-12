@@ -286,12 +286,11 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                           ),
                       ],
                       if (records.isEmpty)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: FilledButton.icon(
-                            onPressed: _saving ? null : () => _edit(),
-                            icon: const Icon(Icons.add_rounded),
-                            label: const Text('Add a recommendation'),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            'Tap + to save your first recommendation.',
+                            style: TextStyle(color: muted),
                           ),
                         ),
                       for (final record in pending.reversed) _item(record),
