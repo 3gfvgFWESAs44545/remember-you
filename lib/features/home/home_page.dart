@@ -1090,12 +1090,13 @@ class _HomePageState extends State<HomePage> {
       'DEC',
     ];
     final now = DateTime.now();
-    // The month shows once a date leaves this month, and the year once it's
-    // past next year, so "Further ahead" dates can still be placed.
+    // The month shows once a date leaves this month, and the year once it
+    // leaves this year, such as "JAN ’27".
+    final short = (item.due.year % 100).toString().padLeft(2, '0');
     final month = item.due.year == now.year && item.due.month == now.month
         ? null
-        : item.due.year > now.year + 1
-        ? '${months[item.due.month - 1]} ${item.due.year}'
+        : item.due.year != now.year
+        ? '${months[item.due.month - 1]} ’$short'
         : months[item.due.month - 1];
     final progress = item.progress;
     final detail = [
