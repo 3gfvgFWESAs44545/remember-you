@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:remember_you/data/keep_in_touch.dart';
 import 'package:remember_you/data/shopping_database.dart';
 import 'package:remember_you/features/people/people_gifts.dart';
 import 'package:remember_you/features/people/people_page.dart';
@@ -44,7 +45,7 @@ void main() {
     },
   );
 
-  testWidgets('add a person in two steps and see them on their page', (
+  testWidgets('add a person in three steps, keep in touch and log a catch-up', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -73,6 +74,18 @@ void main() {
     expect(tester.widget<CheckboxListTile>(birthday).onChanged, isNull);
     await tester.tap(find.text('Valentine’s Day'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Keep in touch with Emma?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('keep-in-touch-switch')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Every 2 weeks'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Save person'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('Save person'));
     await tester.pumpAndSettle();
 
@@ -84,11 +97,26 @@ void main() {
     );
     expect(people!.single.fields['group'], 'Family');
     expect(people.single.fields['giftOccasions'], 'christmas,valentines');
+    final keep = await tester.runAsync(database.loadKeepInTouch);
+    expect(keep![people.single.id]!.gapDays, 14);
+
+    // Log a call from the Keep in touch card.
+    expect(find.byKey(const ValueKey('keep-in-touch-card')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('log-called')));
+    await tester.pumpAndSettle();
+    expect(find.text('How did you catch up?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Talked about Spain');
+    await tester.tap(find.text('Log catch-up'));
+    await tester.pumpAndSettle();
+    expect(find.text('Last called Emma today'), findsOneWidget);
+    expect(find.text('Talked about Spain'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('FAMILY'), findsOneWidget);
     expect(find.textContaining('Sister'), findsOneWidget);
+    expect(find.text('Keep in touch'), findsWidgets);
+    expect(find.textContaining('Called today'), findsOneWidget);
   });
 
   test('birthday line says how old someone turns', () {

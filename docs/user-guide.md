@@ -10,7 +10,7 @@
 | **Occasions** | Holidays, anniversaries and your own dates, with their checklists and gifts. |
 | **+** | Asks **What are you adding?**. **A gift** and **A task** sit at the bottom, in reach of your thumb, with **Something else** above them. The + knows where you are: on Occasions a big **Add an occasion** button appears at the bottom, on an occasion plan the gift and task are added to that plan, and on a person they’re added for that person. It replaces the round + buttons screens used to have. |
 | **People** | Everyone you buy for and celebrate, with their birthdays, gift ideas and tasks. |
-| **More** | Shopping, Tasks, Life Admin, Catch Up, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Everything else**. |
+| **More** | Shopping, Tasks, Life Admin, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Everything else**. |
 
 Every area has its own gear in the top right for its settings, with **Filter** beside it where a list can be narrowed down. **Settings** on Home gathers them in one place, along with notifications, the bottom bar, the app’s look, sync and backup.
 
@@ -22,10 +22,19 @@ Open the **People** tab, or choose **+ → Something else → Person**. On Peopl
 
 1. **Who are you adding?** Their name, how you know them (Family, Friend, Partner, Work or Other), the relationship, their interests, and their birthday. The year is optional.
 2. **When do you buy them presents?** Tick their birthday, Christmas, Valentine’s Day, Mother’s Day or Father’s Day.
+3. **Keep in touch?** Turn it on to get a nudge when it’s been a while. Choose how often (every week, 2 weeks, month or 3 months) and what counts: seeing them, calls, messages or video. You can also say when you last caught up.
 
 Every year, 4 weeks before each ticked occasion, a task appears: “Arrange and buy a Christmas gift for Emma”, due 5 days before. Delete one and it won’t come back that year. Change the timing, who it’s assigned to, and which occasions are ticked for new people in the **People** gear. The gear also has **Birthday reminders and ages**.
 
-People are listed by whose birthday is next, grouped by Family, Friends and so on, with **All**, **Family**, **Friends** and **Gifts due** filters. Tap someone to see how old they’re turning, the occasions you buy for, and their **Gifts** and **Tasks**. Tap their birthday card to open the full **Birthday plan**. The **+** on their page asks gift or task, already set up for them. Use the pencil to edit them, or the menu to delete them.
+People are listed by whose birthday is next, grouped by Family, Friends and so on, with **All**, **Family**, **Friends**, **Keep in touch** and **Gifts due** filters. Tap someone to see how old they’re turning, the occasions you buy for, and their **Gifts** and **Tasks**. Tap their birthday card to open the full **Birthday plan**. The **+** on their page asks gift or task, already set up for them. Use the pencil to edit them, or the menu to delete them.
+
+### Keep in touch
+
+Catch Up now lives in People. Anyone you keep in touch with appears in **Keep in touch** at the top of People, most overdue first. Each has a bar that fills as time passes and turns amber in the last week, then coral once they’re overdue. Your old Catch Up list and visit history carry over automatically.
+
+On someone’s page, the **Keep in touch** card says when you last caught up. Tap **Saw them**, **Called**, **Messaged** or **Video** to log a catch-up, pick when, and add a note if you like. Only the ways you ticked reset the reminder. Recent catch-ups are listed underneath. The sliders button changes how often, or turns it off. Home shows the people due a catch-up as faces, with a nudge for the most overdue.
+
+Reminders come one per person on the day they’re due, then weekly until you log a catch-up. In the **People** gear you can switch to a **Weekly round-up** on a day you choose, change the time, or turn reminders off. You can also keep in touch with new people by default, and set the usual gap. Catch-ups stay on your phone, even in a shared household.
 
 ## Birthdays and occasions
 
@@ -97,10 +106,6 @@ Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), w
 
 Tap the gear for **Task list settings**: allow repeating tasks, count the next one from the due date or the day you did it, keep ticked-off tasks, hide them after a day or move them to a **Ticked off** section, sort by due date or newest, and assign new tasks to yourself in a household.
 
-### Catch Up
-
-Choose a friend or relative from People, set how often you’d like to check in and use **Log visit** after you see them. Use **Filter → Due to catch up** to see who’s due for a visit. Visit history stays on your device. On Android, Catch Up reminders can suggest a coffee, walk, lunch or call. Use the gear to choose how often to catch up with someone new.
-
 ### Wish List
 
 Save items you’d like to receive, with an optional shop link and notes. Use **Copy idea** or **Copy my list** to paste the text into a message. Choose **Share with household** on a wish if you’d like other members to see it after syncing. In a household, use **Filter → My ideas only** to show just your wishes. Use the gear to share new wishes with the household by default.
@@ -109,9 +114,9 @@ Save items you’d like to receive, with an optional shop link and notes. Use **
 
 Save a movie, show, game, book, podcast or other recommendation and who sent it. The app records the date you added it. Tap **Filter** and choose a category to narrow the list, including finished items. After you mark one done, the app can suggest telling your friend and let you copy a message. Recommendations stay on your device.
 
-| Task List | Catch Up | Wish List | Recommendations |
-| :---: | :---: | :---: | :---: |
-| <img src="screenshots/task-list.png" width="176" alt="Sample tasks with due dates and completed items"> | <img src="screenshots/catch-up.png" width="176" alt="Fictional friends with visit dates and reminders"> | <img src="screenshots/wish-list.png" width="176" alt="Sample wishes with notes and a copy button"> | <img src="screenshots/recommendations.png" width="176" alt="Fictional movie and book recommendations with category filters"> |
+| Task List | Wish List | Recommendations |
+| :---: | :---: | :---: |
+| <img src="screenshots/task-list.png" width="176" alt="Sample tasks with due dates and completed items"> | <img src="screenshots/wish-list.png" width="176" alt="Sample wishes with notes and a copy button"> | <img src="screenshots/recommendations.png" width="176" alt="Fictional movie and book recommendations with category filters"> |
 
 ## Notifications on Android
 

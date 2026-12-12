@@ -10,6 +10,8 @@ import '../lists/task_editor_page.dart';
 import '../people/add_chooser.dart';
 import '../people/people_gifts.dart';
 import '../people/people_page.dart';
+import '../people/keep_in_touch_widgets.dart';
+import '../../data/keep_in_touch.dart';
 import '../people/person_setup_page.dart' show unknownBirthYear;
 import '../planning/birthday_settings_page.dart' show birthdaysShowAgeKey;
 
@@ -83,13 +85,6 @@ enum Area {
     Icons.checklist_rounded,
     Color(0xffe6eee7),
     optionalList: OptionalList.tasks,
-  ),
-  catchUp(
-    'Catch Up',
-    'Visit history and reminders.',
-    Icons.groups_outlined,
-    Color(0xffe6eee7),
-    optionalList: OptionalList.catchUp,
   ),
   wishes(
     'Wish List',
@@ -201,6 +196,9 @@ typedef _ListsToDo = ({int? shopping, int? tasks, int tasksDue});
 class _HomePageState extends State<HomePage> {
   late var _upcoming = _loadUpcoming();
   _ListsToDo _listsToDo = (shopping: null, tasks: null, tasksDue: 0);
+
+  /// People due a catch-up within a week, most overdue first.
+  List<({HouseholdRecord person, KeepInTouch keep})> _catchUps = const [];
   late final _notifications = ReminderNotifications(
     widget.database,
     settingsDatabase: widget.notificationSettingsDatabase,
@@ -337,6 +335,18 @@ class _HomePageState extends State<HomePage> {
         ) &&
         await widget.database.readSetting(lifeAdminOnHomeKey) != 'no';
     _listsToDo = await _loadListsToDo(today);
+    try {
+      final keep = await widget.database.loadKeepInTouch();
+      final people = {for (final person in records[2]) person.id: person};
+      _catchUps = [
+        for (final entry in byDue(keep, today))
+          if (people[entry.key] case final person?)
+            if ((entry.value.daysLeft(today) ?? 99) <= 7)
+              (person: person, keep: entry.value),
+      ];
+    } catch (_) {
+      _catchUps = const [];
+    }
     final showAges =
         await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
     for (final person in records[2]) {
@@ -424,7 +434,7 @@ class _HomePageState extends State<HomePage> {
         database: widget.database,
         addOnOpen: add,
       ),
-      Area.tasks || Area.catchUp || Area.wishes => OptionalListPage(
+      Area.tasks || Area.wishes => OptionalListPage(
         database: widget.database,
         list: area.optionalList!,
         addOnOpen: add,
@@ -467,7 +477,6 @@ class _HomePageState extends State<HomePage> {
           Area.shopping ||
           Area.recommendations ||
           Area.tasks ||
-          Area.catchUp ||
           Area.wishes ||
           Area.more => throw StateError('This area opens its own page'),
         },
@@ -559,7 +568,6 @@ class _HomePageState extends State<HomePage> {
       Area.admin => DockDestination.lifeAdmin,
       Area.recommendations => DockDestination.recommendations,
       Area.tasks => DockDestination.tasks,
-      Area.catchUp => DockDestination.catchUp,
       Area.wishes => DockDestination.wishes,
     };
     return _dock.contains(active) ? active : DockDestination.more;
@@ -580,7 +588,6 @@ class _HomePageState extends State<HomePage> {
       DockDestination.lifeAdmin => Area.admin,
       DockDestination.recommendations => Area.recommendations,
       DockDestination.tasks => Area.tasks,
-      DockDestination.catchUp => Area.catchUp,
       DockDestination.wishes => Area.wishes,
       DockDestination.add => throw StateError('Quick add opens a menu'),
     });
@@ -601,7 +608,6 @@ class _HomePageState extends State<HomePage> {
       if (enabled.contains(AppList.shopping)) (Area.shopping, 'Shopping item'),
       if (enabled.contains(AppList.tasks)) (Area.tasks, 'Task'),
       if (enabled.contains(AppList.lifeAdmin)) (Area.admin, 'Life Admin item'),
-      if (enabled.contains(AppList.catchUp)) (Area.catchUp, 'Track a visit'),
       if (enabled.contains(AppList.wishes)) (Area.wishes, 'Wish'),
       if (enabled.contains(AppList.recommendations))
         (Area.recommendations, 'Recommendation'),
@@ -692,7 +698,6 @@ class _HomePageState extends State<HomePage> {
     Area.occasions => 'Add an occasion',
     Area.people => 'Add a person',
     Area.admin => 'Add a Life Admin item',
-    Area.catchUp => label,
     Area.recommendations => 'Add a recommendation',
     _ => 'Add a ${label.toLowerCase()}',
   };
@@ -757,14 +762,12 @@ class _HomePageState extends State<HomePage> {
             builder: (_) => TaskSettingsPage(database: widget.database),
           ),
         );
-      case AppList.catchUp || AppList.wishes:
+      case AppList.wishes:
         navigator.push<void>(
           MaterialPageRoute(
             builder: (_) => ListSettingsPage(
               database: widget.database,
-              list: list == AppList.catchUp
-                  ? OptionalList.catchUp
-                  : OptionalList.wishes,
+              list: OptionalList.wishes,
             ),
           ),
         );
@@ -1144,6 +1147,127 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _openPerson(int id) async {
+    await _sectionNavigator.currentState!.push<void>(
+      MaterialPageRoute(
+        builder: (_) => PersonPage(
+          database: widget.database,
+          personId: id,
+          reminderPreferences: _notifications.settingsDatabase,
+          onRecordsChanged: _refreshNotifications,
+        ),
+      ),
+    );
+    if (mounted) _refreshHome(() => _upcoming = _loadUpcoming());
+  }
+
+  /// Faces of the people due a catch-up, with a nudge for the first.
+  Widget? _keepInTouch(DateTime today) {
+    if (_catchUps.isEmpty) return null;
+    final first = _catchUps.first;
+    final firstName = (first.person.fields['title'] ?? '').split(' ').first;
+    final last = first.keep.lastEntry;
+    final nudge = last == null
+        ? 'Time to catch up with $firstName.'
+        : 'It’s been ${agoLabel(last.date, today).replaceFirst(' ago', '')} '
+              'since you ${switch (last.how) {
+                CatchUpWay.saw => 'saw',
+                CatchUpWay.called => 'called',
+                CatchUpWay.messaged => 'messaged',
+                CatchUpWay.video => 'video called',
+              }} $firstName.';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _HomeHeading(
+          'Keep in touch',
+          action: 'See all',
+          onAction: _syncing ? null : () => _open(Area.people),
+        ),
+        Container(
+          key: const ValueKey('home-keep-in-touch'),
+          padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+          decoration: BoxDecoration(
+            color: porcelain,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: rule),
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  for (final item in _catchUps.take(4))
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: _syncing
+                            ? null
+                            : () => _openPerson(item.person.id),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Column(
+                            children: [
+                              KeepInTouchAvatar(
+                                item.person.fields['title'] ?? '',
+                                size: 52,
+                                ring: keepInTouchColour(item.keep, today),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                (item.person.fields['title'] ?? '')
+                                    .split(' ')
+                                    .first,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              Text(
+                                keepInTouchStatus(item.keep, today),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: keepInTouchColour(item.keep, today),
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const Divider(height: 24, color: rule),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.local_cafe_outlined,
+                      size: 18,
+                      color: AreaColour.lists.foreground,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        nudge,
+                        style: const TextStyle(color: muted, fontSize: 13.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Shopping and Tasks, shown only when there's something on them to do.
   Widget? _yourLists() {
     final lists = _listsToDo;
@@ -1269,6 +1393,7 @@ class _HomePageState extends State<HomePage> {
                               : () => _open(Area.occasions, add: true),
                         ),
                       ),
+                      ?_keepInTouch(DateUtils.dateOnly(DateTime.now())),
                       ?_yourLists(),
                     ],
                   ],
@@ -1283,6 +1408,7 @@ class _HomePageState extends State<HomePage> {
                 header,
                 _nextUpCard(nextUp),
                 ?headsUp,
+                ?_keepInTouch(today),
                 // Lists with things to do sit above the dates, so they're in view
                 // without scrolling past every birthday.
                 ?lists,
@@ -1562,7 +1688,6 @@ class _AreaIcon extends StatelessWidget {
       Area.people || Area.gifts || Area.wishes => AreaColour.birthdays,
       Area.admin || Area.recommendations => AreaColour.admin,
       Area.tasks || Area.more => AreaColour.ink,
-      Area.catchUp => AreaColour.occasions,
       Area.shopping => AreaColour.lists,
     },
   );

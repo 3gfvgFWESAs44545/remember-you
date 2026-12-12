@@ -6,11 +6,13 @@ import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/quick_add.dart';
 import '../../app/ry_icons.dart';
+import '../../data/keep_in_touch.dart';
 import '../../data/shopping_database.dart';
 import '../lists/task_editor_page.dart';
 import '../planning/birthday_settings_page.dart';
 import '../planning/occasion_plan_page.dart' show isGiftOutstanding;
 import '../planning/planning_page.dart';
+import 'keep_in_touch_widgets.dart';
 import 'people_gifts.dart';
 import 'person_setup_page.dart';
 
@@ -102,7 +104,7 @@ class PeoplePage extends StatefulWidget {
   State<PeoplePage> createState() => _PeoplePageState();
 }
 
-enum _PeopleFilter { all, family, friends, giftsDue }
+enum _PeopleFilter { all, family, friends, keepInTouch, giftsDue }
 
 class _PeoplePageState extends State<PeoplePage> {
   late var _people = _load();
@@ -110,7 +112,8 @@ class _PeoplePageState extends State<PeoplePage> {
   var _showAges = true;
   StreamSubscription<void>? _sharedChanges;
 
-  Future<(List<HouseholdRecord>, Set<int>)> _load() async {
+  Future<(List<HouseholdRecord>, Set<int>, Map<int, KeepInTouch>)>
+  _load() async {
     final people = await widget.database.loadRecords(RecordKind.people);
     final tasks = await widget.database.loadRecords(RecordKind.tasks);
     _showAges = await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
@@ -132,7 +135,12 @@ class _PeoplePageState extends State<PeoplePage> {
         (b.fields['title'] ?? '').toLowerCase(),
       );
     });
-    return (people, giftsDue);
+    final ids = {for (final person in people) person.id};
+    final keep = {
+      for (final entry in (await widget.database.loadKeepInTouch()).entries)
+        if (ids.contains(entry.key)) entry.key: entry.value,
+    };
+    return (people, giftsDue, keep);
   }
 
   void _reload() => setState(() {
@@ -224,8 +232,21 @@ class _PeoplePageState extends State<PeoplePage> {
           _PeopleFilter.all => true,
           _PeopleFilter.family => person.fields['group'] == 'Family',
           _PeopleFilter.friends => person.fields['group'] == 'Friend',
+          _PeopleFilter.keepInTouch => false,
           _PeopleFilter.giftsDue => data!.$2.contains(person.id),
         };
+        final keep = data?.$3 ?? const <int, KeepInTouch>{};
+        final names = {
+          for (final person in data?.$1 ?? const <HouseholdRecord>[])
+            person.id: person.fields['title'] ?? '',
+        };
+        final showKeep =
+            keep.isNotEmpty &&
+            (_filter == _PeopleFilter.all ||
+                _filter == _PeopleFilter.keepInTouch);
+        final dueCount = keep.values
+            .where((item) => (item.daysLeft(today) ?? 1) <= 0)
+            .length;
         final visible = data?.$1.where(matches).toList() ?? const [];
         return Center(
           child: ConstrainedBox(
@@ -240,12 +261,12 @@ class _PeoplePageState extends State<PeoplePage> {
               children: [
                 PageHeader(
                   title: 'People',
-                  subtitle: 'Everyone you buy for and celebrate',
+                  subtitle: 'Everyone you buy for and keep up with',
                   actions: [
                     CircleIconButton(
                       icon: Icons.settings_outlined,
                       tooltip:
-                          'People settings: birthdays, gift tasks and occasions',
+                          'People settings: birthdays, gift tasks and keeping in touch',
                       onPressed: _openSettings,
                     ),
                   ],
@@ -271,24 +292,75 @@ class _PeoplePageState extends State<PeoplePage> {
                     ),
                   )
                 else ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final filter in _PeopleFilter.values)
-                        ChoiceChip(
-                          label: Text(switch (filter) {
-                            _PeopleFilter.all => 'All',
-                            _PeopleFilter.family => 'Family',
-                            _PeopleFilter.friends => 'Friends',
-                            _PeopleFilter.giftsDue => 'Gifts due',
-                          }),
-                          selected: _filter == filter,
-                          onSelected: (_) => setState(() => _filter = filter),
-                        ),
-                    ],
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final filter in _PeopleFilter.values)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(switch (filter) {
+                                _PeopleFilter.all => 'All',
+                                _PeopleFilter.family => 'Family',
+                                _PeopleFilter.friends => 'Friends',
+                                _PeopleFilter.keepInTouch => 'Keep in touch',
+                                _PeopleFilter.giftsDue => 'Gifts due',
+                              }),
+                              selected: _filter == filter,
+                              onSelected: (_) =>
+                                  setState(() => _filter = filter),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                  if (visible.isEmpty)
+                  if (showKeep) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Keep in touch',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (dueCount > 0)
+                            Text(
+                              '$dueCount due',
+                              style: const TextStyle(
+                                color: muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    SettingsGroup(
+                      children: [
+                        for (final entry in byDue(keep, today))
+                          KeepInTouchRow(
+                            key: ValueKey('keep-${entry.key}'),
+                            name: names[entry.key] ?? '',
+                            keep: entry.value,
+                            today: today,
+                            onTap: () => _open(entry.key),
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (_filter == _PeopleFilter.keepInTouch && keep.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No one yet. Open someone and tap Keep in touch.',
+                      ),
+                    ),
+                  if (visible.isEmpty && _filter != _PeopleFilter.keepInTouch)
                     const Padding(
                       padding: EdgeInsets.all(24),
                       child: Text('No one in this view.'),
@@ -300,6 +372,8 @@ class _PeoplePageState extends State<PeoplePage> {
                       if (group.isNotEmpty ||
                           visible.any((p) => _groupOf(p) != ''))
                         SettingsLabel(personGroupHeading(group))
+                      else if (showKeep)
+                        const SettingsLabel('Everyone')
                       else
                         const SizedBox(height: 12),
                       SettingsGroup(
@@ -310,6 +384,7 @@ class _PeoplePageState extends State<PeoplePage> {
                               today: today,
                               showAge: _showAges,
                               giftDue: data.$2.contains(person.id),
+                              keepInTouch: keep.containsKey(person.id),
                               onTap: () => _open(person.id),
                             ),
                         ],
@@ -337,11 +412,13 @@ class _PersonRow extends StatelessWidget {
     required this.showAge,
     required this.giftDue,
     required this.onTap,
+    this.keepInTouch = false,
   });
 
   final HouseholdRecord person;
   final DateTime today;
   final bool showAge;
+  final bool keepInTouch;
   final bool giftDue;
   final VoidCallback onTap;
 
@@ -366,11 +443,23 @@ class _PersonRow extends StatelessWidget {
                 if (giftDue) 'gift to sort',
               ].join(' · '),
             ),
-      trailing: occasions.isEmpty
+      trailing: occasions.isEmpty && !keepInTouch
           ? const Icon(Icons.chevron_right_rounded)
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (keepInTouch)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Tooltip(
+                      message: 'Keeping in touch',
+                      child: AreaTile(
+                        icon: Icons.forum_outlined,
+                        size: 24,
+                        colour: AreaColour.lists,
+                      ),
+                    ),
+                  ),
                 for (final occasion in occasions.take(3))
                   Padding(
                     padding: const EdgeInsets.only(left: 4),
@@ -451,6 +540,7 @@ class _PersonPageState extends State<PersonPage> {
       HouseholdRecord? person,
       List<HouseholdRecord> gifts,
       List<HouseholdRecord> tasks,
+      KeepInTouch? keep,
     })
   >
   _load() async {
@@ -458,7 +548,9 @@ class _PersonPageState extends State<PersonPage> {
     final people = await widget.database.loadRecords(RecordKind.people);
     final gifts = await widget.database.loadRecords(RecordKind.gifts);
     final tasks = await widget.database.loadRecords(RecordKind.tasks);
+    final keep = (await widget.database.loadKeepInTouch())[widget.personId];
     return (
+      keep: keep,
       person: people.where((p) => p.id == widget.personId).firstOrNull,
       gifts: gifts.where((g) => g.fields['personId'] == id).toList(),
       tasks:
@@ -481,9 +573,30 @@ class _PersonPageState extends State<PersonPage> {
     _data = _load();
   });
 
-  Future<void> _edit(HouseholdRecord person) async {
-    await setUpPerson(context, widget.database, person: person);
-    if (mounted) _reload();
+  Future<void> _edit(HouseholdRecord person, {int step = 0}) async {
+    await setUpPerson(context, widget.database, person: person, step: step);
+    if (mounted) {
+      _reload();
+      await widget.onRecordsChanged?.call();
+    }
+  }
+
+  Future<void> _logCatchUp(
+    HouseholdRecord person,
+    KeepInTouch keep,
+    CatchUpWay how,
+  ) async {
+    final logged = await showLogCatchUp(
+      context,
+      widget.database,
+      person: person,
+      keep: keep,
+      how: how,
+    );
+    if (logged && mounted) {
+      _reload();
+      await widget.onRecordsChanged?.call();
+    }
   }
 
   Future<void> _delete(HouseholdRecord person) async {
@@ -627,7 +740,7 @@ class _PersonPageState extends State<PersonPage> {
             ? const Center(child: CircularProgressIndicator())
             : person == null
             ? const Center(child: Text('This person has been removed.'))
-            : _body(context, person, data.gifts, data.tasks),
+            : _body(context, person, data.gifts, data.tasks, data.keep),
       );
     },
   );
@@ -637,8 +750,10 @@ class _PersonPageState extends State<PersonPage> {
     HouseholdRecord person,
     List<HouseholdRecord> gifts,
     List<HouseholdRecord> tasks,
+    KeepInTouch? keep,
   ) {
     final today = _today();
+    final firstName = (person.fields['title'] ?? '').trim().split(' ').first;
     final fields = person.fields;
     final name = fields['title'] ?? '';
     final occasions = giftOccasionsOf(fields);
@@ -689,8 +804,34 @@ class _PersonPageState extends State<PersonPage> {
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+            if (keep != null)
+              KeepInTouchCard(
+                firstName: firstName,
+                keep: keep,
+                today: today,
+                onLog: (how) => _logCatchUp(person, keep, how),
+                onEdit: () => _edit(person, step: 2),
+              )
+            else
+              SettingsGroup(
+                children: [
+                  ListTile(
+                    key: const ValueKey('turn-on-keep-in-touch'),
+                    leading: AreaTile(
+                      icon: Icons.forum_outlined,
+                      size: 36,
+                      colour: AreaColour.lists,
+                    ),
+                    title: Text('Keep in touch with $firstName'),
+                    subtitle: const Text('Get a nudge when it’s been a while'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _edit(person, step: 2),
+                  ),
+                ],
+              ),
             if (line != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Material(
                 color: porcelain,
                 shape: RoundedRectangleBorder(
@@ -731,6 +872,10 @@ class _PersonPageState extends State<PersonPage> {
                   ),
                 ),
               ),
+            ],
+            if (keep != null && keep.log.isNotEmpty) ...[
+              const SettingsLabel('Recent catch-ups'),
+              CatchUpHistory(entries: keep.log.take(3).toList()),
             ],
             const SettingsLabel('I buy presents for'),
             Wrap(
@@ -862,15 +1007,153 @@ class PeopleSettingsPage extends StatefulWidget {
 
 class _PeopleSettingsPageState extends State<PeopleSettingsPage> {
   late var _preferences = loadPeoplePreferences(widget.database);
+  late var _keep = loadKeepInTouchPreferences(widget.database);
 
   Future<void> _write(String key, String value) async {
     await widget.database.writeSetting(key, value);
     if (mounted) {
       setState(() {
         _preferences = loadPeoplePreferences(widget.database);
+        _keep = loadKeepInTouchPreferences(widget.database);
       });
     }
+    await widget.onChanged?.call();
   }
+
+  static const _days = [
+    'Mondays',
+    'Tuesdays',
+    'Wednesdays',
+    'Thursdays',
+    'Fridays',
+    'Saturdays',
+    'Sundays',
+  ];
+
+  Widget _keepInTouchSettings() => FutureBuilder(
+    future: _keep,
+    builder: (context, snapshot) {
+      final keep = snapshot.data;
+      if (keep == null) return const LinearProgressIndicator();
+      final on = keep.notify != KeepInTouchNotify.off;
+      final hours = MaterialLocalizations.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SettingsLabel('Keep in touch'),
+          SettingsGroup(
+            children: [
+              SwitchListTile(
+                key: const ValueKey('keep-in-touch-reminders'),
+                title: const Text('Remind me'),
+                subtitle: const Text('When someone’s due a catch-up'),
+                value: on,
+                onChanged: (value) => _write(
+                  keepInTouchNotifyKey,
+                  value ? KeepInTouchNotify.each.name : 'off',
+                ),
+              ),
+              if (on) ...[
+                ListTile(
+                  title: const Text('How'),
+                  trailing: DropdownButton<KeepInTouchNotify>(
+                    key: const ValueKey('keep-in-touch-style'),
+                    value: keep.notify,
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(
+                        value: KeepInTouchNotify.each,
+                        child: Text('One per person'),
+                      ),
+                      DropdownMenuItem(
+                        value: KeepInTouchNotify.weekly,
+                        child: Text('Weekly round-up'),
+                      ),
+                    ],
+                    onChanged: (value) =>
+                        _write(keepInTouchNotifyKey, value!.name),
+                  ),
+                ),
+                if (keep.notify == KeepInTouchNotify.weekly)
+                  ListTile(
+                    title: const Text('Day'),
+                    trailing: DropdownButton<int>(
+                      value: keep.weekday,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        for (var day = 1; day <= 7; day++)
+                          DropdownMenuItem(
+                            value: day,
+                            child: Text(_days[day - 1]),
+                          ),
+                      ],
+                      onChanged: (day) => _write(keepInTouchDayKey, '$day'),
+                    ),
+                  ),
+                ListTile(
+                  title: const Text('Time'),
+                  trailing: DropdownButton<int>(
+                    value: keep.hour,
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      for (var hour = 7; hour <= 21; hour++)
+                        DropdownMenuItem(
+                          value: hour,
+                          child: Text(
+                            hours.formatTimeOfDay(
+                              TimeOfDay(hour: hour, minute: 0),
+                            ),
+                          ),
+                        ),
+                      if (keep.hour < 7 || keep.hour > 21)
+                        DropdownMenuItem(
+                          value: keep.hour,
+                          child: Text(
+                            hours.formatTimeOfDay(
+                              TimeOfDay(hour: keep.hour, minute: 0),
+                            ),
+                          ),
+                        ),
+                    ],
+                    onChanged: (hour) => _write(keepInTouchHourKey, '$hour'),
+                  ),
+                ),
+              ],
+              SwitchListTile(
+                title: const Text('Keep in touch with new people'),
+                subtitle: const Text('Turned on when you add someone'),
+                value: keep.defaultOn,
+                onChanged: (value) =>
+                    _write(keepInTouchDefaultOnKey, value ? 'yes' : 'no'),
+              ),
+              ListTile(
+                title: const Text('Usual gap'),
+                trailing: DropdownButton<int>(
+                  value: keep.defaultGap,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final days in {...keepInTouchGaps, keep.defaultGap})
+                      DropdownMenuItem(
+                        value: days,
+                        child: Text(keepInTouchGapLabel(days)),
+                      ),
+                  ],
+                  onChanged: (days) => _write('catchUpDefaultDays', '$days'),
+                ),
+              ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              'Catch-ups stay on this phone, even in a shared household.',
+              style: TextStyle(color: muted, fontSize: 13),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -889,6 +1172,7 @@ class _PeopleSettingsPageState extends State<PeopleSettingsPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 40),
               children: [
+                _keepInTouchSettings(),
                 const SettingsLabel('Birthdays'),
                 SettingsGroup(
                   children: [
