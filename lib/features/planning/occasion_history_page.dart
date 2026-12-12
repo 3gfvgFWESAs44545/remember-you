@@ -105,12 +105,12 @@ class _OccasionHistoryPageState extends State<OccasionHistoryPage> {
                 child: Text(
                   '${_index + 1} of ${widget.entries.length}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: muted),
+                  style: TextStyle(color: muted),
                 ),
               ),
               const SettingsLabel('Gifts'),
               if (entry.gifts.isEmpty)
-                const Text('No gifts saved.', style: TextStyle(color: muted))
+                Text('No gifts saved.', style: TextStyle(color: muted))
               else
                 for (final MapEntry(key: person, value: gifts) in giftsByPerson(
                   [...bought, ...notBought],
@@ -144,7 +144,7 @@ class _OccasionHistoryPageState extends State<OccasionHistoryPage> {
                   ),
               const SettingsLabel('Tasks'),
               if (entry.tasks.isEmpty)
-                const Text('No tasks saved.', style: TextStyle(color: muted))
+                Text('No tasks saved.', style: TextStyle(color: muted))
               else
                 SettingsGroup(
                   children: [

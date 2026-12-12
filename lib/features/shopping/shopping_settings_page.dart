@@ -219,7 +219,7 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
                   color: track,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
+                child: Text(
                   'Hidden',
                   style: TextStyle(
                     fontSize: 12,
@@ -229,11 +229,11 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
                 ),
               )
             else if (count > 0)
-              Text('$count', style: const TextStyle(color: muted)),
+              Text('$count', style: TextStyle(color: muted)),
             PopupMenuButton<String>(
               tooltip: 'Edit ${aisle.name}',
               enabled: !_saving,
-              icon: const Icon(Icons.more_horiz, color: muted),
+              icon: Icon(Icons.more_horiz, color: muted),
               onSelected: (action) => switch (action) {
                 'rename' => _rename(aisle),
                 'hide' => _toggleHidden(aisle),
@@ -311,7 +311,7 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SettingsLabel('Aisles'),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
                 child: Text(
                   'Drag to match your route round the shop. Hidden aisles keep their items but are left out when you add something new.',

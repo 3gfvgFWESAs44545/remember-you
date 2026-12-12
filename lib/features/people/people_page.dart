@@ -332,7 +332,7 @@ class _PeoplePageState extends State<PeoplePage> {
                           if (dueCount > 0)
                             Text(
                               '$dueCount due',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: muted,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -793,11 +793,11 @@ class _PersonPageState extends State<PersonPage> {
                         ),
                       ),
                       if (about.isNotEmpty)
-                        Text(about, style: const TextStyle(color: muted)),
+                        Text(about, style: TextStyle(color: muted)),
                       if ((fields['interests'] ?? '').trim().isNotEmpty)
                         Text(
                           'Interests: ${fields['interests']!.trim()}',
-                          style: const TextStyle(color: muted),
+                          style: TextStyle(color: muted),
                         ),
                     ],
                   ),
@@ -836,7 +836,7 @@ class _PersonPageState extends State<PersonPage> {
                 color: porcelain,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: rule),
+                  side: BorderSide(color: rule),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -859,7 +859,7 @@ class _PersonPageState extends State<PersonPage> {
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              const Text(
+                              Text(
                                 'Birthday plan: tasks, gifts and notes',
                                 style: TextStyle(color: muted),
                               ),
@@ -960,7 +960,7 @@ class _PersonPageState extends State<PersonPage> {
                         title: Text(
                           task.fields['title'] ?? '',
                           style: task.fields['complete'] == 'yes'
-                              ? const TextStyle(
+                              ? TextStyle(
                                   decoration: TextDecoration.lineThrough,
                                   color: muted,
                                 )
@@ -1143,7 +1143,7 @@ class _PeopleSettingsPageState extends State<PeopleSettingsPage> {
               ),
             ],
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
             child: Text(
               'Catch-ups stay on this phone, even in a shared household.',
@@ -1265,7 +1265,7 @@ class _PeopleSettingsPageState extends State<PeopleSettingsPage> {
                   ],
                 ),
                 const SettingsLabel('New people'),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
                   child: Text(
                     'These are ticked when you add someone.',

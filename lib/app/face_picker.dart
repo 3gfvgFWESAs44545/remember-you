@@ -117,10 +117,10 @@ class _Face extends StatelessWidget {
                             shape: BoxShape.circle,
                             border: Border.all(color: porcelain, width: 2),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.check_rounded,
                             size: 12,
-                            color: Colors.white,
+                            color: warmWhite,
                           ),
                         ),
                       ),

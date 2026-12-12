@@ -126,7 +126,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
                     ),
                   ],
                 ),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
                   child: Text(
                     'To send your list to someone, use Copy my list on the '

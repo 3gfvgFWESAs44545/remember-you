@@ -367,7 +367,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
                         title: Text(
                           title,
                           style: fields['complete'] == 'yes'
-                              ? const TextStyle(
+                              ? TextStyle(
                                   color: muted,
                                   decoration: TextDecoration.lineThrough,
                                 )
@@ -605,7 +605,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: DecoratedBox(
-      decoration: const BoxDecoration(gradient: blushWash),
+      decoration: BoxDecoration(gradient: blushWash),
       child: SafeArea(
         bottom: false,
         child: Center(

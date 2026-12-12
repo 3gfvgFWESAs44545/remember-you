@@ -143,7 +143,7 @@ class KeepInTouchRow extends StatelessWidget {
                     '${keepInTouchGapLabel(keep.gapDays).toLowerCase()}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: muted, fontSize: 13),
+                    style: TextStyle(color: muted, fontSize: 13),
                   ),
                   const SizedBox(height: 6),
                   LinearProgressIndicator(
@@ -257,7 +257,7 @@ class KeepInTouchCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Aim: ${keepInTouchGapLabel(keep.gapDays).toLowerCase()}',
-                  style: const TextStyle(color: muted, fontSize: 13),
+                  style: TextStyle(color: muted, fontSize: 13),
                 ),
               ),
               Text(
@@ -268,7 +268,7 @@ class KeepInTouchCard extends StatelessWidget {
                     : keep.due == null
                     ? ''
                     : 'Due ${shortDayDate(keep.due!)}',
-                style: const TextStyle(color: muted, fontSize: 13),
+                style: TextStyle(color: muted, fontSize: 13),
               ),
             ],
           ),
@@ -549,11 +549,7 @@ class _LogCatchUpSheetState extends State<_LogCatchUpSheet> {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Icon(
-                  Icons.notifications_none_rounded,
-                  size: 18,
-                  color: muted,
-                ),
+                Icon(Icons.notifications_none_rounded, size: 18, color: muted),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -561,7 +557,7 @@ class _LogCatchUpSheetState extends State<_LogCatchUpSheet> {
                         ? 'Next nudge: ${shortDayDate(next)}'
                         : '${_how.countsLabel} don’t count for $name, so '
                               'this won’t reset the reminder.',
-                    style: const TextStyle(color: muted),
+                    style: TextStyle(color: muted),
                   ),
                 ),
               ],
@@ -604,7 +600,7 @@ class CatchUpHistory extends StatelessWidget {
           subtitle: entry.note.isEmpty ? null : Text(entry.how.label),
           trailing: Text(
             shortDayDate(entry.date),
-            style: const TextStyle(color: muted),
+            style: TextStyle(color: muted),
           ),
         ),
     ],

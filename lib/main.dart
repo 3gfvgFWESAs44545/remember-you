@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'app/app_look.dart';
 import 'app/date_style.dart';
 import 'app/design.dart';
+import 'app/palette.dart';
 import 'data/shopping_database.dart';
 import 'data/workspace_setup.dart';
 import 'features/backup/backup_page.dart';
@@ -63,14 +64,68 @@ class RememberYouApp extends StatefulWidget {
   State<RememberYouApp> createState() => _RememberYouAppState();
 }
 
-class _RememberYouAppState extends State<RememberYouApp> {
+class _RememberYouAppState extends State<RememberYouApp>
+    with WidgetsBindingObserver {
   final _database = ShoppingDatabase();
   late Future<_Startup> _startup = _loadOnboarding();
+  late final _look = Listenable.merge([appLook, appTheme, wallpaperColours]);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _look.addListener(_refreshPalette);
+    palette = _paletteNow();
+    loadWallpaperColours();
+  }
+
+  @override
+  void dispose() {
+    _look.removeListener(_refreshPalette);
+    WidgetsBinding.instance.removeObserver(this);
+    _database.close();
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _refreshPalette();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The wallpaper may have changed while the app was in the background.
+    if (state == AppLifecycleState.resumed) loadWallpaperColours();
+  }
+
+  /// Works out the palette from Settings → Theme, the accent and the phone,
+  /// and repaints every screen when it changes. Screens read colours from
+  /// the palette directly, so all of them are rebuilt, not just the ones
+  /// that look up the theme.
+  Palette _paletteNow() => paletteFor(
+    appTheme.value,
+    appLook.value.effectiveAccent,
+    WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    wallpaper: wallpaperColours.value,
+  );
+
+  void _refreshPalette() {
+    final next = _paletteNow();
+    if (next == palette) return;
+    palette = next;
+    if (!mounted) return;
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
+    setState(() {});
+  }
 
   Future<_Startup> _loadOnboarding() async {
     try {
       await _database.initialize();
       appLook.value = await loadAppLook(_database);
+      appTheme.value = await loadThemeChoice(_database);
       americanDates.value = await loadAmericanDates(_database);
       final household = await _database.readSetting('activeHousehold');
       return (
@@ -167,12 +222,6 @@ class _RememberYouAppState extends State<RememberYouApp> {
     }
   }
 
-  @override
-  void dispose() {
-    _database.close();
-    super.dispose();
-  }
-
   Future<void> _restorePersonal(BuildContext context) async {
     final restored = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -197,11 +246,11 @@ class _RememberYouAppState extends State<RememberYouApp> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([appLook, americanDates]),
-    builder: (context, _) => _app(context, appLook.value),
+    listenable: americanDates,
+    builder: (context, _) => _app(context),
   );
 
-  Widget _app(BuildContext context, AppLook look) => MaterialApp(
+  Widget _app(BuildContext context) => MaterialApp(
     title: 'Remember You',
     debugShowCheckedModeBanner: false,
     // British dates ("Thu 24 Dec") unless American dates are chosen in
@@ -209,7 +258,7 @@ class _RememberYouAppState extends State<RememberYouApp> {
     locale: dateLocale,
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     supportedLocales: const [Locale('en', 'GB'), Locale('en', 'US')],
-    theme: rememberYouTheme(look.effectiveAccent),
+    theme: rememberYouThemeFor(palette),
     home: FutureBuilder<_Startup>(
       future: _startup,
       builder: (_, snapshot) {

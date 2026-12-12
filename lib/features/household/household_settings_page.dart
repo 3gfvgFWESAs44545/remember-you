@@ -142,7 +142,7 @@ class HouseholdSettingsPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    const ListTile(
+                    ListTile(
                       leading: Icon(Icons.lock_outline_rounded, color: plum),
                       title: Text('Private surprises stay on this device.'),
                       titleTextStyle: TextStyle(color: plum, fontSize: 14),

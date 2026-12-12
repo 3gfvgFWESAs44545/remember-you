@@ -4,6 +4,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:path_drawing/path_drawing.dart';
 
+import 'palette.dart';
+
 class RyIcon {
   const RyIcon(this.ink, this.tint, this.paths);
   final Color ink;
@@ -282,7 +284,7 @@ class RyIconTile extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: tint ?? icon?.tint ?? const Color(0xffefece4),
+          color: washFor(tint ?? icon?.tint ?? const Color(0xffefece4)),
           borderRadius: BorderRadius.circular(size * .3),
         ),
         alignment: Alignment.center,
@@ -290,7 +292,7 @@ class RyIconTile extends StatelessWidget {
             ? null
             : CustomPaint(
                 size: Size.square(size * .55),
-                painter: RyIconPainter(icon.paths, ink ?? icon.ink),
+                painter: RyIconPainter(icon.paths, inkFor(ink ?? icon.ink)),
               ),
       ),
     );

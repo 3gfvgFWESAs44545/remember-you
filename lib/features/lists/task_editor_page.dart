@@ -441,7 +441,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                   ],
                 ),
                 if (_fields['autoGift'] case final key? when key.isNotEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(4, 10, 4, 0),
                     child: Text(
                       'Added automatically from People. Deleting it won’t add '

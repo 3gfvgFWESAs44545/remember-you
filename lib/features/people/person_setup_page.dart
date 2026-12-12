@@ -376,7 +376,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
       children: [
         _heading('When do you buy $_firstName presents?'),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Tick every occasion you get them something for.',
           style: TextStyle(color: muted),
         ),
@@ -413,7 +413,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.auto_awesome_outlined, color: accent),
+                Icon(Icons.auto_awesome_outlined, color: accent),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -440,7 +440,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
         Text(
           'We’ll nudge you when it’s been a while, and show $_firstName on '
           'People and Home.',
-          style: const TextStyle(color: muted),
+          style: TextStyle(color: muted),
         ),
         const SizedBox(height: 16),
         SettingsGroup(
@@ -473,7 +473,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
             ],
           ),
           const SettingsLabel('What counts as keeping in touch?'),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
             child: Text(
               'A quick message can count, or only seeing them in person.',

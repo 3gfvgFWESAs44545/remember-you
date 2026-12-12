@@ -27,7 +27,7 @@ class ListFilterButton<T> extends StatelessWidget {
         offset: const Offset(0, 4),
         padding: EdgeInsets.zero,
         color: porcelain,
-        shape: const RoundedRectangleBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(16)),
           side: BorderSide(color: rule),
         ),

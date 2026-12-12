@@ -672,7 +672,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                         total == 0
                             ? 'No tasks added yet'
                             : occasionRemainingLabel(left),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: muted,
                           fontWeight: FontWeight.w600,
                         ),
@@ -691,7 +691,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                 ),
                 if (_tasksOpen) ...[
                   if (tasks.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Text(
                         'Tap + to add a task to this plan.',
@@ -732,7 +732,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                 ),
                 if (_giftsOpen) ...[
                   if (currentGifts.isEmpty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
                       child: Text(
                         'Tap + to add a gift idea.',
@@ -746,7 +746,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                         padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
                         child: Text(
                           person,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
                             color: muted,
                           ),
@@ -770,9 +770,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                   child: ListTile(
                     title: Text(
                       notes.isEmpty ? 'Add notes' : notes,
-                      style: notes.isEmpty
-                          ? const TextStyle(color: muted)
-                          : null,
+                      style: notes.isEmpty ? TextStyle(color: muted) : null,
                     ),
                     trailing: Icon(
                       notes.isEmpty ? Icons.add_rounded : Icons.edit_outlined,
@@ -865,7 +863,7 @@ class _SectionHeader extends StatelessWidget {
             Text(title, style: pageHeading.copyWith(fontSize: 22)),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(summary, style: const TextStyle(color: muted)),
+              child: Text(summary, style: TextStyle(color: muted)),
             ),
             Icon(
               open ? Icons.expand_less_rounded : Icons.expand_more_rounded,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../app/ry_icons.dart';
 
 enum OccasionArt {
@@ -21,12 +22,16 @@ enum OccasionArt {
   ),
   thanksgiving(Icons.eco_rounded, Color(0xff793c28), 'thanksgiving'),
   boxingDay(Icons.redeem_rounded, Color(0xff465d6d), 'boxing-day'),
-  custom(Icons.event_outlined, plum);
+  custom(Icons.event_outlined, null);
 
-  const OccasionArt(this.icon, this.color, [this.imageName]);
+  const OccasionArt(this.icon, this._color, [this.imageName]);
 
   final IconData icon;
-  final Color color;
+  final Color? _color;
+  Color get color => switch (_color) {
+    final colour? => inkFor(colour),
+    null => accent,
+  };
   final String? imageName;
 
   /// The icon for this occasion in the notebook icon set.

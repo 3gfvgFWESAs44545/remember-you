@@ -1,36 +1,82 @@
 import 'package:flutter/material.dart';
 
 import 'app_look.dart';
+import 'palette.dart';
 import 'ry_icons.dart';
 
-// Notebook palette: warm paper ground, ink text, one accent and a colour per area.
-const ink = Color(0xff1e2433);
-const muted = Color(0xff596074);
-const paper = Color(0xfff7f5f0);
-const porcelain = Color(0xffffffff);
-const rule = Color(0xffe7e3da);
-const track = Color(0xffefece4);
-const warmWhite = Color(0xffffffff);
-const accent = Color(0xff2f4bb8);
-const accentSoft = Color(0xffe3e8fa);
-const highlight = Color(0xffcfd9ff);
-const sage = accent;
-const softSage = accentSoft;
-const pine = Color(0xff21786a);
-const coral = Color(0xffc4553c);
-const plum = accent;
+// Notebook palette: warm paper ground, ink text, one accent and a colour per
+// area. These read the palette in use, so they follow Settings → Theme.
+Color get ink => palette.ink;
+Color get muted => palette.muted;
+Color get paper => palette.paper;
+Color get porcelain => palette.card;
+Color get rule => palette.rule;
+Color get track => palette.track;
 
-/// Each area of the notebook has its own ink and wash.
+/// Text and icons on the accent colour.
+Color get warmWhite => palette.onAccent;
+Color get accent => palette.accent;
+Color get accentSoft => palette.accentSoft;
+Color get highlight => palette.highlight;
+Color get sage => accent;
+Color get softSage => accentSoft;
+Color get pine =>
+    palette.dark ? const Color(0xff6fd3c0) : const Color(0xff21786a);
+Color get coral =>
+    palette.dark ? const Color(0xffff9e87) : const Color(0xffc4553c);
+Color get plum => accent;
+
+/// Each area of the notebook has its own ink and wash. Birthdays stay pink
+/// and occasions stay coral whatever the accent, so they can be told apart.
 enum AreaColour {
-  occasions(Color(0xffc4553c), Color(0xfffbe4dc)),
-  birthdays(Color(0xffc23e6c), Color(0xfffadde8)),
-  lists(Color(0xff21786a), Color(0xffd8efe9)),
-  admin(Color(0xff8a6512), Color(0xfff6eacb)),
-  ink(Color(0xff2f4bb8), Color(0xffe3e8fa));
+  occasions(
+    Color(0xffc4553c),
+    Color(0xfffbe4dc),
+    Color(0xffff9e87),
+    Color(0xff3e2621),
+  ),
+  birthdays(
+    Color(0xffc23e6c),
+    Color(0xfffadde8),
+    Color(0xffff8db6),
+    Color(0xff3e1f2d),
+  ),
+  lists(
+    Color(0xff21786a),
+    Color(0xffd8efe9),
+    Color(0xff6fd3c0),
+    Color(0xff173731),
+  ),
+  admin(
+    Color(0xff8a6512),
+    Color(0xfff6eacb),
+    Color(0xffe8c46a),
+    Color(0xff3a3019),
+  ),
+  ink(
+    Color(0xff2f4bb8),
+    Color(0xffe3e8fa),
+    Color(0xff9db0ff),
+    Color(0xff252d52),
+  );
 
-  const AreaColour(this.foreground, this.background);
-  final Color foreground;
-  final Color background;
+  const AreaColour(
+    this._foreground,
+    this._background,
+    this._darkForeground,
+    this._darkBackground,
+  );
+  final Color _foreground;
+  final Color _background;
+  final Color _darkForeground;
+  final Color _darkBackground;
+
+  Color get foreground => palette.dark ? _darkForeground : _foreground;
+  Color get background {
+    if (!palette.dark) return _background;
+    if (!palette.black) return _darkBackground;
+    return Color.lerp(_darkBackground, const Color(0xff000000), .3)!;
+  }
 }
 
 const appFont = 'Plus Jakarta Sans';
@@ -43,10 +89,10 @@ const pageHeading = TextStyle(
   letterSpacing: -0.8,
   height: 1.1,
 );
-const blushWash = LinearGradient(colors: [paper, paper]);
+LinearGradient get blushWash => LinearGradient(colors: [paper, paper]);
 
 const _fieldRadius = BorderRadius.all(Radius.circular(12));
-const _fieldBorder = OutlineInputBorder(
+OutlineInputBorder get _fieldBorder => OutlineInputBorder(
   borderRadius: _fieldRadius,
   borderSide: BorderSide(color: rule),
 );
@@ -71,23 +117,39 @@ class LandscapeBackdrop extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(color: paper, child: child);
 }
 
+/// The theme for a light page in one accent. Also makes that palette the
+/// one in use, so the colour names above match the theme.
 ThemeData rememberYouTheme([AccentColour choice = AccentColour.ink]) {
-  final accent = choice.colour;
-  final accentSoft = choice.soft;
+  palette = buildPalette(dark: false, accent: choice);
+  return rememberYouThemeFor(palette);
+}
+
+/// The theme for any palette: light, dark, black or wallpaper colours.
+ThemeData rememberYouThemeFor(Palette p) {
+  final accent = p.accent;
+  final accentSoft = p.accentSoft;
   final colors = ColorScheme.fromSeed(
     seedColor: accent,
+    brightness: p.dark ? Brightness.dark : Brightness.light,
     primary: accent,
-    onPrimary: warmWhite,
+    onPrimary: p.onAccent,
     primaryContainer: accentSoft,
-    onPrimaryContainer: ink,
+    onPrimaryContainer: p.ink,
     secondaryContainer: accentSoft,
-    onSecondaryContainer: ink,
-    surface: porcelain,
-    onSurface: ink,
-    onSurfaceVariant: muted,
-    outline: const Color(0xffa3a8b5),
-    outlineVariant: rule,
-    tertiaryContainer: choice.highlight,
+    onSecondaryContainer: p.ink,
+    surface: p.card,
+    onSurface: p.ink,
+    onSurfaceVariant: p.muted,
+    outline: p.outline,
+    outlineVariant: p.rule,
+    tertiaryContainer: p.highlight,
+    surfaceContainerLowest: p.paper,
+    surfaceContainerLow: p.card,
+    surfaceContainer: p.card,
+    surfaceContainerHigh: p.card,
+    surfaceContainerHighest: p.track,
+    inverseSurface: p.ink,
+    onInverseSurface: p.paper,
   );
   const buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(14)),
@@ -98,12 +160,13 @@ ThemeData rememberYouTheme([AccentColour choice = AccentColour.ink]) {
     fontWeight: FontWeight.w700,
   );
   return ThemeData(
+    brightness: p.dark ? Brightness.dark : Brightness.light,
     fontFamily: appFont,
     colorScheme: colors,
     scaffoldBackgroundColor: paper,
     dividerColor: rule,
-    dividerTheme: const DividerThemeData(color: rule, space: 1, thickness: 1),
-    appBarTheme: const AppBarTheme(
+    dividerTheme: DividerThemeData(color: rule, space: 1, thickness: 1),
+    appBarTheme: AppBarTheme(
       backgroundColor: paper,
       foregroundColor: ink,
       surfaceTintColor: Colors.transparent,
@@ -116,7 +179,7 @@ ThemeData rememberYouTheme([AccentColour choice = AccentColour.ink]) {
         fontWeight: FontWeight.w700,
       ),
     ),
-    cardTheme: const CardThemeData(
+    cardTheme: CardThemeData(
       color: porcelain,
       elevation: 0,
       surfaceTintColor: Colors.transparent,
@@ -125,7 +188,7 @@ ThemeData rememberYouTheme([AccentColour choice = AccentColour.ink]) {
         borderRadius: BorderRadius.all(Radius.circular(18)),
       ),
     ),
-    listTileTheme: const ListTileThemeData(
+    listTileTheme: ListTileThemeData(
       titleTextStyle: TextStyle(
         fontFamily: appFont,
         color: ink,
@@ -151,7 +214,7 @@ ThemeData rememberYouTheme([AccentColour choice = AccentColour.ink]) {
         foregroundColor: ink,
         minimumSize: const Size(64, 46),
         shape: buttonShape,
-        side: const BorderSide(color: rule, width: 1.5),
+        side: BorderSide(color: rule, width: 1.5),
         textStyle: buttonText,
       ),
     ),
@@ -165,30 +228,31 @@ ThemeData rememberYouTheme([AccentColour choice = AccentColour.ink]) {
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       thumbColor: WidgetStateProperty.all(porcelain),
       trackColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? accent
-            : const Color(0xffd6d2c8),
+        (states) =>
+            states.contains(WidgetState.selected) ? accent : p.switchOff,
       ),
     ),
     checkboxTheme: CheckboxThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-      side: const BorderSide(color: Color(0xffa3a8b5), width: 2),
+      side: BorderSide(color: p.outline, width: 2),
     ),
-    snackBarTheme: const SnackBarThemeData(
+    snackBarTheme: SnackBarThemeData(
       backgroundColor: ink,
+      contentTextStyle: TextStyle(fontFamily: appFont, color: paper),
+      actionTextColor: p.dark ? p.onAccent : p.highlight,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(14)),
       ),
     ),
-    dialogTheme: const DialogThemeData(
+    dialogTheme: DialogThemeData(
       backgroundColor: porcelain,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(22)),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: paper,
       surfaceTintColor: Colors.transparent,
     ),
@@ -211,7 +275,7 @@ ThemeData rememberYouTheme([AccentColour choice = AccentColour.ink]) {
         borderSide: BorderSide(color: accent, width: 1.6),
       ),
       floatingLabelStyle: TextStyle(color: accent, fontWeight: FontWeight.w600),
-      hintStyle: const TextStyle(color: muted),
+      hintStyle: TextStyle(color: muted),
     ),
   );
 }
@@ -280,7 +344,7 @@ class PageHeader extends StatelessWidget {
             if (subtitle.isNotEmpty)
               Text(
                 subtitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: muted,
@@ -317,7 +381,7 @@ class CircleIconButton extends StatelessWidget {
       backgroundColor: porcelain,
       foregroundColor: ink,
       fixedSize: const Size.square(44),
-      side: const BorderSide(color: rule),
+      side: BorderSide(color: rule),
     ),
     icon: Icon(icon, size: 20),
   );
@@ -359,7 +423,7 @@ class SettingsLabel extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
     child: Text(
       text.toUpperCase(),
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w700,
         letterSpacing: 1.2,
@@ -460,18 +524,21 @@ class FeatureBanner extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.icon,
-    this.background = plum,
-    this.foreground = warmWhite,
+    Color? background,
+    Color? foreground,
     this.footer,
     this.artColor,
     this.leading,
-  });
+  }) : _background = background,
+       _foreground = foreground;
 
   final String title;
   final String subtitle;
   final IconData icon;
-  final Color background;
-  final Color foreground;
+  final Color? _background;
+  final Color? _foreground;
+  Color get background => _background ?? plum;
+  Color get foreground => _foreground ?? warmWhite;
   final Color? artColor;
   final Widget? footer;
 

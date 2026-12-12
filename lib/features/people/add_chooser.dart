@@ -41,7 +41,7 @@ Future<String?> showAddChooser(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'For $forName',
-                style: const TextStyle(color: muted, fontSize: 15),
+                style: TextStyle(color: muted, fontSize: 15),
               ),
             ),
           if (others.isNotEmpty) ...[
@@ -128,7 +128,7 @@ class _BigChoice extends StatelessWidget {
       color: porcelain,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: rule),
+        side: BorderSide(color: rule),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -148,7 +148,7 @@ class _BigChoice extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(hint, style: const TextStyle(color: muted)),
+              Text(hint, style: TextStyle(color: muted)),
             ],
           ),
         ),
@@ -170,7 +170,8 @@ class _PrimaryChoice extends StatelessWidget {
     excludeSemantics: true,
     onTap: onTap,
     child: Material(
-      color: pine,
+      // Deep green in every theme, so the white label stays readable.
+      color: const Color(0xff21786a),
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

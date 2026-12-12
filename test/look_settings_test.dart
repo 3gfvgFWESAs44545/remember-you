@@ -42,6 +42,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('APP ICON'), findsOneWidget);
+    expect(find.text('Light · Ink blue'), findsOneWidget);
     expect(find.bySemanticsLabel('Highlighter app icon'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Washi green app icon'));
@@ -49,13 +50,15 @@ void main() {
     expect(changes, [AppIconColour.washi]);
     expect(find.text('Your icon will update in a moment.'), findsOneWidget);
 
+    await tester.tap(find.byKey(const ValueKey('open-theme')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Match the app icon'));
     await tester.pumpAndSettle();
     final saved = await tester.runAsync(() => loadAppLook(database));
     expect(saved!.icon, AppIconColour.washi);
     expect(saved.matchIcon, isTrue);
     expect(
-      Theme.of(tester.element(find.text('Look'))).colorScheme.primary,
+      Theme.of(tester.element(find.text('Theme').first)).colorScheme.primary,
       AccentColour.washi.colour,
     );
   });

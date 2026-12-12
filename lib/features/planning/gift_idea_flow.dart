@@ -176,7 +176,7 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
       selected: selected,
       leading: leading,
       title: Text(label),
-      trailing: selected ? const Icon(Icons.check_rounded, color: coral) : null,
+      trailing: selected ? Icon(Icons.check_rounded, color: coral) : null,
       onTap: onTap,
     ),
   );
@@ -291,7 +291,7 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
           ],
         ),
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: blushWash),
+          decoration: BoxDecoration(gradient: blushWash),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
