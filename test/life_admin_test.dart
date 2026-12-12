@@ -69,11 +69,22 @@ void main() {
         'date': dateValue(DateUtils.addDaysToDate(today, 3)),
         'recurrence': 'Yearly',
       });
+      // Something sooner takes the Next up card, so the MOT gets a heads up.
+      await database.saveRecord(RecordKind.occasions, {
+        'title': 'Lunch with Sam',
+        'date': dateValue(DateUtils.addDaysToDate(today, 1)),
+        'recurrence': 'One-off',
+      });
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    expect(find.text('Heads up: MOT is due in 3 days'), findsOneWidget);
-    expect(find.text('Next step: Book the MOT'), findsOneWidget);
+    expect(
+      find.text(
+        'Heads up: MOT is due in 3 days. Next: Book the MOT.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
 
     await tester.runAsync(
       () => database.writeSetting(lifeAdminOnHomeKey, 'no'),
@@ -84,7 +95,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Heads up'), findsNothing);
+    expect(find.textContaining('Heads up', findRichText: true), findsNothing);
     expect(find.text('MOT'), findsNothing);
   });
 }

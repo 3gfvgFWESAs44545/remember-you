@@ -399,12 +399,8 @@ void main() {
       position.jumpTo(position.maxScrollExtent);
       await tester.pumpAndSettle();
     }
-    final lastCard = find.ancestor(
-      of: find.text('Plan 5'),
-      matching: find.byType(Card),
-    );
     expect(
-      tester.getBottomRight(lastCard).dy,
+      tester.getBottomRight(find.text('Plan 5')).dy,
       lessThan(tester.getTopLeft(dock).dy),
     );
   });

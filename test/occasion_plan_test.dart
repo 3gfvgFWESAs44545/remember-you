@@ -271,8 +271,8 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 2 gifts purchased'), findsOneWidget);
-    expect(find.text('2 things left to do'), findsOneWidget);
+    expect(find.text('1 of 2 gifts bought'), findsOneWidget);
+    expect(find.text('1 of 3 ticked off'), findsOneWidget);
     expect(
       tester
           .widget<LinearProgressIndicator>(
@@ -295,8 +295,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('1 of 2 gifts purchased'), findsOneWidget);
-    expect(find.text('1 thing left to do'), findsOneWidget);
+    expect(find.text('1 of 2 gifts bought'), findsOneWidget);
+    expect(find.text('2 of 3 ticked off'), findsOneWidget);
     expect(
       tester
           .widget<LinearProgressIndicator>(
@@ -356,9 +356,9 @@ void main() {
       expect(find.text('Our Anniversary'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('A later occasion'), 220);
       expect(find.text('A later occasion'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text("Emma's birthday"), -220);
+      await tester.scrollUntilVisible(find.textContaining('Emma turns'), -220);
       await tester.pumpAndSettle();
-      await tester.tap(find.text("Emma's birthday"));
+      await tester.tap(find.textContaining('Emma turns'));
       await tester.pumpAndSettle();
       expect(find.text('Birthday plan'), findsOneWidget);
       expect(find.text('Tasks'), findsWidgets);
@@ -407,8 +407,8 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
       }
-      expect(find.textContaining('1 of 1 gift purchased'), findsOneWidget);
-      expect(find.text('1 thing left to do'), findsOneWidget);
+      expect(find.text('Gift bought'), findsOneWidget);
+      expect(find.text('1 of 2 ticked off'), findsOneWidget);
     },
   );
 
@@ -573,7 +573,7 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("Avery's birthday"));
+    await tester.tap(find.textContaining('Avery turns'));
     await tester.pumpAndSettle();
     final starter = find.text('Add birthday starter checklist');
     await tester.tap(starter);

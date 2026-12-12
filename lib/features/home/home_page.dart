@@ -10,6 +10,8 @@ import '../lists/task_editor_page.dart';
 import '../people/add_chooser.dart';
 import '../people/people_gifts.dart';
 import '../people/people_page.dart';
+import '../people/person_setup_page.dart' show unknownBirthYear;
+import '../planning/birthday_settings_page.dart' show birthdaysShowAgeKey;
 
 import '../../app/design.dart';
 import '../../data/extra_tools.dart';
@@ -192,8 +194,13 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
+/// What's left on the lists Home can show: shopping still to get, and tasks
+/// not ticked off, with how many are due today or earlier.
+typedef _ListsToDo = ({int? shopping, int? tasks, int tasksDue});
+
 class _HomePageState extends State<HomePage> {
   late var _upcoming = _loadUpcoming();
+  _ListsToDo _listsToDo = (shopping: null, tasks: null, tasksDue: 0);
   late final _notifications = ReminderNotifications(
     widget.database,
     settingsDatabase: widget.notificationSettingsDatabase,
@@ -332,6 +339,33 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<_ListsToDo> _loadListsToDo(DateTime today) async {
+    try {
+      final enabled = await widget.database.readEnabledLists();
+      int? shopping;
+      if (enabled.contains(AppList.shopping)) {
+        shopping = (await widget.database.loadItems())
+            .where((item) => !item.checked)
+            .length;
+      }
+      int? tasks;
+      var due = 0;
+      if (enabled.contains(AppList.tasks)) {
+        final open = (await widget.database.loadRecords(
+          RecordKind.tasks,
+        )).where((task) => task.fields['complete'] != 'yes').toList();
+        tasks = open.length;
+        due = open.where((task) {
+          final date = DateTime.tryParse(task.fields['date'] ?? '');
+          return date != null && !DateUtils.dateOnly(date).isAfter(today);
+        }).length;
+      }
+      return (shopping: shopping, tasks: tasks, tasksDue: due);
+    } catch (_) {
+      return (shopping: null, tasks: null, tasksDue: 0);
+    }
+  }
+
   Future<List<_Upcoming>> _loadUpcoming() async {
     final records = await Future.wait([
       widget.database.loadRecords(RecordKind.occasions),
@@ -346,16 +380,22 @@ class _HomePageState extends State<HomePage> {
           AppList.lifeAdmin,
         ) &&
         await widget.database.readSetting(lifeAdminOnHomeKey) != 'no';
+    _listsToDo = await _loadListsToDo(today);
+    final showAges =
+        await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
     for (final person in records[2]) {
       final due = birthdayPlanDate(person, today);
       if (due == null) continue;
+      final born = DateTime.tryParse(person.fields['date'] ?? '')?.year;
       final gifts = records[3].where(
         (gift) => plannedBirthdayGiftYear(gift, person.id) == due.year,
       );
       upcoming.add((
         area: Area.people,
         recordId: person.id,
-        title: "${person.fields['title']}'s birthday",
+        title: showAges && born != null && born > unknownBirthYear
+            ? '${person.fields['title']} turns ${due.year - born}'
+            : "${person.fields['title']}'s birthday",
         due: due,
         art: OccasionArt.birthday,
         progress: occasionProgress(
@@ -862,97 +902,336 @@ class _HomePageState extends State<HomePage> {
     await _showModes(context, open: widget.onOpenHousehold);
   }
 
-  Widget _upcomingCard(_Upcoming item) {
+  static int _daysUntil(DateTime due) {
     final today = DateUtils.dateOnly(DateTime.now());
-    final days = DateTime.utc(
-      item.due.year,
-      item.due.month,
-      item.due.day,
+    return DateTime.utc(
+      due.year,
+      due.month,
+      due.day,
     ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
-    final timing = switch (days) {
-      < 0 => '${-days} ${days == -1 ? 'day' : 'days'} overdue',
-      0 => 'Today',
-      1 => 'Tomorrow',
-      _ => '$days days to go',
+  }
+
+  static String _kindLabel(_Upcoming item) => switch (item.area) {
+    Area.people => 'Birthday',
+    Area.admin => 'Life Admin',
+    _ => 'Occasion',
+  };
+
+  static String? _tickedOff(OccasionProgress? progress) =>
+      progress == null || progress.total == 0
+      ? null
+      : '${progress.total - progress.left} of ${progress.total} ticked off';
+
+  static String? _giftStatus(OccasionProgress? progress) {
+    if (progress == null || progress.gifts == 0) return null;
+    if (progress.bought == progress.gifts) {
+      return progress.gifts == 1 ? 'Gift bought' : 'All gifts bought';
+    }
+    if (progress.gifts == 1) return 'Gift not bought yet';
+    return '${progress.bought} of ${progress.gifts} gifts bought';
+  }
+
+  Widget _artFor(_Upcoming item, double size) => item.area == Area.admin
+      ? LifeAdminArtwork(title: item.title, size: size)
+      : OccasionArtwork(art: item.art, size: size);
+
+  /// Adds a gift idea straight onto a birthday or occasion plan.
+  Future<void> _addGiftTo(_Upcoming item) async {
+    unawaited(_open(item.area, recordId: item.recordId));
+    // Let the plan open and offer its own gift button.
+    await WidgetsBinding.instance.endOfFrame;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await QuickAdd.current?.onGift?.call();
+  }
+
+  /// The big card at the top: the next thing to plan for.
+  Widget _nextUpCard(_Upcoming item) {
+    final days = _daysUntil(item.due);
+    final when = switch (days) {
+      < 0 => '${-days} ${days == -1 ? 'DAY' : 'DAYS'} OVERDUE',
+      0 => 'TODAY',
+      1 => 'TOMORROW',
+      _ => 'IN $days DAYS',
     };
-    final art = item.art;
+    final colour = switch (item.area) {
+      Area.admin => AreaColour.admin,
+      Area.occasions => AreaColour.occasions,
+      _ => AreaColour.birthdays,
+    };
     final progress = item.progress;
-    final hasProgress = progress != null && progress.total > 0;
-    final remaining = hasProgress
-        ? progress.left == 0
-              ? 'All caught up'
-              : occasionRemainingLabel(progress.left)
-        : null;
-    final giftCount = progress != null && progress.gifts > 0
-        ? '${progress.bought} of ${progress.gifts} ${progress.gifts == 1 ? 'gift' : 'gifts'}'
+    final ticked = _tickedOff(progress);
+    final gifts = _giftStatus(progress);
+    final name = item.area == Area.people
+        ? item.title
+              .replaceFirst(RegExp(r"( turns \d+|'s birthday)$"), '')
+              .split(' ')
+              .first
         : null;
     final open = _syncing
         ? null
         : () => _open(item.area, recordId: item.recordId);
-    final isAdmin = item.area == Area.admin;
-    final summary = <String>[
-      if (isAdmin && item.nextStep != null) 'Next: ${item.nextStep}',
-      if (!isAdmin && giftCount != null) '$giftCount purchased',
-      if (!isAdmin && remaining != null) remaining,
-    ];
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+    return Container(
+      key: const ValueKey('home-next-up'),
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: porcelain,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: rule),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0f1e2433),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: open,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
-          child: Row(
-            children: [
-              isAdmin
-                  ? LifeAdminArtwork(title: item.title, size: 44)
-                  : OccasionArtwork(art: art, size: 44),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: open,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      item.title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                    _artFor(item, 52),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'NEXT UP · $when',
+                            style: TextStyle(
+                              color: days < 0 ? coral : colour.foreground,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.title,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              height: 1.15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      timing,
-                      style: TextStyle(
-                        color: days < 0 ? coral : muted,
-                        fontWeight: days <= 1
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                  ],
+                ),
+                if (item.area == Area.admin && item.nextStep != null) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    'Next: ${item.nextStep}',
+                    style: const TextStyle(color: muted),
+                  ),
+                ],
+                if (ticked != null) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          ticked,
+                          style: const TextStyle(color: muted),
+                        ),
                       ),
-                    ),
-                    for (final line in summary) ...[
-                      const SizedBox(height: 2),
-                      Text(line, style: const TextStyle(color: pine)),
+                      if (gifts != null)
+                        Text(gifts, style: const TextStyle(color: muted)),
                     ],
-                    if (hasProgress) ...[
-                      const SizedBox(height: 8),
-                      LinearProgressIndicator(
-                        value: progress.completedFraction,
-                        semanticsLabel:
-                            'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
-                        borderRadius: BorderRadius.circular(8),
-                        minHeight: 6,
-                        backgroundColor: track,
-                        color: pine,
+                  ),
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(
+                    value: progress!.completedFraction,
+                    semanticsLabel:
+                        'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
+                    borderRadius: BorderRadius.circular(8),
+                    minHeight: 7,
+                    backgroundColor: track,
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 6,
+                      child: FilledButton(
+                        onPressed: open,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: FittedBox(
+                          child: Text(
+                            name != null
+                                ? 'Open $name’s page'
+                                : item.area == Area.admin
+                                ? 'What to do now'
+                                : 'Open plan',
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (item.area != Area.admin) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 5,
+                        child: OutlinedButton(
+                          onPressed: _syncing ? null : () => _addGiftTo(item),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(50),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            foregroundColor: ink,
+                            side: const BorderSide(color: rule, width: 1.5),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: const FittedBox(child: Text('Add gift idea')),
+                        ),
                       ),
                     ],
                   ],
                 ),
-              ),
-              const Icon(Icons.chevron_right_rounded),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  /// One row under Coming up: a date block, what it is, and its icon.
+  Widget _comingUpRow(_Upcoming item) {
+    final days = _daysUntil(item.due);
+    const weekdays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    final weekday = weekdays[item.due.weekday - 1];
+    final progress = item.progress;
+    final detail = [
+      if (days < 0)
+        '${-days} ${days == -1 ? 'day' : 'days'} overdue'
+      else
+        _kindLabel(item),
+      if (item.area == Area.admin && item.nextStep != null)
+        'Next: ${item.nextStep}'
+      else if (_tickedOff(progress) case final ticked?)
+        ticked,
+    ].join(' · ');
+    return InkWell(
+      onTap: _syncing ? null : () => _open(item.area, recordId: item.recordId),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 46,
+              child: Column(
+                children: [
+                  Text(
+                    weekday,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: muted,
+                    ),
+                  ),
+                  Text(
+                    '${item.due.day}',
+                    style: TextStyle(
+                      fontSize: 24,
+                      height: 1.1,
+                      fontWeight: FontWeight.w800,
+                      color: days < 0 ? coral : ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: days < 0 ? coral : muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            _artFor(item, 36),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Shopping and Tasks, shown only when there's something on them to do.
+  Widget? _yourLists() {
+    final lists = _listsToDo;
+    final cards = [
+      if (lists.shopping case final count? when count > 0)
+        _ListCard(
+          key: const ValueKey('home-list-shopping'),
+          icon: Icons.shopping_basket_outlined,
+          colour: AreaColour.lists,
+          title: 'Shopping',
+          detail: '$count to get',
+          onTap: _syncing ? null : () => _open(Area.shopping),
+        ),
+      if (lists.tasks case final count? when count > 0)
+        _ListCard(
+          key: const ValueKey('home-list-tasks'),
+          icon: Icons.checklist_rounded,
+          colour: AreaColour.ink,
+          title: 'Tasks',
+          detail: lists.tasksDue > 0
+              ? '${lists.tasksDue} due today'
+              : '$count to do',
+          onTap: _syncing ? null : () => _open(Area.tasks),
+        ),
+    ];
+    if (cards.isEmpty) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _HomeHeading(
+          'Your lists',
+          action: 'All lists',
+          onAction: _syncing ? null : () => _open(Area.more),
+        ),
+        Row(
+          children: [
+            for (final (index, card) in cards.indexed) ...[
+              if (index > 0) const SizedBox(width: 10),
+              Expanded(child: card),
+            ],
+          ],
+        ),
+      ],
     );
   }
 
@@ -1018,7 +1297,7 @@ class _HomePageState extends State<HomePage> {
                       )
                     else if (upcoming == null)
                       const LinearProgressIndicator()
-                    else
+                    else ...[
                       Card(
                         child: ListTile(
                           leading: const Icon(
@@ -1035,29 +1314,61 @@ class _HomePageState extends State<HomePage> {
                               : () => _open(Area.occasions, add: true),
                         ),
                       ),
+                      ?_yourLists(),
+                    ],
                   ],
                 );
               }
               final today = DateUtils.dateOnly(DateTime.now());
-              final rows = <Widget>[];
-              String? section;
-              for (final item in upcoming) {
-                final next = homeSectionFor(item.due, today);
-                if (next != section) {
-                  section = next;
-                  rows.add(_SectionDivider(next));
-                }
-                rows.add(_upcomingCard(item));
+              final nextUp = upcoming.first;
+              final rest = upcoming.skip(1).toList();
+              final headsUp = _headsUp(upcoming, except: nextUp);
+              final lists = _yourLists();
+              final rows = <Widget>[
+                header,
+                _nextUpCard(nextUp),
+                ?headsUp,
+                // Lists with things to do sit above the dates, so they're in view
+                // without scrolling past every birthday.
+                ?lists,
+                if (rest.isNotEmpty) const _HomeHeading('Coming up'),
+              ];
+              // Grouped by Up next, Next week, Next month and so on.
+              final sections = <String, List<_Upcoming>>{};
+              for (final item in rest) {
+                sections
+                    .putIfAbsent(homeSectionFor(item.due, today), () => [])
+                    .add(item);
+              }
+              for (final MapEntry(key: label, value: items)
+                  in sections.entries) {
+                rows
+                  ..add(_SectionDivider(label))
+                  ..add(
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 4),
+                      decoration: BoxDecoration(
+                        color: porcelain,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: rule),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (final (index, item) in items.indexed) ...[
+                            if (index > 0)
+                              const Divider(height: 1, color: rule),
+                            _comingUpRow(item),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
               }
               return ListView.builder(
                 padding: padding,
-                itemCount: rows.length + 1,
-                itemBuilder: (context, index) => index == 0
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [header, ?_headsUp(upcoming)],
-                      )
-                    : rows[index - 1],
+                itemCount: rows.length,
+                itemBuilder: (context, index) => rows[index],
               );
             },
           ),
@@ -1067,19 +1378,15 @@ class _HomePageState extends State<HomePage> {
   );
 
   /// Warns about the nearest Life Admin item and says what to do about it.
-  Widget? _headsUp(List<_Upcoming> upcoming) {
+  Widget? _headsUp(List<_Upcoming> upcoming, {_Upcoming? except}) {
     final today = DateUtils.dateOnly(DateTime.now());
     final soon = DateTime(today.year, today.month, today.day + 14);
     final item = upcoming
         .where((item) => item.area == Area.admin && !item.due.isAfter(soon))
         .firstOrNull;
-    if (item == null) return null;
+    if (item == null || item == except) return null;
     final overdue = item.due.isBefore(today);
-    final days = DateTime.utc(
-      item.due.year,
-      item.due.month,
-      item.due.day,
-    ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+    final days = _daysUntil(item.due);
     final when = overdue
         ? 'is overdue'
         : switch (days) {
@@ -1087,12 +1394,14 @@ class _HomePageState extends State<HomePage> {
             1 => 'is due tomorrow',
             _ => 'is due in $days days',
           };
+    const tint = Color(0xff8a2f1c);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Material(
-        color: overdue ? const Color(0xffFBE4DC) : const Color(0xffF6EACB),
+        color: const Color(0xffFBE4DC),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
+          key: const ValueKey('home-heads-up'),
           borderRadius: BorderRadius.circular(18),
           onTap: _syncing
               ? null
@@ -1101,25 +1410,27 @@ class _HomePageState extends State<HomePage> {
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
             child: Row(
               children: [
-                Icon(
-                  Icons.campaign_outlined,
-                  color: overdue ? coral : const Color(0xff8A6512),
-                ),
+                const Icon(Icons.notifications_none_rounded, color: tint),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Heads up: ${item.title} $when',
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      if (item.nextStep case final step?)
-                        Text('Next step: $step'),
-                    ],
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        const TextSpan(
+                          text: 'Heads up: ',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        TextSpan(
+                          text:
+                              '${item.title} $when.'
+                              '${item.nextStep == null ? '' : ' Next: ${item.nextStep}.'}',
+                        ),
+                      ],
+                    ),
+                    style: const TextStyle(color: tint, height: 1.35),
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded),
+                const Icon(Icons.chevron_right_rounded, color: tint),
               ],
             ),
           ),
@@ -1355,4 +1666,99 @@ Future<void> _showModes(
       );
     }
   }
+}
+
+/// A heading on Home, such as "Coming up", with an optional link.
+class _HomeHeading extends StatelessWidget {
+  const _HomeHeading(this.title, {this.action, this.onAction});
+
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 18, 0, 2),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+        if (action case final label?)
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(foregroundColor: muted),
+            child: Text(label),
+          ),
+      ],
+    ),
+  );
+}
+
+/// A list on Home with what's left on it, such as "Shopping · 20 to get".
+class _ListCard extends StatelessWidget {
+  const _ListCard({
+    super.key,
+    required this.icon,
+    required this.colour,
+    required this.title,
+    required this.detail,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final AreaColour colour;
+  final String title;
+  final String detail;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: porcelain,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: const BorderSide(color: rule),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            AreaTile(icon: icon, size: 42, colour: colour),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
