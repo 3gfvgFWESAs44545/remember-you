@@ -6,7 +6,7 @@
 
 An offline-first Android organiser for occasions, gifts, shopping and the things you need to remember.
 
-[**Download dev.16 for Android**](https://github.com/3gfvgFWESAs44545/remember-you/releases/tag/v0.1.0-dev.16) · [**Quick start**](docs/quick-start.md) · [**User guide**](docs/user-guide.md) · [**Household setup**](docs/household-guide.md)
+[**Download for Android**](https://github.com/3gfvgFWESAs44545/remember-you/releases/latest) · [**Quick start**](docs/quick-start.md) · [**User guide**](docs/user-guide.md) · [**Household setup**](docs/household-guide.md)
 
 </div>
 

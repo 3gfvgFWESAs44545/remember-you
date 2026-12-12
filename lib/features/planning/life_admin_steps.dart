@@ -83,10 +83,6 @@ Future<List<OccasionTask>> lifeAdminStepsFor(
   ];
 }
 
-/// The first step not done yet, for "What to do now".
-String? nextLifeAdminStep(List<OccasionTask> steps) =>
-    steps.where((step) => !step.done).firstOrNull?.title;
-
 /// Reads a cost such as "£425" or "35.50" as a number of pounds.
 double? parseCost(String? cost) {
   final match = RegExp(r'[0-9][0-9,]*(\.[0-9]+)?').firstMatch(cost ?? '');

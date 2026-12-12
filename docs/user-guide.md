@@ -143,6 +143,10 @@ Birthdays stay pink and occasions stay coral in every theme, so you can still te
 
 Dates are British by default (24 Dec 2026). Turn on **American dates** under **Dates** to put the month first (Dec 24, 2026) everywhere, including date pickers and the birthday form.
 
+## About
+
+**Settings → About** shows your app icon, the version you have installed and a short description of the app. It also lists the open-source licences.
+
 ## Back up and restore
 
 In personal mode, open **Settings → Sync & backup → Back up now**. Choose a password and save the encrypted .rybackup file somewhere you can reach from a new phone. Keep the password so you can restore it. In a browser, check Downloads if the app starts a download.
@@ -155,6 +159,6 @@ On a fresh install, choose **Get started → Restore data → Restore from a bac
 
 ## Test with sample records
 
-In a personal test workspace, open **Settings → Debug tools → Add dummy data**. The app adds fictional records to your current workspace. Use the same Debug screen to test notifications or clear a chosen section. Deleting a section removes the records in it, including any real records you entered.
+Dev builds have extra test tools. Release builds don't. In a personal test workspace on a dev build, open **Settings → Debug tools → Add dummy data**. The app adds fictional records to your current workspace. Use the same Debug screen to test notifications or clear a chosen section. Deleting a section removes the records in it, including any real records you entered.
 
 If an alert goes missing, check Android’s notification permission, the item’s date and whether the plan is already complete. For a missing shared record, check both phones are using the same private household and sync them in order.

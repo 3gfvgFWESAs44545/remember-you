@@ -303,8 +303,8 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: DecoratedBox(
-      decoration: BoxDecoration(gradient: blushWash),
+    body: ColoredBox(
+      color: paper,
       child: SafeArea(
         bottom: false,
         child: SizedBox.expand(
@@ -355,7 +355,6 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                             : pending.isEmpty
                             ? 'All caught up'
                             : '${pending.length} to try',
-                        art: SectionArtwork.recommendations,
                         actions: [if (records.isNotEmpty) _categoryPicker()],
                       ),
                       const SizedBox(height: 12),

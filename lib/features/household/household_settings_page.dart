@@ -49,11 +49,7 @@ class HouseholdSettingsPage extends StatelessWidget {
                     36 + MediaQuery.paddingOf(context).bottom,
                   ),
                   children: [
-                    SectionBanner(
-                      title: 'Our Household',
-                      subtitle: repository,
-                      art: SectionArtwork.household,
-                    ),
+                    SectionBanner(title: 'Our Household', subtitle: repository),
                     const SizedBox(height: 12),
                     Card(
                       margin: EdgeInsets.zero,
@@ -144,9 +140,9 @@ class HouseholdSettingsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     ListTile(
-                      leading: Icon(Icons.lock_outline_rounded, color: plum),
+                      leading: Icon(Icons.lock_outline_rounded, color: accent),
                       title: Text('Private surprises stay on this device.'),
-                      titleTextStyle: TextStyle(color: plum, fontSize: 14),
+                      titleTextStyle: TextStyle(color: accent, fontSize: 14),
                     ),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -178,7 +174,7 @@ class _HouseholdIcon extends StatelessWidget {
   Widget build(BuildContext context) => CircleAvatar(
     radius: 19,
     backgroundColor: washFor(const Color(0xfff1e4f5)),
-    foregroundColor: plum,
+    foregroundColor: accent,
     child: Icon(icon, size: 20),
   );
 }

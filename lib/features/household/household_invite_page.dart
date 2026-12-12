@@ -81,7 +81,7 @@ class HouseholdInvitePage extends StatelessWidget {
                 CircleAvatar(
                   radius: 37,
                   backgroundColor: washFor(const Color(0xfff0e0f6)),
-                  foregroundColor: plum,
+                  foregroundColor: accent,
                   child: Icon(Icons.person_add_alt_1_outlined, size: 38),
                 ),
                 const SizedBox(height: 14),
@@ -171,7 +171,7 @@ class HouseholdInvitePage extends StatelessWidget {
                         SelectableText(
                           repository,
                           style: TextStyle(
-                            color: plum,
+                            color: accent,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -202,10 +202,10 @@ class HouseholdInvitePage extends StatelessWidget {
                 const SizedBox(height: 14),
                 ListTile(
                   contentPadding: EdgeInsets.symmetric(horizontal: 4),
-                  leading: Icon(Icons.lock_outline_rounded, color: plum),
+                  leading: Icon(Icons.lock_outline_rounded, color: accent),
                   title: Text(
                     'Each person uses their own GitHub access token to sync.',
-                    style: TextStyle(color: plum, fontSize: 14),
+                    style: TextStyle(color: accent, fontSize: 14),
                   ),
                 ),
               ],

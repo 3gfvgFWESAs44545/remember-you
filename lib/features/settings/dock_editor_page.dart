@@ -123,7 +123,8 @@ class _DockEditorPageState extends State<DockEditorPage> {
   void _move(int from, int to) {
     setState(() {
       final moved = _order.removeAt(from);
-      var destination = to > from ? to - 1 : to;
+      // [to] already counts the moved item as gone.
+      var destination = to;
       if (moved.requiredOnDock && destination >= dockSize) {
         destination = dockSize - 1;
       }
@@ -178,7 +179,7 @@ class _DockEditorPageState extends State<DockEditorPage> {
               ),
             ),
             itemCount: _order.length,
-            onReorder: _move,
+            onReorderItem: _move,
             itemBuilder: (context, index) {
               final item = _order[index];
               return Column(
@@ -196,7 +197,7 @@ class _DockEditorPageState extends State<DockEditorPage> {
                   Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
-                      leading: Icon(item.icon, color: sage),
+                      leading: Icon(item.icon, color: accent),
                       title: Text(item.label),
                       trailing: ReorderableDragStartListener(
                         index: index,

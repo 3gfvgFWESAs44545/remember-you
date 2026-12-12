@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../settings/about_page.dart';
 import 'debug_page.dart';
 import 'home_sections.dart';
 import '../../app/ry_icons.dart';
@@ -867,7 +868,8 @@ class _HomePageState extends State<HomePage> {
         openLook: () => _pushSettings(
           LookSettingsPage(database: _notifications.settingsDatabase),
         ),
-        openDebug: _household ? null : _showDebug,
+        openAbout: () => _pushSettings(const AboutRememberYouPage()),
+        openDebug: _household || !debugToolsEnabled ? null : _showDebug,
       ),
     ),
   );

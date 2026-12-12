@@ -99,9 +99,9 @@ void main() {
       find.byType(ReorderableListView),
     );
     // Pin Gift ideas ahead of People. Lists must stay available.
-    list.onReorder!(6, 3);
+    list.onReorderItem!(6, 3);
     await tester.pumpAndSettle();
-    list.onReorder!(2, 0);
+    list.onReorderItem!(2, 0);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
