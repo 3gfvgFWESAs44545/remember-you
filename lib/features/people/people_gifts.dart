@@ -6,6 +6,7 @@ import '../planning/birthday_dates.dart';
 enum GiftOccasion {
   birthday('Birthday', 'birthday'),
   christmas('Christmas', 'christmas'),
+  easter('Easter', 'easter'),
   valentines('Valentine’s Day', 'valentines'),
   mothersDay('Mother’s Day', 'mothers-day'),
   fathersDay('Father’s Day', 'fathers-day');
@@ -23,6 +24,7 @@ enum GiftOccasion {
       null => null,
     },
     christmas => OccasionPreset.christmas.nextDate(today),
+    easter => OccasionPreset.easter.nextDate(today),
     valentines => OccasionPreset.valentines.nextDate(today),
     mothersDay => OccasionPreset.mothersDay.nextDate(today),
     fathersDay => OccasionPreset.fathersDay.nextDate(today),
@@ -32,6 +34,7 @@ enum GiftOccasion {
   /// don't know anyone's pronouns.
   String taskTitle(String name) => switch (this) {
     birthday => 'Arrange and buy a birthday gift for $name',
+    easter => 'Arrange and buy an Easter gift for $name',
     _ => 'Arrange and buy a $label gift for $name',
   };
 

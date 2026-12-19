@@ -45,6 +45,31 @@ void main() {
     },
   );
 
+  test('Easter can be ticked and gets its own gift task', () async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.initialize();
+    await database.saveRecord(RecordKind.people, {
+      'title': 'Milo',
+      'giftOccasions': 'christmas,easter',
+    });
+    expect(giftOccasionsOf({'giftOccasions': 'christmas,easter'}), {
+      GiftOccasion.christmas,
+      GiftOccasion.easter,
+    });
+    // Easter Sunday 2027 is 28 March, so 1 March is within 4 weeks.
+    expect(
+      GiftOccasion.easter.next(const {}, DateTime(2027, 1, 10)),
+      DateTime(2027, 3, 28),
+    );
+    expect(await addDueGiftTasks(database, now: DateTime(2027, 2, 27)), 0);
+    expect(await addDueGiftTasks(database, now: DateTime(2027, 3, 1)), 1);
+    final task = (await database.loadRecords(RecordKind.tasks)).single;
+    expect(task.fields['title'], 'Arrange and buy an Easter gift for Milo');
+    expect(task.fields['occasion'], 'Easter');
+    expect(task.fields['date'], '2027-03-23');
+  });
+
   testWidgets('add a person in three steps, keep in touch and log a catch-up', (
     tester,
   ) async {
