@@ -4,9 +4,11 @@ import '../household/household_code_join.dart';
 import '../household/household_code_qr.dart';
 import '../../sync/household_code.dart';
 import '../household/household_setup_guide.dart';
+import '../life_admin/life_admin_artwork.dart';
 import '../occasions/occasion_art.dart';
 
 import '../../app/app_look.dart';
+import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
@@ -14,7 +16,7 @@ import '../../data/occasion_calendar.dart';
 import '../../data/workspace_setup.dart';
 import '../../log_error.dart';
 
-enum _Step { welcome, mode, github, people, occasions, ready }
+enum _Step { welcome, mode, github, occasions, people, lifeAdmin, lists, ready }
 
 class SetupPage extends StatefulWidget {
   const SetupPage({
@@ -46,8 +48,10 @@ class _SetupPageState extends State<SetupPage> {
   final _githubRepository = TextEditingController();
   String? _repository;
   CreatedHousehold? _createdHousehold;
-  final _presets = {OccasionPreset.christmas};
+  var _region = americanDates.value ? SetupRegion.us : SetupRegion.uk;
+  late final _presets = {..._region.recommended};
   DateTime? _anniversary;
+  final _lifeAdmin = <String, DateTime>{};
   bool _saving = false;
 
   @override
@@ -104,7 +108,7 @@ class _SetupPageState extends State<SetupPage> {
     } else {
       setState(() {
         _repository = repository;
-        _step = _Step.people;
+        _step = _Step.occasions;
       });
     }
   }
@@ -130,6 +134,7 @@ class _SetupPageState extends State<SetupPage> {
         presets: Set.unmodifiable(_presets),
         anniversary: _anniversary,
         tools: allExtraTools,
+        lifeAdmin: Map.unmodifiable(_lifeAdmin),
       ),
       _repository,
       _firstSyncToken,
@@ -148,6 +153,70 @@ class _SetupPageState extends State<SetupPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not finish setup. Try again.')),
       );
+    }
+  }
+
+  void _chooseRegion(SetupRegion region) => setState(() {
+    _region = region;
+    _presets
+      ..clear()
+      ..addAll(region.recommended);
+    _lifeAdmin.removeWhere((title, _) => !region.offersLifeAdmin(title));
+  });
+
+  Future<void> _pickLifeAdminDate(String title) async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final current = _lifeAdmin[title];
+    final date = await showDatePicker(
+      context: context,
+      helpText: lifeAdminRecurrence(title) == 'One-off'
+          ? '$title: when?'
+          : '$title: next due',
+      firstDate: today,
+      lastDate: DateTime(2200, 12, 31),
+      initialDate: current ?? today,
+    );
+    if (date != null && mounted) setState(() => _lifeAdmin[title] = date);
+  }
+
+  /// Moves on from this step without keeping anything chosen on it.
+  void _skip() {
+    switch (_step) {
+      case _Step.occasions:
+        setState(() {
+          _presets.clear();
+          _anniversary = null;
+        });
+        _go(_Step.people);
+      case _Step.people:
+        setState(() {
+          _people.clear();
+          _name.clear();
+        });
+        _go(_Step.lifeAdmin);
+      case _Step.lifeAdmin:
+        setState(_lifeAdmin.clear);
+        _go(_Step.lists);
+      default:
+        break;
+    }
+  }
+
+  void _next() {
+    switch (_step) {
+      case _Step.occasions:
+        _go(_Step.people);
+      case _Step.people:
+        _addPerson();
+        _go(_Step.lifeAdmin);
+      case _Step.lifeAdmin:
+        _go(_Step.lists);
+      case _Step.lists:
+        _go(_Step.ready);
+      case _Step.ready:
+        _finish();
+      default:
+        break;
     }
   }
 
@@ -172,9 +241,11 @@ class _SetupPageState extends State<SetupPage> {
     final back = switch (_step) {
       _Step.mode => _Step.welcome,
       _Step.github => _Step.mode,
-      _Step.people => _repository == null ? _Step.mode : _Step.github,
-      _Step.occasions => _Step.people,
-      _Step.ready => _Step.occasions,
+      _Step.occasions => _repository == null ? _Step.mode : _Step.github,
+      _Step.people => _Step.occasions,
+      _Step.lifeAdmin => _Step.people,
+      _Step.lists => _Step.lifeAdmin,
+      _Step.ready => _Step.lists,
       _Step.welcome => null,
     };
     return Scaffold(
@@ -325,7 +396,7 @@ class _SetupPageState extends State<SetupPage> {
                       'Keep everything on this phone. No account needed. '
                           'You can start or join a household later in '
                           'Settings.',
-                      () => _go(_Step.people),
+                      () => _go(_Step.occasions),
                       featured: !canScanHouseholdCode,
                     ),
                     const SizedBox(height: 14),
@@ -398,10 +469,97 @@ class _SetupPageState extends State<SetupPage> {
                       label: const Text('Create a private repository'),
                     ),
                   ],
+                  _Step.occasions => [
+                    _heading(
+                      'Which occasions should\nwe remind you about?',
+                      'Pick where you live and we’ll tick the usual ones. '
+                          'Untick anything you don’t mark.',
+                    ),
+                    const SizedBox(height: 18),
+                    Center(
+                      child: SegmentedButton<SetupRegion>(
+                        key: const ValueKey('setup-region'),
+                        segments: [
+                          for (final region in SetupRegion.values)
+                            ButtonSegment(
+                              value: region,
+                              label: Text(region.label),
+                            ),
+                        ],
+                        selected: {_region},
+                        onSelectionChanged: (selected) =>
+                            _chooseRegion(selected.single),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    for (final preset in _region.recommended)
+                      _occasionChoice(preset),
+                    Card(
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.favorite_border_rounded,
+                          color: coral,
+                        ),
+                        title: const Text(
+                          'Anniversary',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          _anniversary == null
+                              ? 'Choose the next date · yearly'
+                              : '${MaterialLocalizations.of(context).formatShortDate(_anniversary!)} · yearly',
+                        ),
+                        trailing: _anniversary == null
+                            ? const Icon(Icons.chevron_right_rounded)
+                            : IconButton(
+                                tooltip: 'Remove anniversary',
+                                onPressed: () =>
+                                    setState(() => _anniversary = null),
+                                icon: const Icon(Icons.close),
+                              ),
+                        onTap: _pickAnniversary,
+                      ),
+                    ),
+                    Card(
+                      child: ListTile(
+                        leading: Icon(Icons.cake_outlined, color: coral),
+                        title: const Text('Birthdays'),
+                        subtitle: const Text('Add birthdays on the next step.'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'More occasions',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      key: const ValueKey('more-occasions'),
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final preset in _region.more)
+                          FilterChip(
+                            avatar: Icon(
+                              OccasionArt.forTitle(preset.title).icon,
+                              size: 18,
+                            ),
+                            label: Text(preset.title),
+                            selected: _presets.contains(preset),
+                            onSelected: (selected) => setState(
+                              () => selected
+                                  ? _presets.add(preset)
+                                  : _presets.remove(preset),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                   _Step.people => [
                     _heading(
-                      'Add the people\nyou buy for',
-                      'Add family, friends and anyone with special days to remember.',
+                      'Who matters most?',
+                      'Add the family and friends you buy gifts for, or at '
+                          'least want to wish a happy birthday.',
                     ),
                     const SizedBox(height: 24),
                     for (final (index, person) in _people.indexed)
@@ -441,6 +599,7 @@ class _SetupPageState extends State<SetupPage> {
                       onSubmitted: (_) => _addPerson(),
                       decoration: InputDecoration(
                         labelText: 'Name',
+                        hintText: 'Mum, Grandad, Sam…',
                         suffixIcon: IconButton(
                           onPressed: _addPerson,
                           tooltip: 'Add person',
@@ -448,54 +607,59 @@ class _SetupPageState extends State<SetupPage> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Tap someone to add their birthday. Gift ideas, '
+                      'interests and sizes can wait until later.',
+                      style: TextStyle(color: muted, fontSize: 13),
+                    ),
                   ],
-                  _Step.occasions => [
+                  _Step.lifeAdmin => [
                     _heading(
-                      'Which occasions do\nyou want to track?',
-                      'Choose the dates you’d like to start with.',
+                      'Any life admin to\nkeep on top of?',
+                      'Tap anything with a date coming up and we’ll remind '
+                          'you a month before.',
                     ),
-                    const SizedBox(height: 24),
-                    _occasionChoice(OccasionPreset.christmas),
-                    _occasionChoice(OccasionPreset.easter),
-                    Card(
-                      child: ListTile(
-                        leading: Icon(Icons.cake_outlined, color: coral),
-                        title: const Text('Birthdays'),
-                        subtitle: Text(
-                          _people.any((person) => person.birthday != null)
-                              ? 'Saved birthdays will appear on Home as they approach.'
-                              : 'Add a birthday in People to see it on Home.',
-                        ),
-                      ),
+                    const SizedBox(height: 20),
+                    for (final title in lifeAdminPresets.keys)
+                      if (_region.offersLifeAdmin(title))
+                        _lifeAdminChoice(title),
+                  ],
+                  _Step.lists => [
+                    _heading(
+                      'Lists for everything else',
+                      'Nothing to do here yet. These are ready whenever you '
+                          'need them.',
                     ),
-                    Card(
-                      child: ListTile(
-                        leading: Icon(
-                          Icons.favorite_border_rounded,
-                          color: coral,
-                        ),
-                        title: const Text(
-                          'Anniversary',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          _anniversary == null
-                              ? 'Choose the next date · yearly'
-                              : '${MaterialLocalizations.of(context).formatShortDate(_anniversary!)} · yearly',
-                        ),
-                        trailing: _anniversary == null
-                            ? const Icon(Icons.chevron_right_rounded)
-                            : IconButton(
-                                tooltip: 'Remove anniversary',
-                                onPressed: () =>
-                                    setState(() => _anniversary = null),
-                                icon: const Icon(Icons.close),
-                              ),
-                        onTap: _pickAnniversary,
-                      ),
+                    const SizedBox(height: 20),
+                    _listInfo(
+                      Icons.shopping_cart_outlined,
+                      'Shopping list',
+                      'Jot things down as you think of them. They’re sorted '
+                          'by aisle, and favourites are easy to add again.',
                     ),
-                    _occasionChoice(OccasionPreset.mothersDay),
-                    _occasionChoice(OccasionPreset.fathersDay),
+                    _listInfo(
+                      Icons.task_alt_rounded,
+                      'Tasks',
+                      'To-dos and jobs that repeat, like changing the bed.',
+                    ),
+                    _listInfo(
+                      Icons.card_giftcard_rounded,
+                      'Wish list',
+                      'Things you’d like yourself, for when someone asks.',
+                    ),
+                    _listInfo(
+                      Icons.recommend_outlined,
+                      'Recommendations',
+                      'Films, books and places friends tell you about.',
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Shopping is on already. Switch the others on any time '
+                      'with the gear on Lists.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: muted, fontSize: 13),
+                    ),
                   ],
                   _Step.ready => [
                     const HouseholdIllustration(height: 118),
@@ -504,13 +668,36 @@ class _SetupPageState extends State<SetupPage> {
                       _repository,
                       _firstSyncToken,
                     )) {
-                      (null, _) => 'Your personal space is ready.',
+                      (null, _) =>
+                        'Everything is ready. You can add, change or remove '
+                            'any of it once you’re using the app.',
                       (_, null) =>
                         'Your household can start planning. Sync from Settings when you’re ready.',
                       _ => 'We’ll sync your household when you go to Home.',
                     }),
                     const SizedBox(height: 24),
                     _readySummary(),
+                    if (_repository == null) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        key: const ValueKey('household-nudge'),
+                        child: ListTile(
+                          leading: Icon(
+                            Icons.diversity_1_outlined,
+                            color: coral,
+                          ),
+                          title: const Text(
+                            'Share it with someone close',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: const Text(
+                            'When you’re ready, turn this into a household '
+                            'from Settings → Personal mode → Open household. '
+                            'Everything you’ve set up can come with you.',
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                   _Step.welcome => const <Widget>[],
                 },
@@ -543,28 +730,44 @@ class _SetupPageState extends State<SetupPage> {
                   ],
                 ),
               ),
-            if (_step == _Step.people ||
-                _step == _Step.occasions ||
-                _step == _Step.ready)
+            if (_step
+                case _Step.occasions ||
+                    _Step.people ||
+                    _Step.lifeAdmin ||
+                    _Step.lists ||
+                    _Step.ready)
               Padding(
                 padding: const EdgeInsets.only(top: 30),
-                child: CoralButton(
-                  label: _step == _Step.ready ? 'Go to my home' : 'Next',
-                  onPressed: _saving
-                      ? null
-                      : () {
-                          switch (_step) {
-                            case _Step.people:
-                              _addPerson();
-                              _go(_Step.occasions);
-                            case _Step.occasions:
-                              _go(_Step.ready);
-                            case _Step.ready:
-                              _finish();
-                            default:
-                              break;
-                          }
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    CoralButton(
+                      label: _step == _Step.ready ? 'Go to my home' : 'Next',
+                      onPressed: _saving ? null : _next,
+                    ),
+                    if (_step
+                        case _Step.occasions ||
+                            _Step.people ||
+                            _Step.lifeAdmin) ...[
+                      const SizedBox(height: 4),
+                      TextButton(
+                        key: const ValueKey('skip-step'),
+                        onPressed: _saving ? null : _skip,
+                        child: const Text('Skip for now'),
+                      ),
+                      Text(
+                        switch (_step) {
+                          _Step.occasions =>
+                            'You can add your own occasions later in Occasions.',
+                          _Step.people =>
+                            'You can add people any time in People.',
+                          _ => 'You can add more later in Life Admin.',
                         },
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: muted, fontSize: 13),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             if (_step == _Step.mode)
@@ -615,6 +818,41 @@ class _SetupPageState extends State<SetupPage> {
     ),
   );
 
+  Widget _lifeAdminChoice(String title) {
+    final date = _lifeAdmin[title];
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: LifeAdminArtwork(title: title, size: 40),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(
+          date == null
+              ? 'Tap to add the date'
+              : MaterialLocalizations.of(context).formatShortDate(date),
+        ),
+        trailing: date == null
+            ? const Icon(Icons.add_rounded)
+            : IconButton(
+                tooltip: 'Remove $title',
+                onPressed: () => setState(() => _lifeAdmin.remove(title)),
+                icon: const Icon(Icons.close),
+              ),
+        onTap: () => _pickLifeAdminDate(title),
+      ),
+    );
+  }
+
+  Widget _listInfo(IconData icon, String title, String description) => Card(
+    child: ListTile(
+      leading: CircleAvatar(
+        backgroundColor: washFor(const Color(0xffefdef7)),
+        child: Icon(icon, color: accent),
+      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(description),
+    ),
+  );
+
   Widget _readySummary() {
     final occasions = [
       for (final preset in _presets) preset.title,
@@ -634,6 +872,11 @@ class _SetupPageState extends State<SetupPage> {
         (
           '${occasions.length} ${occasions.length == 1 ? 'occasion' : 'occasions'} selected',
           occasions.join(' · '),
+        ),
+      if (_lifeAdmin.isNotEmpty)
+        (
+          '${_lifeAdmin.length} Life Admin ${_lifeAdmin.length == 1 ? 'reminder' : 'reminders'}',
+          _lifeAdmin.keys.join(' · '),
         ),
     ];
     return Card(
@@ -659,13 +902,15 @@ class _SetupPageState extends State<SetupPage> {
     final index = switch (_step) {
       _Step.mode => 0,
       _Step.github => 1,
-      _Step.people => 1 + extra,
-      _Step.occasions => 2 + extra,
-      _Step.ready => 3 + extra,
+      _Step.occasions => 1 + extra,
+      _Step.people => 2 + extra,
+      _Step.lifeAdmin => 3 + extra,
+      _Step.lists => 4 + extra,
+      _Step.ready => 5 + extra,
       _ => -1,
     };
     if (index < 0) return const SizedBox.shrink();
-    final count = 4 + extra;
+    final count = 6 + extra;
     return Semantics(
       label: 'Setup step ${index + 1} of $count',
       child: Row(

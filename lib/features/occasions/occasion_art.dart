@@ -46,7 +46,7 @@ enum OccasionArt {
     return switch (name) {
       'christmas' => christmas,
       'easter' || 'easter sunday' => easter,
-      "mother's day" => mothersDay,
+      "mother's day" || "mother's day (us)" => mothersDay,
       "father's day" => fathersDay,
       "new year's day" => newYear,
       "valentine's day" => valentines,

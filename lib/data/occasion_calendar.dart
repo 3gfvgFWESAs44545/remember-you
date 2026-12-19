@@ -6,6 +6,11 @@ enum OccasionPreset {
   christmas('Christmas', '25 December · yearly', 'Yearly'),
   easter('Easter', 'Western Easter Sunday · date varies', easterRecurrence),
   mothersDay('Mother’s Day', 'UK · Fourth Sunday of Lent', 'UK Mother’s Day'),
+  usMothersDay(
+    'Mother’s Day (US)',
+    'US · Second Sunday of May',
+    'US Mother’s Day',
+  ),
   fathersDay('Father’s Day', 'UK · Third Sunday of June', 'UK Father’s Day'),
   newYear('New Year’s Day', '1 January · yearly', 'Yearly'),
   valentines('Valentine’s Day', '14 February · yearly', 'Yearly'),
@@ -34,6 +39,11 @@ enum OccasionPreset {
     christmas => DateTime(year, 12, 25),
     easter => gregorianEaster(year),
     mothersDay => _motheringSunday(year),
+    usMothersDay => DateTime(
+      year,
+      5,
+      8 + (7 - DateTime(year, 5, 1).weekday) % 7,
+    ),
     fathersDay => DateTime(
       year,
       6,
