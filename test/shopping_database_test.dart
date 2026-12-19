@@ -4,20 +4,20 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/sync/household_sync.dart';
 
 void main() {
   test(
     'birthday plans sync shared gifts without sending a private surprise',
     () async {
-      final first = ShoppingDatabase.withExecutor(
+      final first = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
-      final second = ShoppingDatabase.withExecutor(
+      final second = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(first.close);
       addTearDown(second.close);
@@ -70,13 +70,13 @@ void main() {
   test(
     'a shared aisle move survives offline edits and allows an explicit re-add',
     () async {
-      final first = ShoppingDatabase.withExecutor(
+      final first = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
-      final second = ShoppingDatabase.withExecutor(
+      final second = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(first.close);
       addTearDown(second.close);
@@ -119,13 +119,13 @@ void main() {
   test(
     'occasion checklists survive a round trip through household sync',
     () async {
-      final first = ShoppingDatabase.withExecutor(
+      final first = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
-      final second = ShoppingDatabase.withExecutor(
+      final second = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(first.close);
       addTearDown(second.close);
@@ -158,7 +158,7 @@ void main() {
       });
       addTearDown(client.close);
       final sync = GitHubHouseholdSync(client: client);
-      Future<void> syncDevice(ShoppingDatabase database) async {
+      Future<void> syncDevice(AppDatabase database) async {
         await database.applySharedHousehold(
           await sync.sync(
             repository: 'test-owner/household-data',
@@ -206,7 +206,7 @@ void main() {
   );
 
   test('an older editor cannot overwrite a newer saved record', () async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await database.initialize();
     await database.saveRecord(RecordKind.people, {'title': 'Avery'});
@@ -235,13 +235,13 @@ void main() {
   test(
     'household sync imports linked records and keeps surprises on the originating device',
     () async {
-      final first = ShoppingDatabase.withExecutor(
+      final first = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
-      final second = ShoppingDatabase.withExecutor(
+      final second = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(first.close);
       addTearDown(second.close);
@@ -321,7 +321,7 @@ void main() {
   test(
     'an existing shopping database upgrades without losing an item',
     () async {
-      final database = ShoppingDatabase.withExecutor(
+      final database = AppDatabase.withExecutor(
         NativeDatabase.memory(
           setup: (db) {
             db.execute('''
@@ -355,14 +355,14 @@ void main() {
   test(
     'household shopping exchanges changes independently of personal storage',
     () async {
-      final personal = ShoppingDatabase.withExecutor(NativeDatabase.memory());
-      final first = ShoppingDatabase.withExecutor(
+      final personal = AppDatabase.withExecutor(NativeDatabase.memory());
+      final first = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
-      final second = ShoppingDatabase.withExecutor(
+      final second = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(personal.close);
       addTearDown(first.close);
@@ -386,13 +386,13 @@ void main() {
   );
 
   test('catalogue deletion syncs and ignores a stale collected copy', () async {
-    final owner = ShoppingDatabase.withExecutor(
+    final owner = AppDatabase.withExecutor(
       NativeDatabase.memory(),
-      sharedShopping: true,
+      isHousehold: true,
     );
-    final partner = ShoppingDatabase.withExecutor(
+    final partner = AppDatabase.withExecutor(
       NativeDatabase.memory(),
-      sharedShopping: true,
+      isHousehold: true,
     );
     addTearDown(owner.close);
     addTearDown(partner.close);

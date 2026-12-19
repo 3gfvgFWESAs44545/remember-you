@@ -4,7 +4,7 @@ import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/keep_in_touch.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../log_error.dart';
 
 Color get _amber => inkFor(const Color(0xff8a6512));
@@ -338,7 +338,7 @@ class KeepInTouchCard extends StatelessWidget {
 /// Returns true once logged.
 Future<bool> showLogCatchUp(
   BuildContext context,
-  ShoppingDatabase database, {
+  AppDatabase database, {
   required HouseholdRecord person,
   required KeepInTouch keep,
   CatchUpWay how = CatchUpWay.saw,
@@ -369,7 +369,7 @@ class _LogCatchUpSheet extends StatefulWidget {
     required this.how,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final HouseholdRecord person;
   final KeepInTouch keep;
   final CatchUpWay how;

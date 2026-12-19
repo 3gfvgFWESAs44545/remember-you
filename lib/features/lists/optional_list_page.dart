@@ -8,7 +8,7 @@ import '../../app/design.dart';
 import '../../app/list_filter_button.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../data/task_repeat.dart';
 import 'wish_settings_page.dart';
 import 'task_editor_page.dart';
@@ -35,7 +35,7 @@ class OptionalListPage extends StatefulWidget {
     this.highlightRecordId,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final AppList list;
   final Future<void> Function() onChanged;
   final bool addOnOpen;
@@ -118,10 +118,10 @@ class _OptionalListPageState extends State<OptionalListPage> {
 
   Future<_ListData> _load() async {
     final db = widget.database;
-    final login = db.sharedShopping
+    final login = db.isHousehold
         ? await db.readSetting(householdLoginKey) ?? ''
         : '';
-    final rawMembers = db.sharedShopping
+    final rawMembers = db.isHousehold
         ? await db.readSetting(householdMembersKey)
         : null;
     List<String> members = [];
@@ -216,7 +216,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
       builder: (_) => _WishEditor(
         data: data,
         record: record,
-        household: widget.database.sharedShopping,
+        household: widget.database.isHousehold,
       ),
     );
     if (result == null || !mounted) return;
@@ -396,7 +396,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
   Widget _list(_ListData data) {
     final filterLabel = switch (widget.list) {
       AppList.tasks => null,
-      AppList.wishes when widget.database.sharedShopping => 'My ideas only',
+      AppList.wishes when widget.database.isHousehold => 'My ideas only',
       _ => null,
     };
     final today = DateUtils.dateOnly(DateTime.now());

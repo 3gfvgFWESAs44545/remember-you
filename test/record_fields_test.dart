@@ -4,7 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/sync/household_sync.dart';
 
 /// A GitHub stand-in that keeps the household files in memory.
@@ -38,10 +38,10 @@ GitHubHouseholdSync fakeGitHub() {
   return GitHubHouseholdSync(client: client);
 }
 
-Future<ShoppingDatabase> household() async {
-  final database = ShoppingDatabase.withExecutor(
+Future<AppDatabase> household() async {
+  final database = AppDatabase.withExecutor(
     NativeDatabase.memory(),
-    sharedShopping: true,
+    isHousehold: true,
   );
   addTearDown(database.close);
   await database.initialize();
@@ -53,7 +53,7 @@ void main() {
     final service = fakeGitHub();
     final first = await household();
     final second = await household();
-    Future<void> sync(ShoppingDatabase database) => database.syncHousehold(
+    Future<void> sync(AppDatabase database) => database.syncHousehold(
       service: service,
       repository: 'owner/household-data',
       token: 'token',
@@ -123,7 +123,7 @@ void main() {
 
   test('settings saved as records by older builds move to their table', () async {
     // How a database written by an older build looks before it opens.
-    final database = ShoppingDatabase.withExecutor(
+    final database = AppDatabase.withExecutor(
       NativeDatabase.memory(
         setup: (raw) {
           raw.execute('''
@@ -165,8 +165,8 @@ void main() {
   });
 
   test('a backup carries your settings but not this phone\'s', () async {
-    final source = ShoppingDatabase.withExecutor(NativeDatabase.memory());
-    final target = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final source = AppDatabase.withExecutor(NativeDatabase.memory());
+    final target = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(source.close);
     addTearDown(target.close);
     await source.initialize();
@@ -210,8 +210,8 @@ void main() {
   });
 
   test('a restore keeps recommendation and task links together', () async {
-    final source = ShoppingDatabase.withExecutor(NativeDatabase.memory());
-    final target = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final source = AppDatabase.withExecutor(NativeDatabase.memory());
+    final target = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(source.close);
     addTearDown(target.close);
     await source.initialize();

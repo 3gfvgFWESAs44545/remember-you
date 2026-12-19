@@ -3,12 +3,12 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'gift_idea_flow.dart';
-import 'life_admin_artwork.dart';
-import 'life_admin_settings_page.dart';
-import 'life_admin_steps.dart';
+import '../life_admin/life_admin_artwork.dart';
+import '../life_admin/life_admin_settings_page.dart';
+import '../life_admin/life_admin_steps.dart';
 import 'occasion_settings_page.dart';
-import 'notification_settings_page.dart';
-import 'reminder_rules.dart';
+import '../reminders/notification_settings_page.dart';
+import '../reminders/reminder_rules.dart';
 import 'occasion_art.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -17,14 +17,15 @@ import '../../app/palette.dart';
 import '../../app/quick_add.dart';
 import '../../app/list_filter_button.dart';
 import '../../data/occasion_calendar.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import 'occasion_plan_page.dart';
 import 'occasion_history_page.dart' show giftsByPerson;
-import 'birthday_dates.dart';
+import '../../data/birthday_dates.dart';
 import '../../app/ry_icons.dart';
 import '../people/people_page.dart' show PersonPage;
-import 'birthday_settings_page.dart';
+import '../people/birthday_settings_page.dart';
 import '../../log_error.dart';
+import '../../data/occasion_plans.dart';
 
 export '../../data/occasion_calendar.dart' show dateValue;
 
@@ -70,25 +71,6 @@ Uri? _webLink(String value) {
     return null;
   }
   return uri;
-}
-
-DateTime advanceDate(DateTime due, String recurrence, {int periods = 1}) {
-  final preset = OccasionPreset.calendarRules[recurrence];
-  if (preset != null) return preset.inYear(due.year + periods);
-  final months = switch (recurrence) {
-    'Yearly' => 12,
-    'Every six months' => 6,
-    'Quarterly' => 3,
-    'Monthly' => 1,
-    _ => throw ArgumentError.value(recurrence, 'recurrence'),
-  };
-  final nextMonth = DateTime(due.year, due.month + months * periods);
-  final lastDay = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
-  return DateTime(
-    nextMonth.year,
-    nextMonth.month,
-    due.day > lastDay ? lastDay : due.day,
-  );
 }
 
 const _renewalTerms = [
@@ -138,13 +120,13 @@ class PlanningPage extends StatefulWidget {
     this.showAppBar = true,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final RecordKind kind;
   final String title;
   final IconData icon;
   final Color tint;
   final Future<void> Function()? onRecordsChanged;
-  final ShoppingDatabase? reminderPreferences;
+  final AppDatabase? reminderPreferences;
   final int? openOccasionId;
   final int? openRenewalId;
   final int? openPersonId;
@@ -588,7 +570,7 @@ class _PlanningPageState extends State<PlanningPage> {
         fields: fields,
         initial: values,
         linked: linked,
-        household: widget.database.sharedShopping,
+        household: widget.database.isHousehold,
         schedule: schedule,
         canDelete: canDelete,
       ),

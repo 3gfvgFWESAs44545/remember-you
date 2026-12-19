@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../app/ry_icons.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 
 enum AislePreset {
   fresh(
@@ -164,7 +164,7 @@ List<String> _stringList(String? stored) {
 /// Saved aisles, falling back to the presets in the old "Aisle order", plus
 /// any aisle an item uses that is not saved yet, so nothing goes missing.
 Future<List<ShoppingAisle>> loadShoppingAisles(
-  ShoppingDatabase database, {
+  AppDatabase database, {
   List<ShoppingItem>? items,
 }) async {
   final aisles = <ShoppingAisle>[];
@@ -211,7 +211,7 @@ Future<List<ShoppingAisle>> loadShoppingAisles(
 }
 
 Future<void> saveShoppingAisles(
-  ShoppingDatabase database,
+  AppDatabase database,
   List<ShoppingAisle> aisles,
 ) => database.transaction(() async {
   await database.writeSetting(
@@ -228,7 +228,7 @@ Future<void> saveShoppingAisles(
 });
 
 Future<ShoppingPreferences> loadShoppingPreferences(
-  ShoppingDatabase database, {
+  AppDatabase database, {
   List<ShoppingItem>? items,
 }) async => (
   aisles: await loadShoppingAisles(database, items: items),
@@ -243,11 +243,8 @@ Future<ShoppingPreferences> loadShoppingPreferences(
   },
 );
 
-Future<void> saveTickedThisTrip(ShoppingDatabase database, Set<int> ids) =>
-    database.writeSetting(
-      shoppingTripKey,
-      jsonEncode([for (final id in ids) '$id']),
-    );
+Future<void> saveTickedThisTrip(AppDatabase database, Set<int> ids) => database
+    .writeSetting(shoppingTripKey, jsonEncode([for (final id in ids) '$id']));
 
 /// An aisle's icon tile. Aisles someone named themselves get a price tag.
 class AisleTile extends StatelessWidget {

@@ -8,11 +8,11 @@ import '../../app/palette.dart';
 import '../../app/quick_add.dart';
 import '../../app/ry_icons.dart';
 import '../../data/keep_in_touch.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../lists/task_editor_page.dart';
-import '../planning/birthday_settings_page.dart';
-import '../planning/occasion_plan_page.dart' show isGiftOutstanding;
-import '../planning/planning_page.dart';
+import 'birthday_settings_page.dart';
+import '../../data/occasion_plans.dart';
+import '../occasions/planning_page.dart';
 import 'keep_in_touch_widgets.dart';
 import 'people_gifts.dart';
 import 'person_setup_page.dart';
@@ -62,9 +62,9 @@ String? birthdayLine(
 
 /// Someone's birthday plan: tasks, gifts, notes and history for this year.
 Widget birthdayPlanPage({
-  required ShoppingDatabase database,
+  required AppDatabase database,
   required int personId,
-  ShoppingDatabase? reminderPreferences,
+  AppDatabase? reminderPreferences,
   Future<void> Function()? onRecordsChanged,
 }) => PlanningPage(
   database: database,
@@ -90,7 +90,7 @@ class PeoplePage extends StatefulWidget {
     this.onRecordsChanged,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final bool addOnOpen;
 
   /// Shown as a tab, without its own app bar.
@@ -98,7 +98,7 @@ class PeoplePage extends StatefulWidget {
 
   /// Opens straight onto this person's birthday plan.
   final int? openBirthdayId;
-  final ShoppingDatabase? reminderPreferences;
+  final AppDatabase? reminderPreferences;
   final Future<void> Function()? onRecordsChanged;
 
   @override
@@ -506,9 +506,9 @@ class PersonPage extends StatefulWidget {
     this.onRecordsChanged,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final int personId;
-  final ShoppingDatabase? reminderPreferences;
+  final AppDatabase? reminderPreferences;
   final Future<void> Function()? onRecordsChanged;
 
   @override
@@ -1006,8 +1006,8 @@ class PeopleSettingsPage extends StatefulWidget {
     this.onChanged,
   });
 
-  final ShoppingDatabase database;
-  final ShoppingDatabase? reminderPreferences;
+  final AppDatabase database;
+  final AppDatabase? reminderPreferences;
   final Future<void> Function()? onChanged;
 
   @override
@@ -1263,7 +1263,7 @@ class _PeopleSettingsPageState extends State<PeopleSettingsPage> {
                               _write(peopleGiftDueDaysKey, '$days'),
                         ),
                       ),
-                      if (widget.database.sharedShopping)
+                      if (widget.database.isHousehold)
                         SwitchListTile(
                           title: const Text('Assign to me'),
                           value: prefs.assignToMe,

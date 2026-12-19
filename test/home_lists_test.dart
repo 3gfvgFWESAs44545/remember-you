@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/extra_tools.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
 
 void main() {
@@ -13,7 +13,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 1400);
       addTearDown(tester.view.reset);
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
@@ -57,7 +57,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 1000);
     addTearDown(tester.view.reset);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();

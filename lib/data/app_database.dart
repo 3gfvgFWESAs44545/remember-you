@@ -44,31 +44,29 @@ class DuplicateShoppingItemException implements Exception {
   const DuplicateShoppingItemException();
 }
 
-class ShoppingDatabase extends GeneratedDatabase {
-  factory ShoppingDatabase.household(String repository) {
+class AppDatabase extends GeneratedDatabase {
+  factory AppDatabase.household(String repository) {
     final encoded = base64UrlEncode(
       utf8.encode(repository),
     ).replaceAll('=', '');
-    return ShoppingDatabase(
+    return AppDatabase(
       storageName: 'remember_you_household_$encoded',
-      sharedShopping: true,
+      isHousehold: true,
     );
   }
 
-  ShoppingDatabase({
-    String storageName = 'remember_you',
-    this.sharedShopping = false,
-  }) : super.connect(
-         driftDatabase(
-           name: storageName,
-           web: DriftWebOptions(
-             sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-             driftWorker: Uri.parse('drift_worker.dart.js'),
-           ),
-         ),
-       );
+  AppDatabase({String storageName = 'remember_you', this.isHousehold = false})
+    : super.connect(
+        driftDatabase(
+          name: storageName,
+          web: DriftWebOptions(
+            sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+            driftWorker: Uri.parse('drift_worker.dart.js'),
+          ),
+        ),
+      );
 
-  final bool sharedShopping;
+  final bool isHousehold;
   final _sharedUpdates = StreamController<void>.broadcast();
   Stream<void> get sharedUpdates => _sharedUpdates.stream;
 
@@ -78,7 +76,7 @@ class ShoppingDatabase extends GeneratedDatabase {
     await super.close();
   }
 
-  ShoppingDatabase.withExecutor(super.executor, {this.sharedShopping = false});
+  AppDatabase.withExecutor(super.executor, {this.isHousehold = false});
 
   @override
   int get schemaVersion => 4;
@@ -114,7 +112,7 @@ class ShoppingDatabase extends GeneratedDatabase {
   Future<void> initialize() async {
     await customSelect('SELECT 1').get();
     await _upgradeFeatureSchema();
-    if (sharedShopping) {
+    if (isHousehold) {
       await _initializeShoppingJournal();
       await _initializePlanningJournal();
     }
@@ -280,7 +278,7 @@ class ShoppingDatabase extends GeneratedDatabase {
   );
 
   bool _sharesPlanningKind(RecordKind kind) =>
-      sharedShopping &&
+      isHousehold &&
       kind != RecordKind.recommendations &&
       kind != RecordKind.catchUp;
 

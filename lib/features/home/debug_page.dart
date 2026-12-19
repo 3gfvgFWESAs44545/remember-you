@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
-import '../planning/reminder_notifications.dart';
+import '../../data/app_database.dart';
+import '../reminders/reminder_notifications.dart';
 import '../../log_error.dart';
 
 /// Debug tools (sample data, notification tests) only appear in debug runs
@@ -20,7 +20,7 @@ class DebugPage extends StatefulWidget {
     required this.onDataChanged,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final ReminderNotifications notifications;
   final VoidCallback onDataChanged;
 

@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/design.dart';
 import '../../app/face_picker.dart';
 import '../../data/occasion_calendar.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import 'occasion_art.dart';
-import 'occasion_plan_page.dart' show birthdayPlanDate;
+import '../../data/occasion_plans.dart';
 
 enum _GiftQuestion { idea, recipient, occasion }
 

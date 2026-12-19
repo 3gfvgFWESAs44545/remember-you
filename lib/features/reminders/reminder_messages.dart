@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import '../../data/shopping_database.dart';
-import 'occasion_plan_page.dart';
+import '../../data/app_database.dart';
+import '../../data/occasion_plans.dart';
 
 /// The words on a phone reminder.
 typedef ReminderMessage = ({String title, String body});

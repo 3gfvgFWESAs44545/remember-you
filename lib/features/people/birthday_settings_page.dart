@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
-import 'notification_settings_page.dart';
-import 'reminder_rules.dart';
+import '../../data/app_database.dart';
+import '../reminders/notification_settings_page.dart';
+import '../reminders/reminder_rules.dart';
 import '../../log_error.dart';
 
 const birthdaysShowAgeKey = 'birthdaysShowAge';
@@ -35,10 +35,10 @@ class BirthdaySettingsPage extends StatefulWidget {
     this.onChanged,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
 
   /// Reminder lead times live with the device's notification settings.
-  final ShoppingDatabase reminderPreferences;
+  final AppDatabase reminderPreferences;
   final Future<void> Function()? onChanged;
 
   @override

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../data/extra_tools.dart';
 import '../../app/design.dart';
 
@@ -58,7 +58,7 @@ List<DockDestination> availableDockDestinations(Set<AppList> enabledLists) => [
 ];
 
 Future<List<DockDestination>> loadDock(
-  ShoppingDatabase database, {
+  AppDatabase database, {
   required Set<AppList> enabledLists,
 }) async {
   final saved = await database.readSetting(dockSettingKey);
@@ -89,13 +89,11 @@ Future<List<DockDestination>> loadDock(
   return ordered.take(dockSize).toList();
 }
 
-Future<void> saveDock(
-  ShoppingDatabase database,
-  List<DockDestination> layout,
-) => database.writeSetting(
-  dockSettingKey,
-  jsonEncode(layout.map((destination) => destination.name).toList()),
-);
+Future<void> saveDock(AppDatabase database, List<DockDestination> layout) =>
+    database.writeSetting(
+      dockSettingKey,
+      jsonEncode(layout.map((destination) => destination.name).toList()),
+    );
 
 class DockEditorPage extends StatefulWidget {
   const DockEditorPage({

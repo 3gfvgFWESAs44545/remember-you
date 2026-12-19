@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
-import 'birthday_settings_page.dart';
+import '../../data/app_database.dart';
+import '../people/birthday_settings_page.dart';
 import 'life_admin_artwork.dart';
 import 'life_admin_steps.dart';
-import 'notification_settings_page.dart';
-import 'reminder_rules.dart';
+import '../reminders/notification_settings_page.dart';
+import '../reminders/reminder_rules.dart';
 import '../../log_error.dart';
 
 typedef _LifeAdminSettings = ({
@@ -25,10 +25,10 @@ class LifeAdminSettingsPage extends StatefulWidget {
     this.onChanged,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
 
   /// Reminder lead times live with the device's notification settings.
-  final ShoppingDatabase reminderPreferences;
+  final AppDatabase reminderPreferences;
   final Future<void> Function()? onChanged;
 
   @override

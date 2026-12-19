@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/palette.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import 'shopping_aisles.dart';
 import 'shopping_settings_page.dart';
 import '../../log_error.dart';
@@ -30,7 +30,7 @@ class ShoppingPage extends StatefulWidget {
     this.showAppBar = true,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final String title;
   final Future<void> Function()? onSync;
   final bool addOnOpen;
@@ -193,7 +193,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
       builder: (context) => AlertDialog(
         title: Text('Delete ${item.name}?'),
         content: Text(
-          widget.database.sharedShopping
+          widget.database.isHousehold
               ? 'This removes the item from your household catalogue when you sync.'
               : 'This removes the item from Collected and from shopping suggestions.',
         ),
@@ -641,7 +641,7 @@ class _ShoppingItemDialog extends StatefulWidget {
     this.onSave,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final List<ShoppingItem> catalogue;
   final ShoppingItem? item;
   final Future<void> Function(_ShoppingDraft)? onSave;

@@ -3,15 +3,15 @@ import 'dart:convert';
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
-import 'package:remember_you/features/planning/planning_page.dart';
+import 'package:remember_you/features/occasions/planning_page.dart';
 
 void main() {
   testWidgets('a Home renewal shortcut opens that record’s detail screen', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -41,7 +41,7 @@ void main() {
   testWidgets('Life Admin separates upcoming and overdue renewals', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -100,7 +100,7 @@ void main() {
   testWidgets(
     'overdue custom renewal keeps its draft and requires a future date',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       final today = DateUtils.dateOnly(DateTime.now());
       await tester.runAsync(() async {
@@ -149,7 +149,7 @@ void main() {
   testWidgets(
     'an overdue renewal keeps both sets of terms and schedules a future date',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       final today = DateTime.now();
       final oldDue = dateValue(DateTime(today.year - 2, today.month, 1));

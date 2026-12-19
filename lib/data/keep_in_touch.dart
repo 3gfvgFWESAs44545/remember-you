@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'occasion_calendar.dart';
 import 'optional_list_dates.dart';
-import 'shopping_database.dart';
+import 'app_database.dart';
 
 /// How you caught up with someone.
 enum CatchUpWay {
@@ -57,7 +57,7 @@ typedef KeepInTouchPreferences = ({
 });
 
 Future<KeepInTouchPreferences> loadKeepInTouchPreferences(
-  ShoppingDatabase database,
+  AppDatabase database,
 ) async => (
   notify:
       KeepInTouchNotify.values.asNameMap()[await database.readSetting(
@@ -195,7 +195,7 @@ String lastCatchUpLabel(KeepInTouch keep, DateTime today) {
   return '${entry.how.label} ${agoLabel(entry.date, today)}';
 }
 
-extension KeepInTouchRecords on ShoppingDatabase {
+extension KeepInTouchRecords on AppDatabase {
   /// Everyone you keep in touch with, by person.
   Future<Map<int, KeepInTouch>> loadKeepInTouch() async {
     final result = <int, KeepInTouch>{};

@@ -2,16 +2,16 @@ import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/extra_tools.dart';
 
 void main() {
   test(
     'personal restore keeps links, private records and shopping details',
     () async {
-      final source = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final source = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(source.close);
-      final target = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final target = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(target.close);
       await source.initialize();
       await target.initialize();
@@ -131,7 +131,7 @@ void main() {
   );
 
   test('a malformed backup rolls back earlier inserts', () async {
-    final target = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final target = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(target.close);
     await target.initialize();
     final backup = jsonEncode({

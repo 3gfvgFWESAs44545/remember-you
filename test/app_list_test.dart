@@ -1,7 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/extra_tools.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
 
 void main() {
@@ -14,7 +14,7 @@ void main() {
   test(
     'lists switch on and off with the settings older builds wrote',
     () async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await database.initialize();
       expect(await database.readEnabledLists(), {

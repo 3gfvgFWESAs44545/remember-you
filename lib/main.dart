@@ -7,11 +7,11 @@ import 'app/app_look.dart';
 import 'app/date_style.dart';
 import 'app/design.dart';
 import 'app/palette.dart';
-import 'data/shopping_database.dart';
+import 'data/app_database.dart';
 import 'data/workspace_setup.dart';
 import 'features/backup/backup_page.dart';
 import 'features/home/home_page.dart';
-import 'features/household/household_shopping_page.dart';
+import 'features/household/household_workspace.dart';
 import 'features/onboarding/setup_page.dart';
 import 'sync/household_sync.dart';
 import 'log_error.dart';
@@ -44,7 +44,7 @@ Future<void> runScheduledBackup() async {
   const channel = MethodChannel('remember_you/backup');
   String? payload;
   try {
-    final database = ShoppingDatabase();
+    final database = AppDatabase();
     try {
       await database.initialize();
       payload = await database.exportPersonalBackup();
@@ -67,7 +67,7 @@ class RememberYouApp extends StatefulWidget {
 
 class _RememberYouAppState extends State<RememberYouApp>
     with WidgetsBindingObserver {
-  final _database = ShoppingDatabase();
+  final _database = AppDatabase();
   late Future<_Startup> _startup = _loadOnboarding();
   late final _look = Listenable.merge([appLook, appTheme, wallpaperColours]);
 
@@ -160,7 +160,7 @@ class _RememberYouAppState extends State<RememberYouApp>
       }
       return;
     }
-    final database = ShoppingDatabase.household(household);
+    final database = AppDatabase.household(household);
     DateTime? firstSyncedAt;
     try {
       await database.initialize();

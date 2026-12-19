@@ -9,7 +9,7 @@ import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:remember_you/app/app_look.dart';
 import 'package:remember_you/app/design.dart';
 import 'package:remember_you/app/palette.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/settings/theme_settings_page.dart';
 
 void main() {
@@ -64,7 +64,7 @@ void main() {
   testWidgets('Theme settings saves the shade, phone and wallpaper choice', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(database.initialize);
     tester.view.physicalSize = const Size(400, 1000);

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../sync/household_sync.dart';
 import '../home/home_page.dart';
 import 'create_household_repository.dart';
@@ -120,14 +120,14 @@ class HouseholdWorkspace extends StatefulWidget {
   final bool syncOnOpen;
   final DateTime? firstSyncedAt;
   final Future<void> Function()? onLeave;
-  final ShoppingDatabase? notificationSettingsDatabase;
+  final AppDatabase? notificationSettingsDatabase;
 
   @override
   State<HouseholdWorkspace> createState() => _HouseholdWorkspaceState();
 }
 
 class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
-  late final _database = ShoppingDatabase.household(widget.repository);
+  late final _database = AppDatabase.household(widget.repository);
   late Future<void> _ready = _openDatabase();
   String? _automaticToken;
   Timer? _automaticTimer;

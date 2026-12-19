@@ -6,7 +6,7 @@ import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../app/face_picker.dart';
 import '../../data/occasion_calendar.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../data/task_repeat.dart';
 import '../people/people_gifts.dart';
 
@@ -14,11 +14,11 @@ import '../people/people_gifts.dart';
 /// deletes it, and returns true when something changed.
 Future<bool> editTask(
   BuildContext context,
-  ShoppingDatabase database, {
+  AppDatabase database, {
   HouseholdRecord? record,
   int? personId,
 }) async {
-  final household = database.sharedShopping;
+  final household = database.isHousehold;
   final login = household
       ? await database.readSetting(householdLoginKey) ?? ''
       : '';

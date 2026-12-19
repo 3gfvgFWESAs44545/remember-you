@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
-import '../household/household_shopping_page.dart';
+import '../../data/app_database.dart';
+import '../household/household_workspace.dart';
 import 'backup_status.dart';
 import 'backup_platform.dart' if (dart.library.js_interop) 'backup_web.dart';
 import '../../log_error.dart';
@@ -22,7 +22,7 @@ class BackupPage extends StatefulWidget {
     this.onRestoreHousehold,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final bool restoreOnly;
   final bool startBackup;
   final Future<void> Function(String repository)? onRestoreHousehold;

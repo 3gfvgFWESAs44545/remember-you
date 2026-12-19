@@ -2,12 +2,12 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/extra_tools.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/lists/optional_list_page.dart';
-import 'package:remember_you/features/planning/occasion_plan_page.dart';
-import 'package:remember_you/features/planning/reminder_messages.dart';
-import 'package:remember_you/features/planning/reminder_notifications.dart';
+import 'package:remember_you/features/occasions/occasion_plan_page.dart';
+import 'package:remember_you/features/reminders/reminder_messages.dart';
+import 'package:remember_you/features/reminders/reminder_notifications.dart';
 
 void main() {
   group('reminder messages', () {
@@ -91,10 +91,10 @@ void main() {
   });
 
   group('tapping a reminder', () {
-    late ShoppingDatabase database;
+    late AppDatabase database;
 
     Future<void> openHome(WidgetTester tester) async {
-      database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();

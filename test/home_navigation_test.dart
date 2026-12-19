@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/extra_tools.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/recommendations/recommendations_page.dart';
 import 'package:remember_you/features/settings/dock_editor_page.dart';
@@ -16,7 +16,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 720);
     addTearDown(tester.view.reset);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -83,7 +83,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(database.initialize);
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
@@ -123,7 +123,7 @@ void main() {
   testWidgets(
     'recommendation categories filter both unfinished and finished items',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
@@ -174,7 +174,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.reset);
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(database.initialize);
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -271,7 +271,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(database.initialize);
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
@@ -369,7 +369,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 520);
     addTearDown(tester.view.reset);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -408,7 +408,7 @@ void main() {
   testWidgets('switching from Occasions to Lists does not expose Home', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(database.initialize);
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
@@ -426,7 +426,7 @@ void main() {
   testWidgets('areas taken off the bottom bar stay reachable from Lists', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();

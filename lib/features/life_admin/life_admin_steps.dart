@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import '../../data/shopping_database.dart';
-import 'occasion_plan_page.dart';
+import '../../data/app_database.dart';
+import '../../data/occasion_plans.dart';
 
 /// Steps that come back every time a Life Admin item renews.
 const defaultLifeAdminSteps = <String, List<String>>{
@@ -46,7 +46,7 @@ String _stepsKey(String title) =>
 
 /// The steps a type of item starts with: your own list, or the built-in one.
 Future<List<String>> loadLifeAdminSteps(
-  ShoppingDatabase database,
+  AppDatabase database,
   String title,
 ) async {
   final saved = await database.readSetting(_stepsKey(title));
@@ -62,7 +62,7 @@ Future<List<String>> loadLifeAdminSteps(
 }
 
 Future<void> saveLifeAdminSteps(
-  ShoppingDatabase database,
+  AppDatabase database,
   String title,
   List<String> steps,
 ) => database.writeSetting(_stepsKey(title), jsonEncode(steps));
@@ -70,7 +70,7 @@ Future<void> saveLifeAdminSteps(
 /// An item's own steps. Items saved before steps existed start from the
 /// type's steps.
 Future<List<OccasionTask>> lifeAdminStepsFor(
-  ShoppingDatabase database,
+  AppDatabase database,
   Map<String, String> fields,
 ) async {
   if (fields.containsKey('tasks')) return readOccasionTasks(fields['tasks']);

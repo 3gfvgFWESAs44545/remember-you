@@ -5,7 +5,7 @@ import '../../app/design.dart';
 import '../../app/ry_icons.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/occasion_calendar.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import 'people_gifts.dart';
 
 const _months = [
@@ -32,7 +32,7 @@ const unknownBirthYear = 1900;
 /// saved, or null if nothing was saved.
 Future<int?> setUpPerson(
   BuildContext context,
-  ShoppingDatabase database, {
+  AppDatabase database, {
   HouseholdRecord? person,
   int step = 0,
 }) async {

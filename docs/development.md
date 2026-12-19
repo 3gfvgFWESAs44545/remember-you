@@ -27,17 +27,25 @@ The preview is available on port 8767 at localhost by default. The Windows launc
 | Path | What’s there |
 | --- | --- |
 | `lib/app` | Theme, assets and shared interface components |
-| `lib/features` | Setup, navigation, planning, shopping, optional lists, household settings and backups |
-| `lib/data` | Drift-backed storage, workspace boundaries and backup data |
+| `lib/features` | One folder per area of the app: `home`, `people`, `occasions`, `life_admin`, `lists`, `shopping`, `recommendations`, `reminders`, `household`, `backup`, `settings` and `onboarding` |
+| `lib/data` | Storage (`app_database.dart`), the fields each record kind keeps (`record_fields.dart`), date and plan rules, backup and household data |
 | `lib/sync` | GitHub access, repository validation and merge logic |
 | `android` | Android build configuration and platform integrations |
 | `web` | Browser shell, SQLite module and Drift worker |
 | `test`, `tool` | Flutter tests, preview scripts and Android smoke tests |
 | `docs` | Guides and screenshots |
 
-Large screens are split into `part` files of the same library. Each part extends the screen's private `State` class with methods for one area, and calls `_update` in place of `setState`. In `lib/features/planning`, `planning_page.dart` is the list screen itself. Next to it are `planning_occasions.dart`, `planning_gifts.dart`, `planning_life_admin.dart` and `planning_record_editor.dart`. In `lib/features/home`, `home_page.dart` is the shell. Next to it are `home_dashboard.dart` for the Home cards, `home_navigation.dart` for sections, the + button and settings, `home_dock.dart` for the bottom bar and `home_widgets.dart` for small shared widgets.
+Large screens are split into `part` files of the same library. Each part extends the screen's private `State` class with methods for one area, and calls `_update` in place of `setState`. In `lib/features/occasions`, `planning_page.dart` is the list screen for Occasions, Gift ideas and Life Admin. Next to it are `planning_occasions.dart`, `planning_gifts.dart`, `planning_life_admin.dart` and `planning_record_editor.dart`. In `lib/features/home`, `home_page.dart` is the shell. Next to it are `home_dashboard.dart` for the Home cards, `home_navigation.dart` for sections, the + button and settings, `home_dock.dart` for the bottom bar and `home_widgets.dart` for small shared widgets.
 
 The SQLite module and Drift worker in `web` come from the same Drift release. Update them together. [Drift release assets](https://github.com/simolus3/drift/releases/tag/drift-2.35.4).
+
+## Records, settings and sync
+
+Everything except shopping items is kept in `household_records`: a kind, such as `occasions` or `renewals` (Life Admin), and its fields as JSON text. Settings have their own `settings` table, one row per key.
+
+`lib/data/record_fields.dart` lists, for each kind, the fields shared with a household and the fields that link to another record. Add a new field there when it should sync with a household; fields not listed stay on the phone and survive other members' edits. When you add one, bump the version in `shared_planning.dart` so existing households share it. Personal backups carry every setting except those listed in `personal_backup.dart` as belonging to the phone.
+
+Rules that don't draw anything, such as checklists, plan progress, birthdays and repeating dates, live in `lib/data` so screens and reminders share them without importing each other.
 
 ## Test and publish an Android build
 

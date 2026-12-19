@@ -1,10 +1,10 @@
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
-import 'package:remember_you/features/planning/occasion_plan_page.dart';
-import 'package:remember_you/features/planning/planning_page.dart';
+import 'package:remember_you/data/occasion_plans.dart';
+import 'package:remember_you/features/occasions/planning_page.dart';
 
 import 'support/quick_add.dart';
 
@@ -15,7 +15,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.reset);
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       final today = DateTime.now();
       final birthday = DateUtils.addDaysToDate(today, 5);
@@ -101,7 +101,7 @@ void main() {
   testWidgets(
     'yearly rollover moves old gifts to history and counts new gifts',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
@@ -168,9 +168,9 @@ void main() {
   testWidgets(
     'making a shared gift private explains the sync and history effects',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(
+      final database = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(database.close);
       await tester.runAsync(() async {
@@ -217,7 +217,7 @@ void main() {
   testWidgets('an upcoming occasion on Home opens its plan directly', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -241,7 +241,7 @@ void main() {
   testWidgets('Home reflects checklist changes and counts this year’s gifts', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -314,7 +314,7 @@ void main() {
   testWidgets(
     'Home opens this year’s birthday checklist and counts its gifts',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
@@ -415,7 +415,7 @@ void main() {
   testWidgets(
     'Christmas opens a checklist with linked gifts and saves progress',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
@@ -519,7 +519,7 @@ void main() {
   testWidgets('a renamed Halloween preset adds only missing starter tasks', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     const existingTasks = [
       (title: 'get sweets for trick-or-treaters', done: true),
@@ -556,7 +556,7 @@ void main() {
   testWidgets('a person’s birthday starter applies to the upcoming birthday', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     final today = DateTime.now();
     final birthday = DateUtils.addDaysToDate(today, 18);

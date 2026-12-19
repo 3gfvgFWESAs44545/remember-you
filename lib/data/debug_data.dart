@@ -1,4 +1,4 @@
-part of 'shopping_database.dart';
+part of 'app_database.dart';
 
 enum DebugSection {
   people('People', RecordKind.people),
@@ -17,9 +17,9 @@ enum DebugSection {
   final RecordKind? kind;
 }
 
-extension DebugData on ShoppingDatabase {
+extension DebugData on AppDatabase {
   void _requirePersonalDebug() {
-    if (sharedShopping) throw StateError('Debug data requires personal mode.');
+    if (isHousehold) throw StateError('Debug data requires personal mode.');
   }
 
   Future<void> addDummyData() => transaction(() async {

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../data/shopping_database.dart';
+import '../data/app_database.dart';
 
 /// The heart-and-tick app icon comes in eight colours.
 enum AppIconColour {
@@ -82,7 +82,7 @@ const accentMatchesIconKey = 'accentMatchesIcon';
 /// The look in use now. The app rebuilds its theme when it changes.
 final appLook = ValueNotifier<AppLook>(defaultAppLook);
 
-Future<AppLook> loadAppLook(ShoppingDatabase database) async {
+Future<AppLook> loadAppLook(AppDatabase database) async {
   final icon = await database.readSetting(appIconKey);
   final accent = await database.readSetting(accentColourKey);
   return (
@@ -92,7 +92,7 @@ Future<AppLook> loadAppLook(ShoppingDatabase database) async {
   );
 }
 
-Future<void> saveAppLook(ShoppingDatabase database, AppLook look) async {
+Future<void> saveAppLook(AppDatabase database, AppLook look) async {
   await database.writeSetting(appIconKey, look.icon.name);
   await database.writeSetting(accentColourKey, look.accent.name);
   await database.writeSetting(

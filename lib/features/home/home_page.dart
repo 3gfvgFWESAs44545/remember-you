@@ -14,26 +14,25 @@ import '../people/people_page.dart';
 import '../people/keep_in_touch_widgets.dart';
 import '../../data/keep_in_touch.dart';
 import '../people/person_setup_page.dart' show unknownBirthYear;
-import '../planning/birthday_settings_page.dart' show birthdaysShowAgeKey;
+import '../people/birthday_settings_page.dart' show birthdaysShowAgeKey;
 
 import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../backup/backup_page.dart';
-import '../household/household_shopping_page.dart';
+import '../household/household_workspace.dart';
 import '../household/household_settings_page.dart';
 import '../lists/optional_list_page.dart';
-import '../planning/planning_page.dart';
-import '../planning/occasion_plan_page.dart';
-import '../planning/occasion_art.dart';
-import '../planning/life_admin_artwork.dart';
-import '../planning/life_admin_settings_page.dart';
-import '../planning/occasion_settings_page.dart';
+import '../occasions/planning_page.dart';
+import '../occasions/occasion_art.dart';
+import '../life_admin/life_admin_artwork.dart';
+import '../life_admin/life_admin_settings_page.dart';
+import '../occasions/occasion_settings_page.dart';
 import '../settings/look_settings_page.dart';
-import '../planning/life_admin_steps.dart';
-import '../planning/reminder_notifications.dart';
-import '../planning/notification_settings_page.dart';
+import '../life_admin/life_admin_steps.dart';
+import '../reminders/reminder_notifications.dart';
+import '../reminders/notification_settings_page.dart';
 import '../recommendations/recommendations_page.dart';
 import '../settings/dock_editor_page.dart';
 import '../settings/more_page.dart';
@@ -43,6 +42,7 @@ import '../shopping/shopping_settings_page.dart';
 import '../settings/sync_settings_page.dart';
 import '../shopping/shopping_page.dart';
 import '../../log_error.dart';
+import '../../data/occasion_plans.dart';
 
 part 'home_navigation.dart';
 part 'home_dashboard.dart';
@@ -147,8 +147,8 @@ class HomePage extends StatefulWidget {
     this.onOpenHousehold,
   });
 
-  final ShoppingDatabase database;
-  final ShoppingDatabase? notificationSettingsDatabase;
+  final AppDatabase database;
+  final AppDatabase? notificationSettingsDatabase;
   final String? householdRepository;
   final Future<void> Function()? onSync;
   final ValueListenable<HouseholdSyncStatus>? syncStatus;

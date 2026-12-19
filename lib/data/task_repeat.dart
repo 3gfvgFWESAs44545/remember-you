@@ -1,5 +1,5 @@
 import 'occasion_calendar.dart';
-import 'shopping_database.dart';
+import 'app_database.dart';
 
 /// How a task comes back once it is ticked off.
 ///
@@ -152,7 +152,7 @@ const tasksDoneKey = 'tasksDone';
 const tasksSortKey = 'tasksSort';
 const tasksAssignKey = 'tasksDefaultAssignee';
 
-Future<TaskPreferences> loadTaskPreferences(ShoppingDatabase database) async {
+Future<TaskPreferences> loadTaskPreferences(AppDatabase database) async {
   final done = await database.readSetting(tasksDoneKey);
   return (
     allowRepeats: await database.readSetting(tasksAllowRepeatsKey) != 'no',
@@ -170,7 +170,7 @@ Future<TaskPreferences> loadTaskPreferences(ShoppingDatabase database) async {
 /// Ticks a task off. A repeating task leaves a completed copy in history and
 /// comes back with its next due date.
 Future<void> completeTask(
-  ShoppingDatabase database,
+  AppDatabase database,
   HouseholdRecord task, {
   required bool repeatFromDone,
   DateTime? now,

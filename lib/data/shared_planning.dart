@@ -1,6 +1,6 @@
-part of 'shopping_database.dart';
+part of 'app_database.dart';
 
-extension SharedPlanningStorage on ShoppingDatabase {
+extension SharedPlanningStorage on AppDatabase {
   Future<void> _initializePlanningJournal() => transaction(() async {
     await customStatement('''
       CREATE TABLE IF NOT EXISTS household_planning_journal (

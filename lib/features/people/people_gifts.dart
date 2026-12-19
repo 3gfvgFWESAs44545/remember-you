@@ -1,8 +1,7 @@
 import '../../data/occasion_calendar.dart';
-import '../../data/shopping_database.dart';
-import '../planning/birthday_dates.dart';
-import '../planning/occasion_art.dart';
-import '../planning/planning_page.dart' show advanceDate;
+import '../../data/app_database.dart';
+import '../../data/birthday_dates.dart';
+import '../occasions/occasion_art.dart';
 
 /// Something you can buy a person presents for: their birthday, any built-in
 /// occasion such as Christmas or Easter, or an occasion of your own from
@@ -104,7 +103,7 @@ List<GiftOccasion> giftOccasionChoices(
 }
 
 Future<List<GiftOccasion>> loadGiftOccasionChoices(
-  ShoppingDatabase database, {
+  AppDatabase database, {
   DateTime? today,
 }) async => giftOccasionChoices(
   await database.loadRecords(RecordKind.occasions),
@@ -168,7 +167,7 @@ const peopleDefaultOccasionsKey = 'peopleDefaultOccasions';
 const _skippedGiftTasksKey = 'peopleSkippedGiftTasks';
 
 /// Remembers a deleted automatic gift task so it isn't added again.
-Future<void> skipGiftTask(ShoppingDatabase database, String key) async {
+Future<void> skipGiftTask(AppDatabase database, String key) async {
   final saved = await database.readSetting(_skippedGiftTasksKey) ?? '';
   final keys = {...saved.split('\n').where((k) => k.isNotEmpty), key};
   await database.writeSetting(_skippedGiftTasksKey, keys.join('\n'));
@@ -185,7 +184,7 @@ typedef PeoplePreferences = ({
 });
 
 Future<PeoplePreferences> loadPeoplePreferences(
-  ShoppingDatabase database, {
+  AppDatabase database, {
   DateTime? today,
 }) async {
   final defaults = await database.readSetting(peopleDefaultOccasionsKey);
@@ -236,13 +235,13 @@ nextGiftTask(
 /// Adds an "Arrange and buy a gift" task for each ticked occasion that is
 /// within the lead time and doesn't have one yet. Returns how many it added.
 Future<int> addDueGiftTasks(
-  ShoppingDatabase database, {
+  AppDatabase database, {
   DateTime? now,
   String? login,
 }) async {
   final preferences = await loadPeoplePreferences(database, today: now);
   if (!preferences.autoGiftTasks) return 0;
-  login ??= database.sharedShopping
+  login ??= database.isHousehold
       ? await database.readSetting(householdLoginKey) ?? ''
       : '';
   final today = DateTime(

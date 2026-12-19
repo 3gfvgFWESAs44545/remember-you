@@ -34,7 +34,7 @@ extension _GiftPlanning on _PlanningPageState {
         builder: (_) => GiftIdeaFlow(
           people: people,
           occasions: occasions,
-          household: widget.database.sharedShopping,
+          household: widget.database.isHousehold,
           recipient: recipient,
           occasionLabel: occasionLabel,
         ),

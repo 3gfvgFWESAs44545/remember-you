@@ -1,16 +1,16 @@
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
-import 'package:remember_you/features/planning/life_admin_steps.dart';
-import 'package:remember_you/features/planning/planning_page.dart';
+import 'package:remember_you/features/life_admin/life_admin_steps.dart';
+import 'package:remember_you/features/occasions/planning_page.dart';
 
 void main() {
   testWidgets('Life Admin shows the next step and lets you tick it off', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -59,7 +59,7 @@ void main() {
   });
 
   testWidgets('Home warns about Life Admin that is due soon', (tester) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();

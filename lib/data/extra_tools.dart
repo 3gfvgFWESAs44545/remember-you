@@ -1,4 +1,4 @@
-import 'shopping_database.dart';
+import 'app_database.dart';
 
 /// Whether Shopping and Life Admin are switched on, as chosen during setup.
 typedef ExtraTools = ({bool shopping, bool lifeAdmin});
@@ -65,7 +65,7 @@ enum AppList {
   String settingFor(bool on) => (onByDefault ? !on : on) ? 'yes' : 'no';
 }
 
-extension AppListSettings on ShoppingDatabase {
+extension AppListSettings on AppDatabase {
   /// One on/off system for every list.
   Future<Set<AppList>> readEnabledLists() async {
     final settings = await readSettings();

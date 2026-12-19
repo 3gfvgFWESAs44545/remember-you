@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/palette.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../backup/backup_platform.dart'
     if (dart.library.js_interop) '../backup/backup_web.dart';
 import '../backup/backup_status.dart';
@@ -28,7 +28,7 @@ class SyncSettingsPage extends StatefulWidget {
     this.stopAutomaticSync,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final Future<void> Function() backupNow;
   final Future<void> Function() openBackups;
   final String? repository;

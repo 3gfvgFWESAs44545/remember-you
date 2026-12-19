@@ -4,7 +4,7 @@ import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../log_error.dart';
 
 IconData appListIcon(AppList list) => switch (list) {
@@ -35,7 +35,7 @@ class ListsPage extends StatefulWidget {
 
   /// Opens People: everyone you buy for, with their occasions.
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final ValueChanged<AppList> openList;
   final ValueChanged<AppList> openListSettings;
 
@@ -310,7 +310,7 @@ class ListsSettingsPage extends StatefulWidget {
     required this.openListSettings,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final ValueChanged<AppList> openListSettings;
 
   @override

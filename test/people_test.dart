@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/keep_in_touch.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/people/people_gifts.dart';
 import 'package:remember_you/features/people/people_page.dart';
 
@@ -13,7 +13,7 @@ void main() {
   test(
     'gift tasks are added once, 4 weeks before, and not after a delete',
     () async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await database.initialize();
       await database.saveRecord(RecordKind.people, {
@@ -47,7 +47,7 @@ void main() {
   );
 
   test('Easter can be ticked and gets its own gift task', () async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await database.initialize();
     await database.saveRecord(RecordKind.people, {
@@ -71,7 +71,7 @@ void main() {
   });
 
   test('any occasion, including your own, can be ticked for gifts', () async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await database.initialize();
     await database.saveRecord(RecordKind.occasions, {
@@ -133,7 +133,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(420, 900);
     addTearDown(tester.view.reset);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(database.initialize);
     await tester.pumpWidget(MaterialApp(home: PeoplePage(database: database)));

@@ -2,7 +2,7 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 
-import '../data/shopping_database.dart';
+import '../data/app_database.dart';
 
 const americanDatesKey = 'americanDates';
 
@@ -16,14 +16,14 @@ Locale get dateLocale =>
 
 /// British dates unless chosen in settings, or the phone is set to the US
 /// and nothing has been chosen yet.
-Future<bool> loadAmericanDates(ShoppingDatabase database) async =>
+Future<bool> loadAmericanDates(AppDatabase database) async =>
     switch (await database.readSetting(americanDatesKey)) {
       'yes' => true,
       'no' => false,
       _ => PlatformDispatcher.instance.locale.countryCode == 'US',
     };
 
-Future<void> saveAmericanDates(ShoppingDatabase database, bool on) async {
+Future<void> saveAmericanDates(AppDatabase database, bool on) async {
   await database.writeSetting(americanDatesKey, on ? 'yes' : 'no');
   americanDates.value = on;
 }

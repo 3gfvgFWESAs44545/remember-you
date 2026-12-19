@@ -1,19 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../log_error.dart';
 
 const wishesShareByDefaultKey = 'wishesShareByDefault';
 
-Future<bool> loadWishesShareByDefault(ShoppingDatabase database) async =>
+Future<bool> loadWishesShareByDefault(AppDatabase database) async =>
     await database.readSetting(wishesShareByDefaultKey) == 'yes';
 
 /// The settings for the Wish List.
 class WishSettingsPage extends StatefulWidget {
   const WishSettingsPage({super.key, required this.database});
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
 
   @override
   State<WishSettingsPage> createState() => _WishSettingsPageState();
@@ -65,7 +65,7 @@ class _WishSettingsPageState extends State<WishSettingsPage> {
                   SwitchListTile(
                     title: const Text('Share new wishes with the household'),
                     subtitle: Text(
-                      widget.database.sharedShopping
+                      widget.database.isHousehold
                           ? 'You can still keep one private when you add it'
                           : 'Used when you join a household',
                     ),

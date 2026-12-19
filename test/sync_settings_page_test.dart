@@ -2,7 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/backup/backup_page.dart';
 import 'package:remember_you/features/backup/backup_platform.dart';
 import 'package:remember_you/features/household/household_settings_page.dart';
@@ -12,7 +12,7 @@ void main() {
   testWidgets('Sync shows the previous GitHub result and can sync now', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     final status = ValueNotifier<HouseholdSyncStatus>((
       lastSynced: null,
@@ -60,7 +60,7 @@ void main() {
   testWidgets('Back up now records a successful Android save', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(database.initialize);
     final messenger = tester.binding.defaultBinaryMessenger;

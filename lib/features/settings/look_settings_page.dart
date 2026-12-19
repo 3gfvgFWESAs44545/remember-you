@@ -4,7 +4,7 @@ import '../../app/app_look.dart';
 import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import 'theme_settings_page.dart';
 import '../../log_error.dart';
 
@@ -17,7 +17,7 @@ class LookSettingsPage extends StatefulWidget {
   });
 
   /// The device's own settings, shared by every workspace on it.
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final AppIconSwitcher switcher;
 
   @override

@@ -2,7 +2,7 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/extra_tools.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/task_repeat.dart';
 import 'package:remember_you/features/lists/optional_list_page.dart';
 
@@ -25,7 +25,7 @@ void main() {
   });
 
   test('ticking a repeating task keeps history and brings it back', () async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await database.initialize();
     await database.saveRecord(RecordKind.tasks, {
@@ -61,7 +61,7 @@ void main() {
   testWidgets('a task can be set to repeat from the editor', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(database.initialize);
     await tester.pumpWidget(

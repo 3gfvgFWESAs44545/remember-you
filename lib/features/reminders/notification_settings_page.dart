@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
-import 'life_admin_artwork.dart';
+import '../../data/app_database.dart';
+import '../life_admin/life_admin_artwork.dart';
 import 'reminder_notifications.dart';
 import 'reminder_rules.dart';
 import '../../log_error.dart';
@@ -14,7 +14,7 @@ class NotificationSettingsPage extends StatefulWidget {
     required this.notifications,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final ReminderNotifications notifications;
 
   @override

@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/app/design.dart';
 import 'package:remember_you/data/extra_tools.dart';
-import 'package:remember_you/data/shopping_database.dart';
-import 'package:remember_you/features/planning/life_admin_steps.dart';
+import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/features/life_admin/life_admin_steps.dart';
 import 'package:remember_you/features/recommendations/recommendations_page.dart';
 
 void main() {
@@ -31,7 +31,7 @@ void main() {
   testWidgets('people are suggested and ticking off adds a thank-you task', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();

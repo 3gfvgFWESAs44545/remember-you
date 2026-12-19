@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/palette.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import 'shopping_aisles.dart';
 import '../../log_error.dart';
 
@@ -11,7 +11,7 @@ import '../../log_error.dart';
 class ShoppingSettingsPage extends StatefulWidget {
   const ShoppingSettingsPage({super.key, required this.database});
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
 
   @override
   State<ShoppingSettingsPage> createState() => _ShoppingSettingsPageState();
@@ -455,7 +455,7 @@ class _AisleNameDialogState extends State<_AisleNameDialog> {
 /// Asks for a new aisle name and adds it to the saved aisles.
 Future<String?> addShoppingAisle(
   BuildContext context,
-  ShoppingDatabase database,
+  AppDatabase database,
 ) async {
   final aisles = await loadShoppingAisles(database);
   if (!context.mounted) return null;

@@ -5,8 +5,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:remember_you/data/shopping_database.dart';
-import 'package:remember_you/features/planning/occasion_plan_page.dart';
+import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/sync/household_sync.dart';
 
 SharedEntry item(
@@ -42,13 +42,13 @@ void main() {
   test(
     'tasks and shared wishes sync in a separate file and retain the assignee',
     () async {
-      final first = ShoppingDatabase.withExecutor(
+      final first = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
-      final second = ShoppingDatabase.withExecutor(
+      final second = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(first.close);
       addTearDown(second.close);
@@ -193,9 +193,9 @@ void main() {
   test(
     'an older journal recovers the gift date still saved on device',
     () async {
-      final database = ShoppingDatabase.withExecutor(
+      final database = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(database.close);
       await database.initialize();
@@ -474,13 +474,13 @@ void main() {
   test(
     'two offline workspaces converge through the repository sync path',
     () async {
-      final first = ShoppingDatabase.withExecutor(
+      final first = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
-      final second = ShoppingDatabase.withExecutor(
+      final second = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(first.close);
       addTearDown(second.close);
@@ -528,7 +528,7 @@ void main() {
       });
       addTearDown(client.close);
       final service = GitHubHouseholdSync(client: client);
-      Future<void> sync(ShoppingDatabase database) => database.syncHousehold(
+      Future<void> sync(AppDatabase database) => database.syncHousehold(
         service: service,
         repository: 'owner/household-data',
         token: 'fixture-token',

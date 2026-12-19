@@ -87,3 +87,23 @@ DateTime gregorianEaster(int year) {
   final day = offset + 28 - 31 * (month ~/ 4);
   return DateTime(year, month, day);
 }
+
+/// The next due date [periods] times after [due], for a repeating date.
+DateTime advanceDate(DateTime due, String recurrence, {int periods = 1}) {
+  final preset = OccasionPreset.calendarRules[recurrence];
+  if (preset != null) return preset.inYear(due.year + periods);
+  final months = switch (recurrence) {
+    'Yearly' => 12,
+    'Every six months' => 6,
+    'Quarterly' => 3,
+    'Monthly' => 1,
+    _ => throw ArgumentError.value(recurrence, 'recurrence'),
+  };
+  final nextMonth = DateTime(due.year, due.month + months * periods);
+  final lastDay = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
+  return DateTime(
+    nextMonth.year,
+    nextMonth.month,
+    due.day > lastDay ? lastDay : due.day,
+  );
+}

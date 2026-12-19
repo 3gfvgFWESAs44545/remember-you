@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/extra_tools.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/workspace_setup.dart';
 import 'package:remember_you/features/onboarding/setup_page.dart';
 
@@ -47,9 +47,9 @@ void main() {
     expect(finished, isTrue);
   });
   test('household setup seeds a shareable plan only once', () async {
-    final household = ShoppingDatabase.withExecutor(
+    final household = AppDatabase.withExecutor(
       NativeDatabase.memory(),
-      sharedShopping: true,
+      isHousehold: true,
     );
     addTearDown(household.close);
     await household.initialize();
@@ -79,9 +79,9 @@ void main() {
   test(
     'household setup preserves planning records already on the device',
     () async {
-      final household = ShoppingDatabase.withExecutor(
+      final household = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(household.close);
       await household.initialize();

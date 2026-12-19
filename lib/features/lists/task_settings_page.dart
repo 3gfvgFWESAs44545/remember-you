@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../data/task_repeat.dart';
 import '../../log_error.dart';
 
@@ -9,7 +9,7 @@ import '../../log_error.dart';
 class TaskSettingsPage extends StatefulWidget {
   const TaskSettingsPage({super.key, required this.database});
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
 
   @override
   State<TaskSettingsPage> createState() => _TaskSettingsPageState();
@@ -169,7 +169,7 @@ class _TaskSettingsPageState extends State<TaskSettingsPage> {
                             ),
                     ),
                   ),
-                  if (widget.database.sharedShopping)
+                  if (widget.database.isHousehold)
                     SwitchListTile(
                       title: const Text('Assign new tasks to me'),
                       value: preferences.assignToMe,

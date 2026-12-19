@@ -1,16 +1,16 @@
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
-import 'package:remember_you/features/planning/notification_settings_page.dart';
-import 'package:remember_you/features/planning/planning_page.dart';
-import 'package:remember_you/features/planning/reminder_notifications.dart';
+import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/features/reminders/notification_settings_page.dart';
+import 'package:remember_you/features/occasions/planning_page.dart';
+import 'package:remember_you/features/reminders/reminder_notifications.dart';
 
 import 'support/quick_add.dart';
 
 void main() {
   testWidgets('a person can save a birthday reminder override', (tester) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await database.initialize();
     await tester.pumpWidget(
@@ -54,7 +54,7 @@ void main() {
   testWidgets('notification type stages save and can return to the default', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await database.initialize();
     await tester.pumpWidget(

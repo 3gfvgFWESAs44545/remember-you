@@ -3,12 +3,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/features/planning/planning_page.dart';
-import 'package:remember_you/features/planning/birthday_dates.dart';
-import 'package:remember_you/features/planning/reminder_messages.dart';
-import 'package:remember_you/features/planning/reminder_notifications.dart';
-import 'package:remember_you/features/planning/reminder_rules.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/birthday_dates.dart';
+import 'package:remember_you/features/reminders/reminder_messages.dart';
+import 'package:remember_you/features/reminders/reminder_notifications.dart';
+import 'package:remember_you/features/reminders/reminder_rules.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
@@ -20,10 +19,10 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     AndroidFlutterLocalNotificationsPlugin.registerWith();
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final home = ShoppingDatabase.withExecutor(NativeDatabase.memory());
-    final household = ShoppingDatabase.withExecutor(
+    final home = AppDatabase.withExecutor(NativeDatabase.memory());
+    final household = AppDatabase.withExecutor(
       NativeDatabase.memory(),
-      sharedShopping: true,
+      isHousehold: true,
     );
     addTearDown(home.close);
     addTearDown(household.close);
@@ -156,7 +155,7 @@ void main() {
   test(
     'reminder stages use an item override before its category defaults',
     () async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await database.initialize();
       await database.writeSetting('reminderStages.renewals', '14');
@@ -210,7 +209,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       AndroidFlutterLocalNotificationsPlugin.registerWith();
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await database.initialize();
       await database.saveRecord(RecordKind.renewals, {
@@ -308,9 +307,9 @@ void main() {
       expect(calls.last.arguments['title'], 'Remember You test notification');
       expect(await notifications.enabled(), isFalse);
 
-      final household = ShoppingDatabase.withExecutor(
+      final household = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(household.close);
       await household.initialize();

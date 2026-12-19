@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/ry_icons.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 
 /// One past occasion or birthday: what was done and what was bought.
 typedef PlanHistoryEntry = ({

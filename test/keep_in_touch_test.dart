@@ -6,11 +6,11 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/keep_in_touch.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
-import 'package:remember_you/features/planning/reminder_notifications.dart';
+import 'package:remember_you/features/reminders/reminder_notifications.dart';
 
-Future<List<MethodCall>> _schedule(ShoppingDatabase database) async {
+Future<List<MethodCall>> _schedule(AppDatabase database) async {
   const channel = MethodChannel('dexterous.com/flutter/local_notifications');
   const zones = MethodChannel('flutter_timezone');
   final messenger =
@@ -38,7 +38,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('old Catch Up visits carry over and only chosen ways count', () async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await database.initialize();
     await database.saveRecord(RecordKind.people, {'title': 'Sam Patel'});
@@ -87,7 +87,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     AndroidFlutterLocalNotificationsPlugin.registerWith();
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await database.initialize();
     await database.writeSetting('notifications', 'enabled');
@@ -126,7 +126,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 1200);
     addTearDown(tester.view.reset);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();

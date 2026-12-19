@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
 
-import '../data/shopping_database.dart';
+import '../data/app_database.dart';
 import 'app_look.dart';
 
 /// Light paper, dark ink or pure black for OLED screens.
@@ -37,7 +37,7 @@ const themeWallpaperKey = 'themeWallpaper';
 /// The theme choice in use now. The app rebuilds when it changes.
 final appTheme = ValueNotifier<ThemeChoice>(defaultThemeChoice);
 
-Future<ThemeChoice> loadThemeChoice(ShoppingDatabase database) async => (
+Future<ThemeChoice> loadThemeChoice(AppDatabase database) async => (
   shade:
       ThemeShade.values.asNameMap()[await database.readSetting(
         themeShadeKey,
@@ -47,10 +47,7 @@ Future<ThemeChoice> loadThemeChoice(ShoppingDatabase database) async => (
   wallpaper: await database.readSetting(themeWallpaperKey) == 'yes',
 );
 
-Future<void> saveThemeChoice(
-  ShoppingDatabase database,
-  ThemeChoice choice,
-) async {
+Future<void> saveThemeChoice(AppDatabase database, ThemeChoice choice) async {
   await database.writeSetting(themeShadeKey, choice.shade.name);
   await database.writeSetting(
     themeFollowPhoneKey,

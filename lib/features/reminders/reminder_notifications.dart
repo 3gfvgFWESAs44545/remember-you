@@ -6,14 +6,14 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/optional_list_dates.dart';
-import 'birthday_dates.dart';
-import 'occasion_plan_page.dart';
+import '../../data/birthday_dates.dart';
 import 'reminder_messages.dart';
 import 'reminder_rules.dart';
 import '../../log_error.dart';
+import '../../data/occasion_plans.dart';
 
 export 'reminder_messages.dart' show ReminderLink;
 
@@ -129,12 +129,12 @@ timezone.TZDateTime? reminderTime(
 class ReminderNotifications {
   ReminderNotifications(
     this.database, {
-    ShoppingDatabase? settingsDatabase,
+    AppDatabase? settingsDatabase,
     this.workspaceId = "household",
   }) : settingsDatabase = settingsDatabase ?? database;
 
-  final ShoppingDatabase database;
-  final ShoppingDatabase settingsDatabase;
+  final AppDatabase database;
+  final AppDatabase settingsDatabase;
   final String workspaceId;
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _initialization;
@@ -273,7 +273,7 @@ class ReminderNotifications {
     final assignments =
         <
           ({
-            ShoppingDatabase source,
+            AppDatabase source,
             int id,
             String marker,
             String login,
@@ -282,7 +282,7 @@ class ReminderNotifications {
           })
         >[];
     for (final source in {settingsDatabase, database}) {
-      final workspace = source.sharedShopping ? workspaceId : 'personal';
+      final workspace = source.isHousehold ? workspaceId : 'personal';
       final gifts = await source.loadRecords(RecordKind.gifts);
       for (final kind in [
         RecordKind.people,
@@ -337,7 +337,7 @@ class ReminderNotifications {
         }
       }
       final tasks = await source.loadRecords(RecordKind.tasks);
-      final taskSettings = source.sharedShopping
+      final taskSettings = source.isHousehold
           ? await source.readSettings()
           : const <String, String>{};
       // Forget assignment notices for tasks that no longer exist.
@@ -354,7 +354,7 @@ class ReminderNotifications {
         final marker = '$_assignmentNoticePrefix${task.id}';
         if (!taskReminderApplies(
           fields,
-          household: source.sharedShopping,
+          household: source.isHousehold,
           login: login,
         )) {
           if (fields['complete'] != 'yes' &&
@@ -365,7 +365,7 @@ class ReminderNotifications {
           }
           continue;
         }
-        if (source.sharedShopping && login != null) {
+        if (source.isHousehold && login != null) {
           final noticeId = _stageId(
             '$workspace/assigned',
             task.id,

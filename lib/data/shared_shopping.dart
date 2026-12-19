@@ -1,6 +1,6 @@
-part of 'shopping_database.dart';
+part of 'app_database.dart';
 
-extension SharedShoppingStorage on ShoppingDatabase {
+extension SharedShoppingStorage on AppDatabase {
   Future<void> _initializeShoppingJournal() => customStatement('''
     CREATE TABLE IF NOT EXISTS household_shopping_journal (
       id TEXT PRIMARY KEY,
@@ -11,7 +11,7 @@ extension SharedShoppingStorage on ShoppingDatabase {
   Future<void> _changeShopping(Future<void> Function() operation) =>
       transaction(() async {
         await operation();
-        if (!sharedShopping) return;
+        if (!isHousehold) return;
         final journal = {
           for (final entry in await loadSharedShopping()) entry.id: entry,
         };
@@ -82,7 +82,7 @@ extension SharedShoppingStorage on ShoppingDatabase {
   );
 
   Future<List<SharedEntry>> loadSharedShopping() async {
-    if (!sharedShopping) {
+    if (!isHousehold) {
       throw StateError('Open household storage before reading shared items.');
     }
     final rows = await customSelect(

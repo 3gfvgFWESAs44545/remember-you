@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
-import 'birthday_settings_page.dart';
-import 'notification_settings_page.dart';
-import 'reminder_rules.dart';
+import '../../data/app_database.dart';
+import '../people/birthday_settings_page.dart';
+import '../reminders/notification_settings_page.dart';
+import '../reminders/reminder_rules.dart';
 import '../../log_error.dart';
 
 /// Settings that belong to the Occasions area.
@@ -16,7 +16,7 @@ class OccasionSettingsPage extends StatefulWidget {
   });
 
   /// Reminder lead times live with the device's notification settings.
-  final ShoppingDatabase reminderPreferences;
+  final AppDatabase reminderPreferences;
   final Future<void> Function()? onChanged;
 
   @override

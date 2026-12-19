@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_look.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../log_error.dart';
 
 /// Settings → Look → Theme: light, dark or black, following the phone, and
@@ -12,7 +12,7 @@ class ThemeSettingsPage extends StatefulWidget {
   const ThemeSettingsPage({super.key, required this.database});
 
   /// The device's own settings, shared by every workspace on it.
-  final ShoppingDatabase database;
+  final AppDatabase database;
 
   @override
   State<ThemeSettingsPage> createState() => _ThemeSettingsPageState();

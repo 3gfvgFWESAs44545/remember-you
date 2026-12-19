@@ -1,4 +1,4 @@
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 
 const defaultReminderStages = [30, 14, 7];
 
@@ -34,7 +34,7 @@ List<int>? parseReminderStages(String? value) {
 }
 
 Future<List<int>> reminderStages(
-  ShoppingDatabase database,
+  AppDatabase database,
   RecordKind kind,
   Map<String, String> fields,
 ) async {

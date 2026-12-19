@@ -1,4 +1,4 @@
-part of 'shopping_database.dart';
+part of 'app_database.dart';
 
 class PersonalRestoreNotEmptyException implements Exception {
   const PersonalRestoreNotEmptyException();
@@ -31,7 +31,7 @@ bool _backsUpSetting(String key) =>
 /// Holds automatic gift task keys, which start with a person's number.
 const _skippedGiftTasksSetting = 'peopleSkippedGiftTasks';
 
-extension PersonalBackup on ShoppingDatabase {
+extension PersonalBackup on AppDatabase {
   static const _recordKinds = [
     RecordKind.people,
     RecordKind.occasions,
@@ -44,7 +44,7 @@ extension PersonalBackup on ShoppingDatabase {
   ];
 
   Future<String> exportPersonalBackup() {
-    if (sharedShopping) throw StateError('Expected a personal workspace.');
+    if (isHousehold) throw StateError('Expected a personal workspace.');
     return transaction(() async {
       final tools = await readExtraTools();
       final enabled = await readEnabledLists();
@@ -84,7 +84,7 @@ extension PersonalBackup on ShoppingDatabase {
   }
 
   Future<void> restorePersonalBackup(String contents) async {
-    if (sharedShopping) throw StateError('Expected a personal workspace.');
+    if (isHousehold) throw StateError('Expected a personal workspace.');
     final decoded = jsonDecode(contents);
     if (decoded is! Map<String, dynamic> ||
         decoded['version'] != 1 ||
