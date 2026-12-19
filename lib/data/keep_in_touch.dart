@@ -152,6 +152,19 @@ class KeepInTouch {
     return DateTime(from.year, from.month, from.day + gapDays);
   }
 
+  /// The day you asked a reminder to come back, with "Remind tomorrow" or
+  /// "Remind next week".
+  DateTime? get snoozedUntil =>
+      DateTime.tryParse(_fields['snoozedUntil'] ?? '');
+
+  /// When the next nudge is due: the due date, or later if you put it off.
+  DateTime? get nextNudge {
+    final from = due;
+    final snoozed = snoozedUntil;
+    if (from == null || snoozed == null || !snoozed.isAfter(from)) return from;
+    return snoozed;
+  }
+
   /// Days until due: negative once overdue.
   int? daysLeft(DateTime today) {
     final next = due;
@@ -264,6 +277,18 @@ extension KeepInTouchRecords on AppDatabase {
     await _addLog(keep, date, how, note);
   }
 
+  /// Puts off the reminder about [personId] until [until].
+  Future<void> snoozeCatchUp(int personId, DateTime until) async {
+    final keep = (await loadKeepInTouch())[personId];
+    if (keep == null) throw const StaleRecordException();
+    await saveRecord(
+      RecordKind.catchUp,
+      {...keep.record.fields, 'snoozedUntil': dateValue(until)},
+      id: keep.record.id,
+      expected: keep.record.fields,
+    );
+  }
+
   Future<void> _addLog(
     KeepInTouch keep,
     DateTime date,
@@ -286,7 +311,7 @@ extension KeepInTouchRecords on AppDatabase {
       'visitDates': jsonEncode([
         for (final entry in entries.reversed) dateValue(entry.date),
       ]),
-    };
+    }..remove('snoozedUntil'); // A catch-up starts the gap again.
     await saveRecord(
       RecordKind.catchUp,
       fields,

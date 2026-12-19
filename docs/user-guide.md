@@ -34,7 +34,7 @@ Catch Up now lives in People. Anyone you keep in touch with appears in **Keep in
 
 On someone’s page, the **Keep in touch** card says when you last caught up. Tap **Saw them**, **Called**, **Messaged** or **Video** to log a catch-up, pick when, and add a note if you like. Only the ways you ticked reset the reminder. Recent catch-ups are listed underneath. The sliders button changes how often, or turns it off. Home shows the people due a catch-up as faces, with a nudge for the most overdue.
 
-Reminders come one per person on the day they’re due, then weekly until you log a catch-up. In the **People** gear you can switch to a **Weekly round-up** on a day you choose, change the time, or turn reminders off. You can also keep in touch with new people by default, and set the usual gap. Catch-ups stay on your phone, even in a shared household.
+Reminders come one per person on the day they’re due, with a friendly nudge that uses their name and says when you last caught up. Tap **Already done** to log a catch-up today, or **Tomorrow** or **Next week** to be reminded then, all without opening the app. If you leave it, you’re nudged again a week later, until you log a catch-up. In the **People** gear you can switch to a **Weekly round-up** on a day you choose, change the time, or turn reminders off. You can also keep in touch with new people by default, and set the usual gap. Catch-ups stay on your phone, even in a shared household.
 
 ## Birthdays and occasions
 

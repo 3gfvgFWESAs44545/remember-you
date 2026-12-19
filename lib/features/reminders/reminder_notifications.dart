@@ -10,6 +10,7 @@ import '../../data/app_database.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/optional_list_dates.dart';
 import '../../data/birthday_dates.dart';
+import 'catch_up_actions.dart';
 import 'reminder_messages.dart';
 import 'reminder_rules.dart';
 import '../../log_error.dart';
@@ -149,8 +150,11 @@ class ReminderNotifications {
   /// Reminders the person tapped while the app was open or in the background.
   static Stream<ReminderLink> get taps => _taps.stream;
 
-  static void _onTap(NotificationResponse response) =>
-      handleTapPayload(response.payload);
+  static void _onTap(NotificationResponse response) {
+    // Buttons are handled in the background by [handleCatchUpButton].
+    if (response.actionId != null) return;
+    handleTapPayload(response.payload);
+  }
 
   @visibleForTesting
   static void handleTapPayload(String? payload) {
@@ -185,6 +189,39 @@ class ReminderNotifications {
     ),
   );
 
+  /// A nudge about one person, with buttons to log it or put it off. It
+  /// clears itself just before the next weekly nudge, so only one shows.
+  static final _catchUpDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _channel,
+      'Remember You reminders',
+      channelDescription: 'Notifications for upcoming occasions and renewals',
+      visibility: NotificationVisibility.private,
+      timeoutAfter: const Duration(days: 7, hours: -1).inMilliseconds,
+      actions: [
+        for (final action in CatchUpAction.values)
+          AndroidNotificationAction(action.id, action.label),
+      ],
+    ),
+  );
+
+  static const _notesChannel = 'remember_you_catch_up_notes';
+
+  /// A quiet note after a catch-up button, which goes away by itself.
+  static const _noteDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _notesChannel,
+      'Catch-up confirmations',
+      channelDescription: 'A quick note after you tap a catch-up button',
+      importance: Importance.low,
+      priority: Priority.low,
+      playSound: false,
+      enableVibration: false,
+      visibility: NotificationVisibility.private,
+      timeoutAfter: 8000,
+    ),
+  );
+
   Future<void> _initialize() async {
     const settings = InitializationSettings(
       android: AndroidInitializationSettings('remember_you_notification'),
@@ -192,6 +229,7 @@ class ReminderNotifications {
     await _plugin.initialize(
       settings: settings,
       onDidReceiveNotificationResponse: _onTap,
+      onDidReceiveBackgroundNotificationResponse: handleCatchUpButton,
     );
     timezone_data.initializeTimeZones();
   }
@@ -430,7 +468,8 @@ class ReminderNotifications {
           final due = [
             for (final entry in keep.entries)
               if (people[entry.key] case final name?)
-                if (entry.value.due case final date? when !date.isAfter(day))
+                if (entry.value.nextNudge case final date?
+                    when !date.isAfter(day))
                   name,
           ];
           if (due.isNotEmpty) {
@@ -459,35 +498,45 @@ class ReminderNotifications {
         } else {
           for (final entry in keep.entries) {
             final name = people[entry.key];
-            final due = entry.value.due;
-            if (name == null || due == null) continue;
-            // On the day it's due, then once a week until you log a
-            // catch-up or change how often.
-            var day = due;
+            final start = entry.value.nextNudge;
+            if (name == null || start == null) continue;
+            final snoozed = entry.value.snoozedUntil;
+            // On the day it's due, or the day you asked for, then once a week
+            // until you log a catch-up or tap a button. The next few weeks
+            // are booked so the follow-ups come even if the app stays shut.
+            var day = start;
             while (!at(day).isAfter(now)) {
+              final shown = _stageId(workspace, entry.value.record.id, day);
+              // Keep the latest nudge in the shade so its buttons still work.
+              visibleIds.add(shown);
               day = DateTime(day.year, day.month, day.day + 7);
             }
-            final id = _stageId(workspace, entry.value.record.id, day);
-            visibleIds.add(id);
-            final last = entry.value.lastEntry;
-            upcoming.add((
-              id: id,
-              at: at(day),
-              kind: RecordKind.catchUp,
-              message: (
-                title: '👋 Time to catch up with $name',
-                body: last == null
-                    ? catchUpSuggestion(name, entry.value.record.id)
-                    : 'Last time: ${last.how.label.toLowerCase()} '
-                          '${agoLabel(last.date, today)}. '
-                          '${catchUpSuggestion(name, entry.value.record.id)}',
-              ),
-              link: (
+            for (var week = 0; week < 4; week++) {
+              final when = DateTime(day.year, day.month, day.day + 7 * week);
+              final id = _stageId(workspace, entry.value.record.id, when);
+              visibleIds.add(id);
+              upcoming.add((
+                id: id,
+                at: at(when),
                 kind: RecordKind.catchUp,
-                recordId: entry.key,
-                workspace: workspace,
-              ),
-            ));
+                message: catchUpMessage(
+                  person: name,
+                  nudge: when == start
+                      ? (start == snoozed
+                            ? CatchUpNudge.snoozed
+                            : CatchUpNudge.due)
+                      : CatchUpNudge.again,
+                  seed: entry.value.record.id + when.day + when.month,
+                  today: when,
+                  last: entry.value.lastEntry,
+                ),
+                link: (
+                  kind: RecordKind.catchUp,
+                  recordId: entry.key,
+                  workspace: workspace,
+                ),
+              ));
+            }
           }
         }
       }
@@ -540,11 +589,26 @@ class ReminderNotifications {
         title: entry.message.title,
         body: entry.message.body,
         scheduledDate: entry.at,
-        notificationDetails: _details,
+        notificationDetails:
+            entry.kind == RecordKind.catchUp && entry.link.recordId > 0
+            ? _catchUpDetails
+            : _details,
         payload: encodeReminderLink(entry.link),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
     }
+  }
+
+  /// Shows what a catch-up button did, for a few seconds.
+  Future<void> showCatchUpNote(int personId, ReminderMessage message) async {
+    if (!supported) return;
+    await _ensureInitialized();
+    await _plugin.show(
+      id: _stageId('catch-up-note', personId, DateTime(2000)),
+      title: message.title,
+      body: message.body,
+      notificationDetails: _noteDetails,
+    );
   }
 
   int _stageId(String workspace, int recordId, DateTime at) {

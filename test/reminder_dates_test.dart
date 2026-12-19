@@ -69,9 +69,11 @@ void main() {
     );
     await reminders.refresh();
     expect(calls.where((c) => c.method == 'show'), isEmpty);
-    final visit = calls.singleWhere((c) => c.method == 'zonedSchedule');
-    expect(visit.arguments['title'], '👋 Time to catch up with Robin');
-    expect(visit.arguments['body'], contains('Robin'));
+    // The catch-up nudge, then three weekly follow-ups.
+    final visits = calls.where((c) => c.method == 'zonedSchedule').toList();
+    expect(visits, hasLength(4));
+    final visit = visits.first;
+    expect(visit.arguments['title'], contains('Robin'));
     final visitLink = decodeReminderLink(visit.arguments['payload'] as String);
     expect(visitLink?.kind, RecordKind.catchUp);
     expect(visitLink?.workspace, 'personal');
@@ -106,9 +108,12 @@ void main() {
     }, id: task.id);
     calls.clear();
     await reminders.refresh();
+    // Only Robin's catch-up nudges are left.
     expect(
-      calls.singleWhere((c) => c.method == 'zonedSchedule').arguments['title'],
-      '👋 Time to catch up with Robin',
+      calls
+          .where((c) => c.method == 'zonedSchedule')
+          .map((c) => c.arguments['title'] as String),
+      everyElement(contains('Robin')),
     );
   });
 

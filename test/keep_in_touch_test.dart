@@ -8,6 +8,8 @@ import 'package:remember_you/data/keep_in_touch.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
+import 'package:remember_you/features/reminders/catch_up_actions.dart';
+import 'package:remember_you/features/reminders/reminder_messages.dart';
 import 'package:remember_you/features/reminders/reminder_notifications.dart';
 
 Future<List<MethodCall>> _schedule(AppDatabase database) async {
@@ -104,14 +106,25 @@ void main() {
       );
     }
 
-    // One per person is the default.
+    // One per person is the default, booked for the next four weeks so the
+    // weekly follow-ups come even if the app isn't opened.
     var calls = await _schedule(database);
-    expect(calls, hasLength(2));
-    expect(calls.first.arguments['title'], contains('Time to catch up'));
+    expect(calls, hasLength(8));
     expect(
-      calls.map((call) => call.arguments['body']).join(' '),
+      calls.map((call) => call.arguments['title']).join(' '),
       allOf(contains('Sam'), contains('Nana')),
     );
+    expect(
+      calls.map((call) => call.arguments['body']).join(' '),
+      contains('ago.'),
+    );
+    final buttons = [
+      for (final action
+          in (calls.first.arguments['platformSpecifics'] as Map)['actions']
+              as List)
+        (action as Map)['title'],
+    ];
+    expect(buttons, ['Already done', 'Tomorrow', 'Next week']);
 
     await database.writeSetting(keepInTouchNotifyKey, 'weekly');
     calls = await _schedule(database);
@@ -120,6 +133,126 @@ void main() {
 
     await database.writeSetting(keepInTouchNotifyKey, 'off');
     expect(await _schedule(database), isEmpty);
+  });
+
+  test('catch-up buttons log it or put it off', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.initialize();
+    await database.writeSetting('notifications', 'enabled');
+    await database.saveRecord(RecordKind.people, {'title': 'Sam Patel'});
+    final sam = (await database.loadRecords(RecordKind.people)).single;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime days(int count) =>
+        DateTime(today.year, today.month, today.day + count);
+    await database.saveKeepInTouch(
+      sam,
+      gapDays: 90,
+      counts: {CatchUpWay.called, CatchUpWay.video},
+      lastCatchUp: days(-100),
+      lastHow: CatchUpWay.called,
+    );
+
+    // Remind tomorrow: the next nudge comes tomorrow, then weekly.
+    var note = await applyCatchUpAction(
+      database,
+      sam.id,
+      CatchUpAction.tomorrow,
+      now,
+    );
+    expect(note?.body, 'I’ll nudge you about Sam again tomorrow.');
+    var keep = (await database.loadKeepInTouch())[sam.id]!;
+    expect(keep.snoozedUntil, days(1));
+    expect(keep.nextNudge, days(1));
+    var calls = await _schedule(database);
+    expect(calls, hasLength(4));
+    final first = calls.first.arguments;
+    expect(first['scheduledDateTime'], startsWith(dateValue(days(1))));
+    expect(first['title'], contains('Sam'));
+    expect(first['title'], isNot(contains('Patel')));
+    expect(
+      calls[1].arguments['scheduledDateTime'],
+      startsWith(dateValue(days(8))),
+    );
+
+    // Remind next week.
+    note = await applyCatchUpAction(
+      database,
+      sam.id,
+      CatchUpAction.nextWeek,
+      now,
+    );
+    expect(note?.title, contains('Next week'));
+    keep = (await database.loadKeepInTouch())[sam.id]!;
+    expect(keep.nextNudge, days(7));
+
+    // Already done: logged today as a way that counts, and the snooze goes.
+    note = await applyCatchUpAction(database, sam.id, CatchUpAction.done, now);
+    expect(note?.body, contains('Next nudge in 3 months'));
+    keep = (await database.loadKeepInTouch())[sam.id]!;
+    expect(keep.log.first.date, today);
+    expect(keep.log.first.how, CatchUpWay.called);
+    expect(keep.snoozedUntil, isNull);
+    expect(keep.due, days(90));
+    expect(keep.nextNudge, days(90));
+
+    // Nobody to nudge once keeping in touch is off.
+    await database.stopKeepingInTouch(sam.id);
+    expect(
+      await applyCatchUpAction(database, sam.id, CatchUpAction.done, now),
+      isNull,
+    );
+  });
+
+  test('catch-up nudges are personal and change as they repeat', () {
+    final today = DateTime(2026, 12, 19);
+    final last = (
+      date: DateTime(2026, 9, 10),
+      how: CatchUpWay.called,
+      note: '',
+    );
+    final titles = <String>{};
+    for (var seed = 0; seed < 5; seed++) {
+      final due = catchUpMessage(
+        person: 'Sam Patel',
+        nudge: CatchUpNudge.due,
+        seed: seed,
+        today: today,
+        last: last,
+      );
+      titles.add(due.title);
+      expect(due.title, contains('Sam'));
+      expect(due.title, isNot(contains('Patel')));
+      expect(due.body, startsWith('You last called Sam 3 months ago.'));
+    }
+    expect(titles, hasLength(5));
+    expect(
+      catchUpMessage(
+        person: 'Sam Patel',
+        nudge: CatchUpNudge.again,
+        seed: 0,
+        today: today,
+        last: last,
+      ).title,
+      contains('Still keen'),
+    );
+    expect(
+      catchUpMessage(
+        person: 'Nana',
+        nudge: CatchUpNudge.snoozed,
+        seed: 0,
+        today: today,
+      ).title,
+      contains('Nana'),
+    );
+    expect(catchUpGapLabel(90), '3 months');
+    expect(catchUpGapLabel(14), '2 weeks');
+    expect(CatchUpAction.fromId('catchUpNextWeek'), CatchUpAction.nextWeek);
+    expect(CatchUpAction.fromId('somethingElse'), isNull);
   });
 
   testWidgets('Home shows who is due a catch-up', (tester) async {

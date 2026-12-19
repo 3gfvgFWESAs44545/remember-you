@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../data/app_database.dart';
+import '../../data/keep_in_touch.dart';
 import '../../data/occasion_plans.dart';
 
 /// The words on a phone reminder.
@@ -169,3 +170,100 @@ ReminderMessage taskAssignedMessage(String task, int seed) => (
     '“$task” is yours now. No pressure!',
   ]),
 );
+
+/// Which reminder about a catch-up this is: the first on the day it's due,
+/// one you asked for with "Tomorrow" or "Next week", or a weekly follow-up
+/// when the last one went unanswered.
+enum CatchUpNudge { due, snoozed, again }
+
+/// "Sam" from "Sam Patel".
+String firstName(String name) {
+  final first = name.trim().split(RegExp(r'\s+')).first;
+  return first.isEmpty ? name : first;
+}
+
+/// "You last saw Sam 3 months ago."
+String? _lastCatchUpLine(String name, CatchUpEntry? last, DateTime today) {
+  if (last == null) return null;
+  final ago = agoLabel(last.date, today);
+  return switch (last.how) {
+    CatchUpWay.saw => 'You last saw $name $ago.',
+    CatchUpWay.called => 'You last called $name $ago.',
+    CatchUpWay.messaged => 'You last messaged $name $ago.',
+    CatchUpWay.video => 'Your last video call with $name was $ago.',
+  };
+}
+
+/// A friendly, personal nudge to catch up with [person].
+ReminderMessage catchUpMessage({
+  required String person,
+  required CatchUpNudge nudge,
+  required int seed,
+  required DateTime today,
+  CatchUpEntry? last,
+}) {
+  final name = firstName(person);
+  final lastLine = _lastCatchUpLine(name, last, today);
+  switch (nudge) {
+    case CatchUpNudge.due:
+      return (
+        title: _pick(seed, [
+          '👋 Time for a catch-up with $name?',
+          '☕ Fancy a cuppa with $name?',
+          '💌 $name’s due a hello',
+          '🌼 How’s $name doing?',
+          '📞 Been a while since you and $name caught up',
+        ]),
+        body: [
+          ?lastLine,
+          _pick(seed ~/ 5, [
+            'Coffee, a walk or a quick call, whatever suits.',
+            'No rush, just a friendly nudge.',
+            'Even a quick “thinking of you” message counts.',
+            'See if $name fancies a walk or a bite to eat.',
+          ]),
+        ].join(' '),
+      );
+    case CatchUpNudge.snoozed:
+      return (
+        title: _pick(seed, [
+          '⏰ As promised, here’s your nudge about $name',
+          '🙌 Back again: $name',
+          '😊 Remember $name? You asked me to nudge you',
+        ]),
+        body: _pick(seed ~/ 3, [
+          'Got a minute for a quick hello today?',
+          'A good day for a catch-up, maybe?',
+          'A message, a call or a cuppa, whatever feels right.',
+        ]),
+      );
+    case CatchUpNudge.again:
+      return (
+        title: _pick(seed, [
+          '😌 Still keen to catch up with $name?',
+          '👀 $name’s still on your catch-up list',
+          '🫶 Another gentle nudge about $name',
+        ]),
+        body: [
+          ?lastLine,
+          _pick(seed ~/ 3, [
+            'No pressure. Tap Already done if you’ve caught up.',
+            'Whenever you’re ready. It doesn’t need to be a big thing.',
+            'A quick message is a lovely start.',
+          ]),
+        ].join(' '),
+      );
+  }
+}
+
+/// "a week", "3 months", for when the next nudge comes.
+String catchUpGapLabel(int days) => switch (days) {
+  7 => 'a week',
+  14 => '2 weeks',
+  30 || 31 => 'a month',
+  90 => '3 months',
+  _ when days % 30 == 0 => '${days ~/ 30} months',
+  _ when days % 7 == 0 => '${days ~/ 7} weeks',
+  1 => 'a day',
+  _ => '$days days',
+};
