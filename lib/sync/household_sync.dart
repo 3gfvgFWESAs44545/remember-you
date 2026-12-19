@@ -155,9 +155,6 @@ class GitHubHouseholdSync {
         !{'.', '..', 'remember-you'}.contains(parts.last.toLowerCase());
   }
 
-  static bool validNewRepositoryName(String name) =>
-      validRepository('household/${name.trim()}');
-
   static String? repositoryFromAddress(String address) {
     final value = address.trim();
     if (validRepository(value)) return value.toLowerCase();
@@ -186,49 +183,6 @@ class GitHubHouseholdSync {
     'Content-Type': 'application/json',
     'X-GitHub-Api-Version': '2022-11-28',
   };
-
-  Future<String> createPrivateRepository({
-    required String name,
-    required String token,
-  }) async {
-    if (!validNewRepositoryName(name) || token.trim().isEmpty) {
-      throw const HouseholdSyncException(
-        'Enter a separate repository name and a GitHub access token.',
-      );
-    }
-    final response = await _request(
-      'POST',
-      '/user/repos',
-      _headers(token),
-      body: {
-        'name': name.trim(),
-        'description': 'Private household data for Remember You.',
-        'private': true,
-        'auto_init': true,
-      },
-    );
-    if (response.statusCode == 422) {
-      throw const HouseholdSyncException(
-        'GitHub rejected this name or it is already in use. Choose a different name.',
-      );
-    }
-    if (response.statusCode != 201) {
-      throw const HouseholdSyncException(
-        'GitHub could not create the repository. Check that the token can create private repositories.',
-      );
-    }
-    final repo = _object(response.body);
-    final fullName = repo['full_name'];
-    if (repo['private'] != true ||
-        repo['id'] == _developmentRepositoryId ||
-        fullName is! String ||
-        !validRepository(fullName)) {
-      throw const HouseholdSyncException(
-        'GitHub could not confirm the new private household repository.',
-      );
-    }
-    return fullName.toLowerCase();
-  }
 
   Future<({String path, Map<String, String> headers})> _privateRepository(
     String repository,
@@ -266,30 +220,6 @@ class GitHubHouseholdSync {
       );
     }
     return (path: prefix, headers: headers);
-  }
-
-  Future<bool> inviteMember({
-    required String repository,
-    required String token,
-    required String username,
-  }) async {
-    final login = username.trim();
-    if (!_owner.hasMatch(login)) {
-      throw const HouseholdSyncException('Enter a valid GitHub username.');
-    }
-    final target = await _privateRepository(repository, token);
-    final response = await _request(
-      'PUT',
-      '${target.path}/collaborators/$login',
-      target.headers,
-      body: {'permission': 'push'},
-    );
-    if (response.statusCode == 201) return true;
-    if (response.statusCode == 204) return false;
-    throw const HouseholdSyncException(
-      'GitHub could not send the invitation. Check the username and use a token '
-      'from an account that can manage access to this private repository.',
-    );
   }
 
   Future<List<HouseholdMember>> listMembers({
@@ -355,11 +285,45 @@ class GitHubHouseholdSync {
     return [...core, ...lists];
   }
 
-  /// Checks that [token] can open the private household [repository].
+  /// Checks that [token] can open the private household [repository], and
+  /// that the repository is ready to save to. GitHub can't save files into a
+  /// repository with no commits, so an empty one gets a README first.
   Future<void> checkAccess({
     required String repository,
     required String token,
-  }) => _privateRepository(repository, token);
+  }) async {
+    final target = await _privateRepository(repository, token);
+    final commits = await _request(
+      'GET',
+      '${target.path}/commits',
+      target.headers,
+      query: {'per_page': '1'},
+    );
+    if (commits.statusCode != 409) return;
+    final readme = await _request(
+      'PUT',
+      '${target.path}/contents/README.md',
+      target.headers,
+      body: {
+        'message': 'Start the Remember You household',
+        'content': base64.encode(
+          utf8.encode(
+            '# Remember You household\n\n'
+            'Shared plans and lists for Remember You. Keep this repository '
+            'private.\n',
+          ),
+        ),
+      },
+    );
+    if (readme.statusCode != 200 && readme.statusCode != 201) {
+      throw const HouseholdSyncException(emptyRepositoryMessage);
+    }
+  }
+
+  static const emptyRepositoryMessage =
+      'This repository is empty, and GitHub can’t save to an empty '
+      'repository. Open it on GitHub, tap Add a README, then Commit changes, '
+      'and try again.';
 
   /// Adds [name] to the household's member list in the repository and
   /// returns everyone on it. People who joined with a household code share a
@@ -438,7 +402,8 @@ class GitHubHouseholdSync {
       final read = await _readFresh(path, headers);
       final List<SharedEntry> remote;
       String? sha;
-      if (read.statusCode == 404) {
+      // 409: the repository has no commits yet, so there's no file either.
+      if (read.statusCode == 404 || read.statusCode == 409) {
         remote = const [];
       } else if (read.statusCode == 200) {
         final file = _object(read.body);
@@ -505,9 +470,7 @@ class GitHubHouseholdSync {
         );
       }
     }
-    throw const HouseholdSyncException(
-      'GitHub could not apply this update. Confirm the repository has an initial commit and try again.',
-    );
+    throw const HouseholdSyncException(emptyRepositoryMessage);
   }
 
   String _encode(List<SharedEntry> entries) => jsonEncode({

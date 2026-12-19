@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import '../household/create_household_repository.dart';
 import '../household/household_code_join.dart';
 import '../household/household_code_qr.dart';
+import '../household/household_owner_setup_page.dart';
 import '../../sync/household_code.dart';
-import '../household/household_setup_guide.dart';
 import '../life_admin/life_admin_artwork.dart';
 import '../occasions/occasion_art.dart';
 
@@ -47,7 +46,7 @@ class _SetupPageState extends State<SetupPage> {
   final _githubForm = GlobalKey<FormState>();
   final _githubRepository = TextEditingController();
   String? _repository;
-  CreatedHousehold? _createdHousehold;
+  String? _ownerToken;
   var _region = americanDates.value ? SetupRegion.us : SetupRegion.uk;
   late final _presets = {..._region.recommended};
   DateTime? _anniversary;
@@ -66,7 +65,7 @@ class _SetupPageState extends State<SetupPage> {
     _step = step;
     if (step == _Step.mode) {
       _repository = null;
-      _createdHousehold = null;
+      _ownerToken = null;
     }
   });
 
@@ -93,24 +92,28 @@ class _SetupPageState extends State<SetupPage> {
     }
   }
 
-  Future<void> _selectHousehold({required bool join}) async {
+  Future<void> _joinWithCode() async {
     if (_saving || !_githubForm.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    // A household code always joins, whichever button was tapped.
-    final code = decodeHouseholdCode(_githubRepository.text) != null;
     final repository = await joinFromHouseholdText(
       context,
       _githubRepository.text,
     );
     if (repository == null || !mounted) return;
-    if (join || code) {
-      await _saveSetup(() => widget.onJoinHousehold(repository));
-    } else {
-      setState(() {
-        _repository = repository;
-        _step = _Step.occasions;
-      });
-    }
+    await _saveSetup(() => widget.onJoinHousehold(repository));
+  }
+
+  /// Takes the owner through GitHub one step at a time, then carries on with
+  /// the same setup steps as someone on their own.
+  Future<void> _startHousehold() async {
+    if (_saving) return;
+    final started = await startHousehold(context);
+    if (started == null || !mounted) return;
+    setState(() {
+      _repository = started.repository;
+      _ownerToken = started.token;
+      _step = _Step.occasions;
+    });
   }
 
   /// Scans a household code and joins that household straight away.
@@ -123,9 +126,7 @@ class _SetupPageState extends State<SetupPage> {
     await _saveSetup(() => widget.onJoinHousehold(repository));
   }
 
-  String? get _firstSyncToken => _repository == _createdHousehold?.repository
-      ? _createdHousehold?.firstSyncToken
-      : null;
+  String? get _firstSyncToken => _repository == null ? null : _ownerToken;
 
   Future<void> _finish() => _saveSetup(
     () => widget.onFinish(
@@ -413,60 +414,85 @@ class _SetupPageState extends State<SetupPage> {
                     Icon(Icons.cloud_sync_outlined, color: ink, size: 58),
                     const SizedBox(height: 13),
                     _heading(
-                      'Set up your household',
-                      'Share plans and shopping with a partner or family.',
+                      'Household',
+                      'Share plans, gifts and lists with a partner or family.',
                     ),
                     const SizedBox(height: 18),
-                    const Text(
-                      'Joining? Paste the household code you were sent, or '
-                      'scan it, and tap Join an existing household.',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    if (canScanHouseholdCode)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: _saving ? null : _scanToJoin,
-                          icon: const Icon(Icons.qr_code_scanner_rounded),
-                          label: const Text('Scan a household code'),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'Joining someone?',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Paste the household code they sent you.',
+                            ),
+                            const SizedBox(height: 10),
+                            Form(
+                              key: _githubForm,
+                              child: TextFormField(
+                                controller: _githubRepository,
+                                enabled: !_saving,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                decoration: const InputDecoration(
+                                  labelText: 'Household code',
+                                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                                ),
+                                validator: (value) =>
+                                    decodeHouseholdCode(value ?? '') != null
+                                    ? null
+                                    : 'Paste the whole message or code they sent.',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton(
+                              key: const ValueKey('join-with-code'),
+                              onPressed: _saving ? null : _joinWithCode,
+                              child: const Text('Join'),
+                            ),
+                            if (canScanHouseholdCode)
+                              TextButton.icon(
+                                onPressed: _saving ? null : _scanToJoin,
+                                icon: const Icon(Icons.qr_code_scanner_rounded),
+                                label: const Text('Scan a QR code instead'),
+                              ),
+                          ],
                         ),
                       ),
-                    const SizedBox(height: 12),
-                    const HouseholdOwnerSteps(),
-                    const SizedBox(height: 18),
-                    Form(
-                      key: _githubForm,
-                      child: TextFormField(
-                        controller: _githubRepository,
-                        enabled: !_saving,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        decoration: const InputDecoration(
-                          labelText: 'Household code, address or GitHub link',
-                          hintText: 'owner/household-data',
-                          prefixIcon: Icon(Icons.lock_outline_rounded),
-                        ),
-                        validator: (value) =>
-                            householdRepositoryFrom(value ?? '') != null
-                            ? null
-                            : 'Paste a household code, or enter a household address.',
-                      ),
                     ),
-                    TextButton.icon(
-                      onPressed: _saving
-                          ? null
-                          : () async {
-                              final created = await createHouseholdRepository(
-                                context,
-                                offerFirstSync: true,
-                              );
-                              if (created != null && mounted) {
-                                _createdHousehold = created;
-                                _githubRepository.text = created.repository;
-                              }
-                            },
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Create a private repository'),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'Starting a new household?',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'We’ll take you through it one step at a time. '
+                              'You’ll need a free GitHub account, and it takes '
+                              'about five minutes.',
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              key: const ValueKey('start-household'),
+                              onPressed: _saving ? null : _startHousehold,
+                              icon: const Icon(Icons.add_home_outlined),
+                              label: const Text('Start a new household'),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                   _Step.occasions => [
@@ -703,33 +729,6 @@ class _SetupPageState extends State<SetupPage> {
                 },
               ],
             ),
-            if (_step == _Step.github)
-              Padding(
-                padding: const EdgeInsets.only(top: 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: ink,
-                        foregroundColor: paper,
-                        minimumSize: const Size.fromHeight(50),
-                      ),
-                      onPressed: _saving
-                          ? null
-                          : () => _selectHousehold(join: false),
-                      child: const Text('Set up a new household'),
-                    ),
-                    const SizedBox(height: 6),
-                    TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => _selectHousehold(join: true),
-                      child: const Text('Join an existing household'),
-                    ),
-                  ],
-                ),
-              ),
             if (_step
                 case _Step.occasions ||
                     _Step.people ||

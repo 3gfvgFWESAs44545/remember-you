@@ -14,6 +14,9 @@ typedef HouseholdSyncStatus = ({
 
   /// The GitHub token is saved on this phone, so sync doesn't ask for it.
   bool tokenSaved,
+
+  /// Why the last sync failed, in words for the person.
+  String? problem,
 });
 
 class HouseholdSettingsPage extends StatelessWidget {

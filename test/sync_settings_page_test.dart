@@ -20,6 +20,7 @@ void main() {
       syncing: false,
       failed: false,
       tokenSaved: false,
+      problem: null,
     ));
     addTearDown(status.dispose);
     var requests = 0;
@@ -44,6 +45,7 @@ void main() {
       syncing: false,
       failed: false,
       tokenSaved: false,
+      problem: null,
     );
     await tester.pump();
     expect(find.text('Last sync successful'), findsOneWidget);
@@ -54,6 +56,7 @@ void main() {
       syncing: false,
       failed: true,
       tokenSaved: false,
+      problem: null,
     );
     await tester.pump();
     expect(find.text('Last sync failed'), findsOneWidget);

@@ -9,6 +9,7 @@ import 'package:remember_you/data/app_database.dart';
 import 'package:flutter/services.dart';
 import 'package:remember_you/features/household/household_code_join.dart';
 import 'package:remember_you/features/household/household_invite_page.dart';
+import 'package:remember_you/features/household/household_owner_setup_page.dart';
 import 'package:remember_you/features/household/household_settings_page.dart';
 import 'package:remember_you/features/household/household_setup_guide.dart';
 import 'package:remember_you/features/household/household_workspace.dart';
@@ -96,7 +97,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   test('GitHub turning a token away is marked as an access problem', () async {
-    final github = _github('good-token');
+    final github = _github('github_pat_good');
     final service = GitHubHouseholdSync(client: github.client);
     await expectLater(
       service.sync(repository: _repository, token: 'old-token', local: []),
@@ -108,7 +109,11 @@ void main() {
         ),
       ),
     );
-    await service.sync(repository: _repository, token: 'good-token', local: []);
+    await service.sync(
+      repository: _repository,
+      token: 'github_pat_good',
+      local: [],
+    );
   });
 
   test('the token link fills in a repo-only token with contents access', () {
@@ -120,13 +125,13 @@ void main() {
 
   testWidgets('a saved token syncs on open without asking', (tester) async {
     final tokens = MemoryHouseholdTokenStore();
-    await tokens.write(_repository, 'good-token');
-    final github = _github('good-token');
+    await tokens.write(_repository, 'github_pat_good');
+    final github = _github('github_pat_good');
     await _openWorkspace(tester, tokens: tokens, client: github.client);
 
     expect(find.text('Sync household'), findsNothing);
     expect(github.writes, isNotEmpty);
-    expect(await tokens.read(_repository), 'good-token');
+    expect(await tokens.read(_repository), 'github_pat_good');
     await tester.pumpWidget(const SizedBox());
     await _settle(tester);
   });
@@ -136,7 +141,7 @@ void main() {
   ) async {
     final tokens = MemoryHouseholdTokenStore();
     await tokens.write(_repository, 'expired-token');
-    final github = _github('good-token');
+    final github = _github('github_pat_good');
     await _openWorkspace(tester, tokens: tokens, client: github.client);
 
     expect(find.text('Sync household'), findsOneWidget);
@@ -148,12 +153,12 @@ void main() {
 
     await tester.enterText(
       find.byKey(const ValueKey('sync-token')),
-      'good-token',
+      'github_pat_good',
     );
     await tester.tap(find.text('Sync now'));
     await _settle(tester);
     expect(github.writes, isNotEmpty);
-    expect(await tokens.read(_repository), 'good-token');
+    expect(await tokens.read(_repository), 'github_pat_good');
     await tester.pumpWidget(const SizedBox());
     await _settle(tester);
   });
@@ -167,6 +172,7 @@ void main() {
       syncing: false,
       failed: false,
       tokenSaved: true,
+      problem: null,
     ));
     addTearDown(status.dispose);
     var forgotten = 0;
@@ -327,7 +333,10 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('share-household-code')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('classic token'), findsWidgets);
+    expect(
+      find.textContaining('can reach more than this household'),
+      findsWidgets,
+    );
     await tester.enterText(find.byKey(const ValueKey('code-token')), 'ghp_x');
     await tester.tap(find.text('Use this token'));
     await tester.pumpAndSettle();
@@ -375,6 +384,146 @@ void main() {
     expect(find.text('No, set up on my own'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('paste-household-code')));
     await tester.pumpAndSettle();
-    expect(find.text('Make a token for that repository'), findsOneWidget);
+    expect(find.text('Joining someone?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('start-household')), findsOneWidget);
+    // Only a household code joins from here.
+    await tester.enterText(find.byType(TextFormField), _repository);
+    await tester.tap(find.byKey(const ValueKey('join-with-code')));
+    await tester.pumpAndSettle();
+    expect(find.text('Paste the whole message or code they sent.'), findsOne);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('starting a household goes one step at a time', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 900);
+    addTearDown(tester.view.reset);
+    final tokens = MemoryHouseholdTokenStore();
+    final github = _github('github_pat_good');
+    StartedHousehold? started;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async => started = await startHousehold(
+                context,
+                tokens: tokens,
+                httpClient: () => github.client,
+              ),
+              child: const Text('Begin'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Begin'));
+    await tester.pumpAndSettle();
+    final next = find.byKey(const ValueKey('owner-next'));
+    for (final title in [
+      'Start a household',
+      'Sign in to GitHub',
+      'Make a private repository',
+    ]) {
+      expect(find.text(title), findsOne);
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('What’s its address?'), findsOne);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Enter it like your-name/remember-you-household.'),
+      findsOne,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('owner-address')),
+      'https://github.com/$_repository',
+    );
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.text('Make a token for it'), findsOne);
+    expect(find.textContaining('pick household-data'), findsOne);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('owner-token')),
+      'github_pat_wrong',
+    );
+    await tester.enterText(find.byKey(const ValueKey('owner-name')), 'Kay');
+    await tester.tap(next);
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('owner-error')), findsOne);
+    expect(await tokens.read(_repository), isNull);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('owner-token')),
+      'github_pat_good',
+    );
+    await tester.tap(next);
+    await _settle(tester);
+    expect(find.text('Your household is ready'), findsOne);
+    expect(await tokens.read(_repository), 'github_pat_good');
+    expect(await tokens.readMemberName(_repository), 'Kay');
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(started, (repository: _repository, token: 'github_pat_good'));
+  });
+
+  test('an empty repository gets a README so it can be saved to', () async {
+    final requests = <String>[];
+    var readmeWorks = true;
+    final client = MockClient((request) async {
+      requests.add('${request.method} ${request.url.path}');
+      if (request.url.path == '/repos/$_repository') {
+        return http.Response(jsonEncode({'id': 1, 'private': true}), 200);
+      }
+      if (request.url.path.endsWith('/commits')) {
+        return http.Response('{"message":"Git Repository is empty."}', 409);
+      }
+      return http.Response('{}', readmeWorks ? 201 : 404);
+    });
+    final service = GitHubHouseholdSync(client: client);
+    await service.checkAccess(repository: _repository, token: 'github_pat_x');
+    expect(requests.last, 'PUT /repos/$_repository/contents/README.md');
+
+    readmeWorks = false;
+    await expectLater(
+      service.checkAccess(repository: _repository, token: 'github_pat_x'),
+      throwsA(
+        isA<HouseholdSyncException>().having(
+          (error) => error.message,
+          'message',
+          contains('Add a README'),
+        ),
+      ),
+    );
+  });
+
+  testWidgets('the cloud on Home syncs and shows what went wrong', (
+    tester,
+  ) async {
+    final tokens = MemoryHouseholdTokenStore();
+    await tokens.write(_repository, 'github_pat_good');
+    final client = MockClient((request) async {
+      if (request.url.path == '/repos/$_repository') {
+        return http.Response(jsonEncode({'id': 1, 'private': true}), 200);
+      }
+      if (request.url.path.endsWith('/collaborators')) {
+        return http.Response('[]', 200);
+      }
+      return http.Response('{}', 500);
+    });
+    await _openWorkspace(tester, tokens: tokens, client: client);
+    expect(find.text(_repository), findsNothing);
+    expect(find.byTooltip('Sync problem'), findsOne);
+
+    await tester.tap(find.byKey(const ValueKey('home-sync')));
+    await _settle(tester);
+    expect(find.text('Couldn’t sync'), findsOne);
+    expect(find.textContaining('Your changes are safe'), findsOne);
+    expect(find.text('Try again'), findsOne);
+    await tester.pumpWidget(const SizedBox());
+    await _settle(tester);
+  });
 }

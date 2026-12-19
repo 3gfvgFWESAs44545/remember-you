@@ -7,9 +7,9 @@ import '../../sync/household_code.dart';
 import '../../sync/household_sync.dart';
 import '../../sync/household_token_store.dart';
 import '../home/home_page.dart';
-import 'create_household_repository.dart';
 import 'household_code_join.dart';
 import 'household_code_qr.dart';
+import 'household_owner_setup_page.dart';
 import 'household_settings_page.dart';
 import 'household_setup_guide.dart';
 import '../../log_error.dart';
@@ -83,29 +83,37 @@ class _HouseholdRepositoryDialogState
           TextFormField(
             controller: _repository,
             decoration: const InputDecoration(
-              labelText: 'Household code, address or GitHub link',
-              hintText: 'owner/household-data',
+              labelText: 'Household code',
+              helperText: 'Paste the code you were sent.',
             ),
             autocorrect: false,
             validator: (value) => householdRepositoryFrom(value ?? '') != null
                 ? null
-                : 'Paste a household code, or enter a household address.',
+                : 'Paste the household code you were sent.',
           ),
-          TextButton.icon(
+          const SizedBox(height: 20),
+          const Divider(),
+          const SizedBox(height: 8),
+          const Text(
+            'Starting your own household?',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'The app takes you through it one step at a time. You’ll need a '
+            'free GitHub account.',
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('start-household'),
             onPressed: () async {
-              final created = await createHouseholdRepository(context);
-              if (created != null && mounted) {
-                _repository.text = created.repository;
+              final started = await startHousehold(context);
+              if (started != null && context.mounted) {
+                Navigator.pop(context, started.repository);
               }
             },
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Create a private repository'),
-          ),
-          const ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            leading: Icon(Icons.checklist_rounded),
-            title: Text('Starting a new household? Step by step'),
-            children: [HouseholdOwnerSteps()],
+            icon: const Icon(Icons.add_home_outlined),
+            label: const Text('Start a new household'),
           ),
         ],
       ),
@@ -126,7 +134,7 @@ class _HouseholdRepositoryDialogState
             Navigator.pop(context, repository);
           }
         },
-        child: const Text('Open household'),
+        child: const Text('Join'),
       ),
     ],
   );
@@ -178,6 +186,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
     syncing: false,
     failed: false,
     tokenSaved: false,
+    problem: null,
   ));
 
   Future<void> _openDatabase() async {
@@ -246,14 +255,19 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
     bool? tokenSaved,
   }) {
     final current = _syncStatus.value;
+    final nowFailed = failed ?? current.failed;
     _syncStatus.value = (
       lastSynced: lastSynced ?? current.lastSynced,
       automatic: automatic ?? current.automatic,
       syncing: syncing ?? current.syncing,
-      failed: failed ?? current.failed,
+      failed: nowFailed,
       tokenSaved: tokenSaved ?? current.tokenSaved,
+      problem: nowFailed ? _problem : null,
     );
   }
+
+  /// Why the last sync failed, shown when the sync icon on Home is tapped.
+  String? _problem;
 
   /// Syncs with the saved token when there is one, and keeps syncing while
   /// the household is open. Otherwise, or when GitHub turns the saved token
@@ -314,6 +328,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
     bool quiet = false,
   }) async {
     _accessDenied = false;
+    _problem = null;
     _publishSyncStatus(syncing: true, failed: false);
     final task = _performSync(token, automatic: automatic, quiet: quiet);
     _activeSync = task;
@@ -357,6 +372,10 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
       return true;
     } on HouseholdSyncException catch (error) {
       _accessDenied = error.accessDenied;
+      _problem = error.accessDenied
+          ? 'GitHub didn’t accept the token. It may have expired or been '
+                'deleted. ${error.message}'
+          : error.message;
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -364,6 +383,9 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
       }
     } catch (error, stack) {
       logError(error, stack);
+      _problem =
+          'Could not read the household update. Your offline records are '
+          'still available.';
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -469,18 +491,22 @@ class _SyncDialogState extends State<_SyncDialog> {
             key: const ValueKey('sync-token'),
             controller: _token,
             decoration: const InputDecoration(
-              labelText: 'GitHub access token or household code',
+              labelText: 'Token or household code',
+              hintText: 'github_pat_…',
             ),
             obscureText: true,
             autocorrect: false,
             enableSuggestions: false,
             validator: (value) {
               final text = (value ?? '').trim();
-              if (text.isEmpty) return 'Enter a GitHub access token';
+              if (text.isEmpty) return 'Paste your token or household code.';
               final code = decodeHouseholdCode(text);
               if (text.contains(householdCodePrefix) &&
                   code?.repository != widget.repository.toLowerCase()) {
                 return 'This code is for a different household.';
+              }
+              if (code == null && !isRepositoryOnlyToken(text)) {
+                return 'Use a token that starts with github_pat_.';
               }
               return null;
             },

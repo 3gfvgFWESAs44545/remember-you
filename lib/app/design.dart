@@ -647,7 +647,11 @@ class CoralButton extends StatelessWidget {
           backgroundColor: Colors.transparent,
           foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(54),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(
+            fontFamily: appFont,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         onPressed: onPressed,
         child: Row(

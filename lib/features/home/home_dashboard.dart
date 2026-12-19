@@ -543,11 +543,12 @@ extension _HomeDashboard on _HomePageState {
   Widget _homeHeader() => Padding(
     padding: const EdgeInsets.only(bottom: 18),
     child: PageHeader(
-      subtitle: _household
-          ? widget.householdRepository!
-          : MaterialLocalizations.of(context).formatFullDate(DateTime.now()),
+      subtitle: MaterialLocalizations.of(
+        context,
+      ).formatFullDate(DateTime.now()),
       title: _household ? 'Our page' : 'Today’s page',
       actions: [
+        if (_household && widget.syncStatus != null) _syncButton(),
         CircleIconButton(
           icon: Icons.settings_outlined,
           tooltip: 'Settings',
@@ -556,4 +557,125 @@ extension _HomeDashboard on _HomePageState {
       ],
     ),
   );
+
+  /// A cloud by the gear that shows whether the household is syncing. Tap it
+  /// to sync now and see how it went.
+  Widget _syncButton() => ValueListenableBuilder(
+    valueListenable: widget.syncStatus!,
+    builder: (context, status, _) {
+      final (icon, colour, label) = _syncLook(status);
+      return IconButton(
+        key: const ValueKey('home-sync'),
+        tooltip: label,
+        onPressed: _showSyncSheet,
+        style: IconButton.styleFrom(
+          backgroundColor: porcelain,
+          foregroundColor: colour,
+          fixedSize: const Size.square(44),
+          side: BorderSide(color: status.failed ? colour : rule),
+        ),
+        icon: status.syncing
+            ? SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2, color: colour),
+              )
+            : Icon(icon, size: 20),
+      );
+    },
+  );
+
+  (IconData, Color, String) _syncLook(HouseholdSyncStatus status) {
+    if (status.syncing) return (Icons.sync_rounded, ink, 'Syncing');
+    if (status.failed) return (Icons.cloud_off_rounded, coral, 'Sync problem');
+    if (status.lastSynced != null) {
+      return (Icons.cloud_done_outlined, pine, 'Household synced');
+    }
+    return (Icons.cloud_outlined, muted, 'Not synced yet');
+  }
+
+  String _syncedAgo(DateTime when) {
+    final minutes = DateTime.now().difference(when).inMinutes;
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return '$minutes min ago';
+    final local = MaterialLocalizations.of(context);
+    final time = local.formatTimeOfDay(TimeOfDay.fromDateTime(when));
+    return DateUtils.isSameDay(when, DateTime.now())
+        ? 'at $time'
+        : '${local.formatShortDate(when)} at $time';
+  }
+
+  Future<void> _showSyncSheet() async {
+    final status = widget.syncStatus!;
+    final sheet = showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+          child: ValueListenableBuilder(
+            valueListenable: status,
+            builder: (context, current, _) {
+              final (icon, colour, _) = _syncLook(current);
+              final last = current.lastSynced;
+              final (title, detail) = current.syncing
+                  ? (
+                      'Checking your household…',
+                      'Sending your changes and fetching everyone else’s.',
+                    )
+                  : current.failed
+                  ? (
+                      'Couldn’t sync',
+                      '${current.problem ?? 'Something went wrong.'} '
+                          'Your changes are safe on this phone.',
+                    )
+                  : last != null
+                  ? (
+                      'Connected and up to date',
+                      'Last synced ${_syncedAgo(last)}.'
+                          '${current.automatic ? ' It keeps syncing while the app is open.' : ''}',
+                    )
+                  : ('Not synced yet', 'Tap Sync now to connect.');
+              return Column(
+                key: const ValueKey('sync-sheet'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, color: colour, size: 30),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(detail, style: const TextStyle(height: 1.4)),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Household: ${widget.householdRepository}',
+                    style: TextStyle(color: muted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: current.syncing ? null : _syncHousehold,
+                    icon: const Icon(Icons.sync_rounded),
+                    label: Text(current.failed ? 'Try again' : 'Sync now'),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    if (!status.value.syncing) unawaited(_syncHousehold());
+    await sheet;
+  }
 }
