@@ -1,5 +1,6 @@
 import 'occasion_calendar.dart';
 import 'app_database.dart';
+import 'reminder_snooze.dart';
 
 /// How a task comes back once it is ticked off.
 ///
@@ -176,13 +177,14 @@ Future<void> completeTask(
   DateTime? now,
 }) => database.transaction(() async {
   final today = dateOnly(now ?? DateTime.now());
-  final fields = task.fields;
+  // A snoozed reminder is done with too.
+  final fields = {...task.fields}..remove(remindAgainField);
   final repeat = TaskRepeat.parse(fields['repeat']);
   await database.saveRecord(
     RecordKind.tasks,
     {...fields, 'complete': 'yes', 'completedAt': dateValue(today)},
     id: task.id,
-    expected: fields,
+    expected: task.fields,
   );
   if (repeat == null) return;
   final due = DateTime.tryParse(fields['date'] ?? '');

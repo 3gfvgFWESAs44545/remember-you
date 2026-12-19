@@ -124,6 +124,18 @@ Open **Settings → Notifications** and turn on **Phone reminders**. Allow notif
 
 Each reminder says what’s coming up and how close it is, such as “🎁 Sam’s birthday is in 2 weeks”, along with how many gifts are bought and what’s left on the plan. Tap a reminder to go straight to that birthday, occasion, Life Admin item, task or catch-up, rather than to Home. A task or catch-up opened this way is outlined so you can spot it in the list.
 
+### Buttons on reminders
+
+Reminders have buttons, so you can deal with them without opening the app:
+
+- **Done** on a task ticks it off. A repeating task comes back on its next date.
+- **All sorted** on a birthday or occasion stops its reminders this time. Your plan and gifts stay as they are.
+- **Record renewal** on a Life Admin item opens it, so you can add the new date, provider and cost.
+- **Already done** on a catch-up logs a catch-up today.
+- **Tomorrow**, **Next week**, **Day before** or **In 3 hours** bring the reminder back then. The choices get shorter as the day gets closer, and never go past it.
+
+A quick note confirms what happened and goes away by itself. A task or catch-up you don’t answer comes back a week later, until it’s done. When a birthday or occasion still has gifts or plan items to sort, you also get a nudge 3 days and a day before, and those sound keener, such as “🚨 Milo’s birthday is tomorrow!”.
+
 To change one item, open its **Reminder schedule** and choose a custom schedule, the category schedule or no reminders. Completing a birthday or occasion plan cancels any remaining alerts for that occurrence. A recurring plan can alert again at its next date.
 
 <img src="screenshots/notifications.png" width="238" alt="Reminder lead times in notification settings">

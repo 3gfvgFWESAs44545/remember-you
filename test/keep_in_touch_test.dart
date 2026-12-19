@@ -8,7 +8,7 @@ import 'package:remember_you/data/keep_in_touch.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
-import 'package:remember_you/features/reminders/catch_up_actions.dart';
+import 'package:remember_you/features/reminders/reminder_actions.dart';
 import 'package:remember_you/features/reminders/reminder_messages.dart';
 import 'package:remember_you/features/reminders/reminder_notifications.dart';
 
@@ -161,7 +161,7 @@ void main() {
     var note = await applyCatchUpAction(
       database,
       sam.id,
-      CatchUpAction.tomorrow,
+      ReminderAction.tomorrow,
       now,
     );
     expect(note?.body, 'I’ll nudge you about Sam again tomorrow.');
@@ -183,7 +183,7 @@ void main() {
     note = await applyCatchUpAction(
       database,
       sam.id,
-      CatchUpAction.nextWeek,
+      ReminderAction.nextWeek,
       now,
     );
     expect(note?.title, contains('Next week'));
@@ -191,7 +191,7 @@ void main() {
     expect(keep.nextNudge, days(7));
 
     // Already done: logged today as a way that counts, and the snooze goes.
-    note = await applyCatchUpAction(database, sam.id, CatchUpAction.done, now);
+    note = await applyCatchUpAction(database, sam.id, ReminderAction.done, now);
     expect(note?.body, contains('Next nudge in 3 months'));
     keep = (await database.loadKeepInTouch())[sam.id]!;
     expect(keep.log.first.date, today);
@@ -203,7 +203,7 @@ void main() {
     // Nobody to nudge once keeping in touch is off.
     await database.stopKeepingInTouch(sam.id);
     expect(
-      await applyCatchUpAction(database, sam.id, CatchUpAction.done, now),
+      await applyCatchUpAction(database, sam.id, ReminderAction.done, now),
       isNull,
     );
   });
@@ -251,8 +251,8 @@ void main() {
     );
     expect(catchUpGapLabel(90), '3 months');
     expect(catchUpGapLabel(14), '2 weeks');
-    expect(CatchUpAction.fromId('catchUpNextWeek'), CatchUpAction.nextWeek);
-    expect(CatchUpAction.fromId('somethingElse'), isNull);
+    expect(ReminderAction.fromId('reminderNextWeek'), ReminderAction.nextWeek);
+    expect(ReminderAction.fromId('somethingElse'), isNull);
   });
 
   testWidgets('Home shows who is due a catch-up', (tester) async {

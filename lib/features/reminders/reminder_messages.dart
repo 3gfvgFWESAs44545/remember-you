@@ -91,11 +91,25 @@ ReminderMessage reminderMessage({
   final when = _when(daysToGo);
   final plan = _planLine(progress);
   final noGift = progress != null && progress.gifts == 0;
+  // Gifts or plan items still to sort with three days or less to go.
+  final urgent =
+      daysToGo > 0 &&
+      daysToGo <= 3 &&
+      progress != null &&
+      progress.total > 0 &&
+      progress.left > 0;
+  final hurry = _pick(seed, [
+    'Not long now. Time to get it sorted!',
+    'Crunch time! Tap to see what’s left.',
+    'Let’s get this wrapped up today.',
+  ]);
   switch (kind) {
     case RecordKind.people:
       final title = switch (daysToGo) {
         <= 0 => '🎂 It’s $name’s birthday today!',
+        1 when urgent => '🚨 $name’s birthday is tomorrow!',
         1 => '🎈 $name’s birthday is tomorrow',
+        _ when urgent => '⏳ Only $daysToGo days until $name’s birthday',
         _ => '🎁 $name’s birthday is $when',
       };
       final nudge = daysToGo <= 0
@@ -104,6 +118,8 @@ ReminderMessage reminderMessage({
               'Cue the cake and the candles.',
               'Time to make their day.',
             ])
+          : urgent
+          ? hurry
           : noGift
           ? _pick(seed, [
               'No gift picked yet. Tap to jot down some ideas.',
@@ -117,14 +133,20 @@ ReminderMessage reminderMessage({
             ]);
       return (title: title, body: [?plan, nudge].join(' '));
     case RecordKind.renewals:
-      final title = daysToGo <= 0
-          ? '📋 $name is due today'
-          : '📋 $name is due $when';
+      final title = switch (daysToGo) {
+        <= 0 => '📋 $name is due today',
+        1 => '🚨 $name is due tomorrow',
+        <= 3 => '⏳ $name is due in $daysToGo days',
+        _ => '📋 $name is due $when',
+      };
       final withProvider = (provider ?? '').trim().isEmpty
           ? ''
           : ' with $provider';
       final body = daysToGo <= 0
           ? 'Your $name$withProvider is due today. Tap to see the details.'
+          : daysToGo <= 3
+          ? 'Not long before it rolls over$withProvider. '
+                'Tap Record renewal once it’s sorted.'
           : _pick(seed, [
               'A good time to shop around before it rolls over$withProvider.',
               'Future you says thanks for sorting this early.',
@@ -132,11 +154,24 @@ ReminderMessage reminderMessage({
             ]);
       return (title: title, body: body);
     case RecordKind.tasks:
+      if (daysToGo < 0) {
+        final late = -daysToGo;
+        return (
+          title: late >= 14 ? '⏰ Still to do: $name' : '⏰ Overdue: $name',
+          body: _pick(seed, [
+            'Done already? Tap Done and it’s off your list.',
+            'No stress. Could today be the day?',
+            late >= 14
+                ? 'It’s been ${late ~/ 7} weeks. Tick it off or put it off.'
+                : 'A little overdue. Knock it out and enjoy the feeling.',
+          ]),
+        );
+      }
       return (
-        title: '✅ Due today: $name',
+        title: daysToGo == 0 ? '✅ Due today: $name' : '✅ Coming up: $name',
         body: _pick(seed, [
           'Tick it off and enjoy the feeling.',
-          'You’ve got this. Tap to open the task.',
+          'You’ve got this. Tap Done when it’s finished.',
           'One small job, one big sigh of relief.',
         ]),
       );
@@ -145,11 +180,15 @@ ReminderMessage reminderMessage({
     default:
       final title = switch (daysToGo) {
         <= 0 => '🎉 $name is today!',
+        1 when urgent => '🚨 $name is tomorrow!',
         1 => '✨ $name is tomorrow',
+        _ when urgent => '⏳ Only $daysToGo days until $name',
         _ => '🗓️ $name is $when',
       };
       final nudge = daysToGo <= 0
           ? 'Enjoy it!'
+          : urgent
+          ? hurry
           : plan == null
           ? _pick(seed, [
               'Tap to start planning.',

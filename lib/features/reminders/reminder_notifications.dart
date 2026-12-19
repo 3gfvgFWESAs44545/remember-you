@@ -9,8 +9,9 @@ import 'package:timezone/timezone.dart' as timezone;
 import '../../data/app_database.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/optional_list_dates.dart';
+import '../../data/reminder_snooze.dart';
 import '../../data/birthday_dates.dart';
-import 'catch_up_actions.dart';
+import 'reminder_actions.dart';
 import 'reminder_messages.dart';
 import 'reminder_rules.dart';
 import '../../log_error.dart';
@@ -98,6 +99,9 @@ typedef _Scheduled = ({
   ReminderMessage message,
   ReminderLink link,
   RecordKind kind,
+
+  /// Days until the date it's about, which decides the snooze buttons.
+  int daysLeft,
 });
 
 timezone.TZDateTime? reminderTime(
@@ -151,8 +155,9 @@ class ReminderNotifications {
   static Stream<ReminderLink> get taps => _taps.stream;
 
   static void _onTap(NotificationResponse response) {
-    // Buttons are handled in the background by [handleCatchUpButton].
-    if (response.actionId != null) return;
+    // Other buttons are handled in the background by [handleReminderButton].
+    final action = response.actionId;
+    if (action != null && action != ReminderAction.renew.id) return;
     handleTapPayload(response.payload);
   }
 
@@ -189,30 +194,39 @@ class ReminderNotifications {
     ),
   );
 
-  /// A nudge about one person, with buttons to log it or put it off. It
-  /// clears itself just before the next weekly nudge, so only one shows.
-  static final _catchUpDetails = NotificationDetails(
+  /// A reminder with buttons to say it's done or put it off. A catch-up or
+  /// task nudge clears itself just before next week's, so only one shows.
+  static NotificationDetails _detailsWithButtons(
+    RecordKind kind,
+    int daysLeft,
+  ) => NotificationDetails(
     android: AndroidNotificationDetails(
       _channel,
       'Remember You reminders',
       channelDescription: 'Notifications for upcoming occasions and renewals',
       visibility: NotificationVisibility.private,
-      timeoutAfter: const Duration(days: 7, hours: -1).inMilliseconds,
+      timeoutAfter: kind == RecordKind.catchUp || kind == RecordKind.tasks
+          ? const Duration(days: 7, hours: -1).inMilliseconds
+          : null,
       actions: [
-        for (final action in CatchUpAction.values)
-          AndroidNotificationAction(action.id, action.label),
+        for (final (action, label) in reminderButtons(kind, daysLeft))
+          AndroidNotificationAction(
+            action.id,
+            label,
+            showsUserInterface: action == ReminderAction.renew,
+          ),
       ],
     ),
   );
 
-  static const _notesChannel = 'remember_you_catch_up_notes';
+  static const _notesChannel = 'remember_you_button_notes';
 
   /// A quiet note after a catch-up button, which goes away by itself.
   static const _noteDetails = NotificationDetails(
     android: AndroidNotificationDetails(
       _notesChannel,
-      'Catch-up confirmations',
-      channelDescription: 'A quick note after you tap a catch-up button',
+      'Reminder button notes',
+      channelDescription: 'A quick note after you tap a reminder button',
       importance: Importance.low,
       priority: Priority.low,
       playSound: false,
@@ -229,7 +243,7 @@ class ReminderNotifications {
     await _plugin.initialize(
       settings: settings,
       onDidReceiveNotificationResponse: _onTap,
-      onDidReceiveBackgroundNotificationResponse: handleCatchUpButton,
+      onDidReceiveBackgroundNotificationResponse: handleReminderButton,
     );
     timezone_data.initializeTimeZones();
   }
@@ -329,13 +343,23 @@ class ReminderNotifications {
       ]) {
         for (final record in await source.loadRecords(kind)) {
           final fields = record.fields;
-          final stages = await reminderStages(settingsDatabase, kind, fields);
           final progress = reminderPlanProgress(kind, record, gifts, now);
-          final complete = progress.total > 0 && progress.left == 0;
           final due = kind == RecordKind.people
               ? birthdayPlanDate(record, now)
               : DateTime.tryParse(fields['date'] ?? '');
-          if (due != null && !complete && fields['complete'] != 'yes') {
+          final sorted = due != null && remindersSorted(fields, due);
+          final complete = sorted || (progress.total > 0 && progress.left == 0);
+          final chosen = await reminderStages(settingsDatabase, kind, fields);
+          // With gifts or plan items still to sort, nudge again 3 days and
+          // a day before, so the reminders get keener as the day gets close.
+          final stages = chosen.isEmpty || kind == RecordKind.renewals
+              ? chosen
+              : {
+                  ...chosen,
+                  if (progress.left > 0) ...const [3, 1],
+                }.toList();
+          final open = due != null && !complete && fields['complete'] != 'yes';
+          if (open) {
             for (final days in stages) {
               final at = timezone.TZDateTime(
                 zone,
@@ -347,6 +371,37 @@ class ReminderNotifications {
               visibleIds.add(_stageId(workspace, record.id, at));
             }
           }
+          // "Tomorrow", "Day before" and the like put the reminders off
+          // until then, but never past the day itself.
+          final snoozed = open ? remindAgainAt(fields, due) : null;
+          if (snoozed != null) {
+            // Keep it in the shade once it's shown, so its buttons work.
+            final shown = timezone.TZDateTime.from(snoozed, zone);
+            visibleIds.add(_stageId('$workspace/again', record.id, shown));
+          }
+          final again = snoozed != null && snoozed.isAfter(now)
+              ? timezone.TZDateTime.from(snoozed, zone)
+              : null;
+          if (again != null) {
+            final id = _stageId('$workspace/again', record.id, again);
+            visibleIds.add(id);
+            final daysToGo = daysBetween(again, due!);
+            upcoming.add((
+              id: id,
+              at: again,
+              kind: kind,
+              daysLeft: daysToGo,
+              message: reminderMessage(
+                kind: kind,
+                name: fields['title']!,
+                daysToGo: daysToGo,
+                seed: record.id + again.day + again.hour,
+                progress: kind == RecordKind.renewals ? null : progress,
+                provider: fields['provider'],
+              ),
+              link: (kind: kind, recordId: record.id, workspace: workspace),
+            ));
+          }
           for (final at in stagedReminderTimes(
             kind,
             fields,
@@ -354,17 +409,20 @@ class ReminderNotifications {
             stages,
             planComplete: complete,
           )) {
+            if (again != null && !at.isAfter(again)) continue;
             final dueDate = kind == RecordKind.people
                 ? nextBirthday(DateTime.parse(fields['date']!), at)
                 : DateTime.parse(fields['date']!);
+            final daysToGo = daysBetween(at, dueDate);
             upcoming.add((
               id: _stageId(workspace, record.id, at),
               at: at,
               kind: kind,
+              daysLeft: daysToGo,
               message: reminderMessage(
                 kind: kind,
                 name: fields['title']!,
-                daysToGo: daysBetween(at, dueDate),
+                daysToGo: daysToGo,
                 seed: record.id + at.day,
                 progress: kind == RecordKind.renewals ? null : progress,
                 provider: fields['provider'],
@@ -427,19 +485,37 @@ class ReminderNotifications {
         }
         final due = DateTime.tryParse(fields['date'] ?? '');
         if (due == null) continue;
-        final at = timezone.TZDateTime(zone, due.year, due.month, due.day, 9);
-        final id = _stageId(workspace, task.id, at);
-        visibleIds.add(id);
-        if (at.isAfter(now)) {
+        // On the day it's due, or when you asked to be reminded, then once
+        // a week until it's ticked off. The next few weeks are booked so the
+        // follow-ups come even if the app stays shut.
+        final snoozed = remindAgainAt(fields, due);
+        var at = snoozed != null && snoozed.isAfter(now)
+            ? timezone.TZDateTime.from(snoozed, zone)
+            : timezone.TZDateTime(zone, due.year, due.month, due.day, 9);
+        String key(timezone.TZDateTime when) =>
+            when == timezone.TZDateTime(zone, due.year, due.month, due.day, 9)
+            ? workspace
+            : '$workspace/again';
+        while (!at.isAfter(now)) {
+          // Keep the latest reminder in the shade so its buttons still work.
+          visibleIds.add(_stageId(key(at), task.id, at));
+          at = at.add(const Duration(days: 7));
+        }
+        for (var week = 0; week < 4; week++) {
+          final when = at.add(Duration(days: 7 * week));
+          final id = _stageId(key(when), task.id, when);
+          visibleIds.add(id);
+          final daysToGo = daysBetween(when, due);
           upcoming.add((
             id: id,
-            at: at,
+            at: when,
             kind: RecordKind.tasks,
+            daysLeft: daysToGo,
             message: reminderMessage(
               kind: RecordKind.tasks,
               name: fields['title']!,
-              daysToGo: 0,
-              seed: task.id,
+              daysToGo: daysToGo,
+              seed: task.id + week,
             ),
             link: (
               kind: RecordKind.tasks,
@@ -479,6 +555,7 @@ class ReminderNotifications {
               id: id,
               at: at(day),
               kind: RecordKind.catchUp,
+              daysLeft: 0,
               message: (
                 title: due.length == 1
                     ? '👋 Time to catch up with ${due.single}'
@@ -519,6 +596,7 @@ class ReminderNotifications {
                 id: id,
                 at: at(when),
                 kind: RecordKind.catchUp,
+                daysLeft: 0,
                 message: catchUpMessage(
                   person: name,
                   nudge: when == start
@@ -589,9 +667,8 @@ class ReminderNotifications {
         title: entry.message.title,
         body: entry.message.body,
         scheduledDate: entry.at,
-        notificationDetails:
-            entry.kind == RecordKind.catchUp && entry.link.recordId > 0
-            ? _catchUpDetails
+        notificationDetails: entry.link.recordId > 0
+            ? _detailsWithButtons(entry.kind, entry.daysLeft)
             : _details,
         payload: encodeReminderLink(entry.link),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -599,12 +676,19 @@ class ReminderNotifications {
     }
   }
 
-  /// Shows what a catch-up button did, for a few seconds.
-  Future<void> showCatchUpNote(int personId, ReminderMessage message) async {
+  /// Shows what a reminder button did, for a few seconds.
+  Future<void> showActionNote(
+    ReminderLink link,
+    ReminderMessage message,
+  ) async {
     if (!supported) return;
     await _ensureInitialized();
     await _plugin.show(
-      id: _stageId('catch-up-note', personId, DateTime(2000)),
+      id: _stageId(
+        '${link.workspace}/${link.kind.name}/note',
+        link.recordId,
+        DateTime(2000),
+      ),
       title: message.title,
       body: message.body,
       notificationDetails: _noteDetails,
