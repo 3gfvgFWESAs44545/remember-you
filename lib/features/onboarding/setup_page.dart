@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../household/create_household_repository.dart';
+import '../household/household_code_join.dart';
+import '../../sync/household_code.dart';
 import '../household/household_setup_guide.dart';
 import '../occasions/occasion_art.dart';
 
@@ -9,7 +11,6 @@ import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/workspace_setup.dart';
-import '../../sync/household_sync.dart';
 import '../../log_error.dart';
 
 enum _Step { welcome, mode, github, people, occasions, ready }
@@ -89,11 +90,15 @@ class _SetupPageState extends State<SetupPage> {
 
   Future<void> _selectHousehold({required bool join}) async {
     if (_saving || !_githubForm.currentState!.validate()) return;
-    final repository = GitHubHouseholdSync.repositoryFromAddress(
-      _githubRepository.text,
-    )!;
     FocusScope.of(context).unfocus();
-    if (join) {
+    // A household code always joins, whichever button was tapped.
+    final code = decodeHouseholdCode(_githubRepository.text) != null;
+    final repository = await joinFromHouseholdText(
+      context,
+      _githubRepository.text,
+    );
+    if (repository == null || !mounted) return;
+    if (join || code) {
       await _saveSetup(() => widget.onJoinHousehold(repository));
     } else {
       setState(() {
@@ -322,17 +327,14 @@ class _SetupPageState extends State<SetupPage> {
                         autocorrect: false,
                         enableSuggestions: false,
                         decoration: const InputDecoration(
-                          labelText: 'Household address or GitHub link',
+                          labelText: 'Household code, address or GitHub link',
                           hintText: 'owner/household-data',
                           prefixIcon: Icon(Icons.lock_outline_rounded),
                         ),
                         validator: (value) =>
-                            GitHubHouseholdSync.repositoryFromAddress(
-                                  value ?? '',
-                                ) !=
-                                null
+                            householdRepositoryFrom(value ?? '') != null
                             ? null
-                            : 'Enter a household address or a GitHub invitation link.',
+                            : 'Paste a household code, or enter a household address.',
                       ),
                     ),
                     TextButton.icon(

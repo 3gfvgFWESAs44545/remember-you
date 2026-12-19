@@ -8,10 +8,20 @@ abstract class HouseholdTokenStore {
 
   Future<String?> read(String repository);
   Future<void> write(String repository, String token);
+
+  /// Forgets the token. The member name stays, for the next household code.
   Future<void> delete(String repository);
+
+  /// The name someone chose when they joined with a household code. They
+  /// share the owner's token, so GitHub can't tell them apart.
+  Future<String?> readMemberName(String repository);
+  Future<void> writeMemberName(String repository, String name);
 
   static String keyFor(String repository) =>
       'household-token:${repository.trim().toLowerCase()}';
+
+  static String nameKeyFor(String repository) =>
+      'household-member:${repository.trim().toLowerCase()}';
 }
 
 class SecureHouseholdTokenStore implements HouseholdTokenStore {
@@ -42,6 +52,25 @@ class SecureHouseholdTokenStore implements HouseholdTokenStore {
   @override
   Future<void> delete(String repository) =>
       _storage.delete(key: HouseholdTokenStore.keyFor(repository));
+
+  @override
+  Future<String?> readMemberName(String repository) async {
+    try {
+      final name = await _storage.read(
+        key: HouseholdTokenStore.nameKeyFor(repository),
+      );
+      return name == null || name.trim().isEmpty ? null : name.trim();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writeMemberName(String repository, String name) =>
+      _storage.write(
+        key: HouseholdTokenStore.nameKeyFor(repository),
+        value: name.trim(),
+      );
 }
 
 /// For tests and platforms without secure storage.
@@ -59,4 +88,12 @@ class MemoryHouseholdTokenStore implements HouseholdTokenStore {
   @override
   Future<void> delete(String repository) async =>
       tokens.remove(HouseholdTokenStore.keyFor(repository));
+
+  @override
+  Future<String?> readMemberName(String repository) async =>
+      tokens[HouseholdTokenStore.nameKeyFor(repository)];
+
+  @override
+  Future<void> writeMemberName(String repository, String name) async =>
+      tokens[HouseholdTokenStore.nameKeyFor(repository)] = name.trim();
 }

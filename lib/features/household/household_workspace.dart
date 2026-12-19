@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../data/app_database.dart';
+import '../../sync/household_code.dart';
 import '../../sync/household_sync.dart';
 import '../../sync/household_token_store.dart';
 import '../home/home_page.dart';
 import 'create_household_repository.dart';
+import 'household_code_join.dart';
 import 'household_settings_page.dart';
 import 'household_setup_guide.dart';
 import '../../log_error.dart';
@@ -65,14 +67,13 @@ class _HouseholdRepositoryDialogState
           TextFormField(
             controller: _repository,
             decoration: const InputDecoration(
-              labelText: 'Household address or GitHub link',
+              labelText: 'Household code, address or GitHub link',
               hintText: 'owner/household-data',
             ),
             autocorrect: false,
-            validator: (value) =>
-                GitHubHouseholdSync.repositoryFromAddress(value ?? '') != null
+            validator: (value) => householdRepositoryFrom(value ?? '') != null
                 ? null
-                : 'Enter a household address or a GitHub invitation link.',
+                : 'Paste a household code, or enter a household address.',
           ),
           TextButton.icon(
             onPressed: () async {
@@ -93,12 +94,14 @@ class _HouseholdRepositoryDialogState
         child: const Text('Cancel'),
       ),
       FilledButton(
-        onPressed: () {
-          if (_form.currentState!.validate()) {
-            Navigator.pop(
-              context,
-              GitHubHouseholdSync.repositoryFromAddress(_repository.text),
-            );
+        onPressed: () async {
+          if (!_form.currentState!.validate()) return;
+          final repository = await joinFromHouseholdText(
+            context,
+            _repository.text,
+          );
+          if (repository != null && context.mounted) {
+            Navigator.pop(context, repository);
           }
         },
         child: const Text('Open household'),
@@ -145,6 +148,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
   bool _promptingSync = false;
   bool _offeredInitialSync = false;
   bool _accessDenied = false;
+  String? _memberName;
   late final _tokens = widget.tokenStore ?? HouseholdTokenStore.instance;
   late final _syncStatus = ValueNotifier<HouseholdSyncStatus>((
     lastSynced: widget.firstSyncedAt,
@@ -158,6 +162,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
     await _database.initialize();
     final stored = await _database.readSetting(lastHouseholdSyncKey);
     final saved = await _tokens.read(widget.repository) != null;
+    _memberName = await _tokens.readMemberName(widget.repository);
     if (mounted) {
       _publishSyncStatus(
         lastSynced: stored == null
@@ -319,6 +324,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
         isOpen: () => mounted,
         includeOptionalLists: true,
         refreshMembership: !automatic,
+        memberName: _memberName,
       );
       if (!mounted) return false;
       if (mounted && !automatic && !quiet) {
@@ -440,13 +446,22 @@ class _SyncDialogState extends State<_SyncDialog> {
           TextFormField(
             key: const ValueKey('sync-token'),
             controller: _token,
-            decoration: const InputDecoration(labelText: 'GitHub access token'),
+            decoration: const InputDecoration(
+              labelText: 'GitHub access token or household code',
+            ),
             obscureText: true,
             autocorrect: false,
             enableSuggestions: false,
-            validator: (value) => (value ?? '').trim().isEmpty
-                ? 'Enter a GitHub access token'
-                : null,
+            validator: (value) {
+              final text = (value ?? '').trim();
+              if (text.isEmpty) return 'Enter a GitHub access token';
+              final code = decodeHouseholdCode(text);
+              if (text.contains(householdCodePrefix) &&
+                  code?.repository != widget.repository.toLowerCase()) {
+                return 'This code is for a different household.';
+              }
+              return null;
+            },
           ),
           const HouseholdTokenHelp(),
           CheckboxListTile(
@@ -477,8 +492,9 @@ class _SyncDialogState extends State<_SyncDialog> {
       FilledButton(
         onPressed: () {
           if (_form.currentState!.validate()) {
+            final text = _token.text.trim();
             Navigator.pop(context, (
-              token: _token.text.trim(),
+              token: decodeHouseholdCode(text)?.token ?? text,
               automatic: _automatic,
               remember: _remember,
             ));

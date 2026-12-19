@@ -6,17 +6,24 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remember_you/data/app_database.dart';
+import 'package:flutter/services.dart';
+import 'package:remember_you/features/household/household_code_join.dart';
+import 'package:remember_you/features/household/household_invite_page.dart';
 import 'package:remember_you/features/household/household_settings_page.dart';
 import 'package:remember_you/features/household/household_setup_guide.dart';
 import 'package:remember_you/features/household/household_workspace.dart';
+import 'package:remember_you/sync/household_code.dart';
 import 'package:remember_you/sync/household_sync.dart';
 import 'package:remember_you/sync/household_token_store.dart';
 
 const _repository = 'example/household-data';
 
 /// A private household repository that accepts [goodToken] only.
-({MockClient client, List<String> writes}) _github(String goodToken) {
+({MockClient client, List<String> writes, Map<String, String> files}) _github(
+  String goodToken,
+) {
   final writes = <String>[];
+  final files = <String, String>{};
   final client = MockClient((request) async {
     if (request.headers['authorization'] != 'Bearer $goodToken') {
       return http.Response('{"message":"Bad credentials"}', 401);
@@ -35,13 +42,19 @@ const _repository = 'example/household-data';
     if (path.contains('/contents/')) {
       if (request.method == 'PUT') {
         writes.add(path);
+        files[path] = jsonDecode(request.body)['content'] as String;
         return http.Response('{}', 201);
       }
-      return http.Response('{}', 404);
+      final content = files[path];
+      if (content == null) return http.Response('{}', 404);
+      return http.Response(
+        jsonEncode({'encoding': 'base64', 'sha': 'abc', 'content': content}),
+        200,
+      );
     }
     return http.Response('{}', 404);
   });
-  return (client: client, writes: writes);
+  return (client: client, writes: writes, files: files);
 }
 
 Future<void> _openWorkspace(
@@ -172,5 +185,152 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Forget'));
     expect(forgotten, 1);
+  });
+
+  test('a household code round-trips and never carries a classic token', () {
+    const token = 'github_pat_11ABCDEF_example';
+    final code = encodeHouseholdCode('Example/Household-Data', token);
+    expect(code, startsWith(householdCodePrefix));
+    final message = householdCodeMessage(code);
+    expect(decodeHouseholdCode(message), (
+      repository: 'example/household-data',
+      token: token,
+    ));
+    expect(
+      decodeHouseholdCode(encodeHouseholdCode(_repository, 'ghp_classic')),
+      isNull,
+    );
+    expect(decodeHouseholdCode('$householdCodePrefix!!!'), isNull);
+    expect(householdRepositoryFrom(message), 'example/household-data');
+    expect(householdRepositoryFrom('owner/plans'), 'owner/plans');
+  });
+
+  test('someone who joined with a code goes by their own name', () async {
+    final github = _github('github_pat_shared');
+    final service = GitHubHouseholdSync(client: github.client);
+    final owner = AppDatabase.withExecutor(
+      NativeDatabase.memory(),
+      isHousehold: true,
+    );
+    final partner = AppDatabase.withExecutor(
+      NativeDatabase.memory(),
+      isHousehold: true,
+    );
+    addTearDown(owner.close);
+    addTearDown(partner.close);
+    await owner.initialize();
+    await partner.initialize();
+    for (final (database, name) in [(owner, null), (partner, 'Sam')]) {
+      await database.syncHousehold(
+        service: service,
+        repository: _repository,
+        token: 'github_pat_shared',
+        isOpen: () => true,
+        refreshMembership: true,
+        memberName: name,
+      );
+    }
+    expect(await owner.readSetting(householdLoginKey), 'kayleigh');
+    expect(await partner.readSetting(householdLoginKey), 'Sam');
+    expect(
+      jsonDecode((await partner.readSetting(householdMembersKey))!),
+      containsAll(['kayleigh', 'Sam']),
+    );
+  });
+
+  testWidgets('pasting a household code asks for a name and saves the token', (
+    tester,
+  ) async {
+    final tokens = MemoryHouseholdTokenStore();
+    final message = householdCodeMessage(
+      encodeHouseholdCode(_repository, 'github_pat_shared'),
+    );
+    String? joined;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => joined = await joinFromHouseholdText(
+              context,
+              message,
+              tokens: tokens,
+            ),
+            child: const Text('Join'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Join'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to the household'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('member-name')), 'Sam');
+    await tester.tap(find.widgetWithText(FilledButton, 'Join'));
+    await tester.pumpAndSettle();
+    expect(joined, _repository);
+    expect(await tokens.read(_repository), 'github_pat_shared');
+    expect(await tokens.readMemberName(_repository), 'Sam');
+  });
+
+  testWidgets('the invite page copies a code with the saved repo-only token', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 1400);
+    addTearDown(tester.view.reset);
+    final tokens = MemoryHouseholdTokenStore();
+    await tokens.write(_repository, 'github_pat_shared');
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HouseholdInvitePage(repository: _repository, tokenStore: tokens),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('share-household-code')));
+    await tester.pumpAndSettle();
+    expect(decodeHouseholdCode(copied!), (
+      repository: _repository,
+      token: 'github_pat_shared',
+    ));
+  });
+
+  testWidgets('a classic token is never put in a code', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 1400);
+    addTearDown(tester.view.reset);
+    final tokens = MemoryHouseholdTokenStore();
+    await tokens.write(_repository, 'ghp_classic');
+    final github = _github('github_pat_new');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HouseholdInvitePage(
+          repository: _repository,
+          tokenStore: tokens,
+          httpClient: () => github.client,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('share-household-code')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('classic token'), findsWidgets);
+    await tester.enterText(find.byKey(const ValueKey('code-token')), 'ghp_x');
+    await tester.tap(find.text('Use this token'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('starts with github_pat_'), findsOneWidget);
+    expect(await tokens.read(_repository), 'ghp_classic');
   });
 }

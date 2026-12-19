@@ -136,6 +136,7 @@ extension SharedPlanningStorage on AppDatabase {
     required bool Function() isOpen,
     bool includeOptionalLists = false,
     bool refreshMembership = false,
+    String? memberName,
   }) async {
     final local = await loadSharedHousehold();
     final merged = await service.sync(
@@ -146,7 +147,12 @@ extension SharedPlanningStorage on AppDatabase {
     );
     if (isOpen()) {
       if (refreshMembership) {
-        await _refreshHouseholdMembership(service, repository, token);
+        await _refreshHouseholdMembership(
+          service,
+          repository,
+          token,
+          memberName,
+        );
       }
       await applySharedHousehold(merged);
       await writeSetting(
@@ -160,34 +166,47 @@ extension SharedPlanningStorage on AppDatabase {
     GitHubHouseholdSync service,
     String repository,
     String token,
+    String? memberName,
   ) async {
-    String? login;
-    try {
-      login = await service.authenticatedLogin(token);
-    } catch (error, stack) {
-      logError(error, stack);
-      // Scheduling must not guess which account is using the device.
+    // Someone who joined with a household code shares the owner's token, so
+    // they go by the name they chose rather than the token's GitHub account.
+    String? login = memberName;
+    if (login == null) {
+      try {
+        login = await service.authenticatedLogin(token);
+      } catch (error, stack) {
+        logError(error, stack);
+        // Scheduling must not guess which account is using the device.
+      }
     }
     await writeSetting(householdLoginKey, login ?? '');
     if (login == null) {
       await writeSetting(householdMembersKey, '[]');
       return;
     }
+    final names = <String>{login};
+    try {
+      names.addAll(
+        await service.syncMemberNames(
+          repository: repository,
+          token: token,
+          name: login,
+        ),
+      );
+    } catch (error, stack) {
+      logError(error, stack);
+    }
     try {
       final members = await service.listMembers(
         repository: repository,
         token: token,
       );
-      await writeSetting(
-        householdMembersKey,
-        jsonEncode(
-          {login, for (final member in members) member.login}.toList(),
-        ),
-      );
+      names.addAll([for (final member in members) member.login]);
     } catch (error, stack) {
+      // A token for one repository may not be allowed to list collaborators.
       logError(error, stack);
-      await writeSetting(householdMembersKey, jsonEncode([login]));
     }
+    await writeSetting(householdMembersKey, jsonEncode(names.toList()));
   }
 
   Future<void> applySharedHousehold(Iterable<SharedEntry> incoming) async {

@@ -4,13 +4,22 @@ import 'package:http/http.dart' as http;
 
 import '../../app/design.dart';
 import '../../app/palette.dart';
+import '../../sync/household_code.dart';
 import '../../sync/household_sync.dart';
+import '../../sync/household_token_store.dart';
 import 'household_setup_guide.dart';
 
 class HouseholdInvitePage extends StatelessWidget {
-  const HouseholdInvitePage({super.key, required this.repository});
+  const HouseholdInvitePage({
+    super.key,
+    required this.repository,
+    this.tokenStore,
+    this.httpClient,
+  });
 
   final String repository;
+  final HouseholdTokenStore? tokenStore;
+  final http.Client Function()? httpClient;
 
   Future<void> _invite(BuildContext context) async {
     final sent = await showDialog<bool>(
@@ -100,6 +109,12 @@ class HouseholdInvitePage extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
+                _HouseholdCodeCard(
+                  repository: repository,
+                  tokens: tokenStore ?? HouseholdTokenStore.instance,
+                  httpClient: httpClient,
+                ),
+                const SizedBox(height: 12),
                 Card(
                   margin: EdgeInsets.zero,
                   child: Padding(
@@ -108,7 +123,7 @@ class HouseholdInvitePage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const Text(
-                          'Send a GitHub invitation',
+                          'Or invite their GitHub account',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
@@ -204,7 +219,9 @@ class HouseholdInvitePage extends StatelessWidget {
                   contentPadding: EdgeInsets.symmetric(horizontal: 4),
                   leading: Icon(Icons.lock_outline_rounded, color: accent),
                   title: Text(
-                    'Each person uses their own GitHub access token to sync.',
+                    'Everyone with your household code shares your token. '
+                    'Delete the token on GitHub to stop their access, then '
+                    'send a new code to the people who should keep it.',
                     style: TextStyle(color: accent, fontSize: 14),
                   ),
                 ),
@@ -321,6 +338,218 @@ class _InviteMemberDialogState extends State<_InviteMemberDialog> {
         FilledButton(
           onPressed: _sending ? null : _send,
           child: Text(_sending ? 'Sending…' : 'Send invitation'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Shares a household code: the address and a token that only reaches this
+/// repository, so someone can join without a GitHub account.
+class _HouseholdCodeCard extends StatefulWidget {
+  const _HouseholdCodeCard({
+    required this.repository,
+    required this.tokens,
+    this.httpClient,
+  });
+
+  final String repository;
+  final HouseholdTokenStore tokens;
+  final http.Client Function()? httpClient;
+
+  @override
+  State<_HouseholdCodeCard> createState() => _HouseholdCodeCardState();
+}
+
+class _HouseholdCodeCardState extends State<_HouseholdCodeCard> {
+  bool _working = false;
+
+  Future<void> _share() async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      var token = await widget.tokens.read(widget.repository);
+      if (token == null || !isRepositoryOnlyToken(token)) {
+        if (!mounted) return;
+        token = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => _CodeTokenDialog(
+            repository: widget.repository,
+            savedIsClassic: token != null,
+            httpClient: widget.httpClient,
+          ),
+        );
+        if (token == null) return;
+        await widget.tokens.write(widget.repository, token);
+      }
+      final message = householdCodeMessage(
+        encodeHouseholdCode(widget.repository, token),
+      );
+      var note = 'Invite copied. Send it to them in a private message.';
+      try {
+        await Clipboard.setData(ClipboardData(text: message));
+      } catch (_) {
+        note = 'Copy is unavailable on this device.';
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(note)));
+      }
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(17),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Share a household code',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'The easiest way in. They paste the code into Remember You, pick '
+            'a name and they’re in. No GitHub account needed.',
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'The code holds a token that only reaches this household’s '
+            'repository. Anyone with it can see and change your shared plans, '
+            'so only send it to people in your household.',
+            style: TextStyle(color: muted),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              key: const ValueKey('share-household-code'),
+              onPressed: _working ? null : _share,
+              icon: const Icon(Icons.copy_rounded),
+              label: const Text('Copy household code'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Asks for a fine-grained token for this repository, and checks it opens
+/// the repository before it goes into a code.
+class _CodeTokenDialog extends StatefulWidget {
+  const _CodeTokenDialog({
+    required this.repository,
+    required this.savedIsClassic,
+    this.httpClient,
+  });
+
+  final String repository;
+  final bool savedIsClassic;
+  final http.Client Function()? httpClient;
+
+  @override
+  State<_CodeTokenDialog> createState() => _CodeTokenDialogState();
+}
+
+class _CodeTokenDialogState extends State<_CodeTokenDialog> {
+  final _form = GlobalKey<FormState>();
+  final _token = TextEditingController();
+  String? _error;
+  bool _checking = false;
+
+  @override
+  void dispose() {
+    _token.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    if (_checking || !_form.currentState!.validate()) return;
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    final client = widget.httpClient?.call() ?? http.Client();
+    try {
+      await GitHubHouseholdSync(
+        client: client,
+      ).checkAccess(repository: widget.repository, token: _token.text);
+      if (mounted) Navigator.pop(context, _token.text.trim());
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _checking = false;
+          _error = error is HouseholdSyncException
+              ? '${error.message} Make sure you picked ${widget.repository} '
+                    'under Repository access.'
+              : 'Could not reach GitHub. Try again.';
+        });
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_checking,
+    child: AlertDialog(
+      title: const Text('Token for the household code'),
+      scrollable: true,
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.savedIsClassic
+                  ? 'This phone has a classic token, which can reach all your '
+                        'repositories, so it can’t go in a code. Make a '
+                        'fine-grained token for just ${widget.repository}.'
+                  : 'Paste a fine-grained token for just '
+                        '${widget.repository}. It’s saved on this phone too.',
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const ValueKey('code-token'),
+              controller: _token,
+              enabled: !_checking,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(
+                labelText: 'Fine-grained token',
+                hintText: 'github_pat_…',
+              ),
+              validator: (value) => isRepositoryOnlyToken(value ?? '')
+                  ? null
+                  : 'Use a fine-grained token. It starts with github_pat_.',
+            ),
+            const HouseholdTokenHelp(),
+            if (_error case final error?) ...[
+              const SizedBox(height: 12),
+              Semantics(liveRegion: true, child: Text(error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _checking ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _checking ? null : _check,
+          child: Text(_checking ? 'Checking…' : 'Use this token'),
         ),
       ],
     ),

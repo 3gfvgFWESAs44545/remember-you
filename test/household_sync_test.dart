@@ -129,7 +129,15 @@ void main() {
         (await second.loadRecords(RecordKind.wishes)).single.fields['title'],
         'Shared headphones',
       );
-      expect(files, hasLength(2));
+      // Household data, the shared lists and the member list.
+      expect(files, hasLength(3));
+      final members = files.entries.singleWhere(
+        (file) => file.key.endsWith('/remember-you-members.json'),
+      );
+      expect(jsonDecode(utf8.decode(base64Decode(members.value)))['members'], [
+        'Avery',
+        'Jordan',
+      ]);
       final core = files.entries.singleWhere(
         (file) => file.key.endsWith('/remember-you-household.json'),
       );
