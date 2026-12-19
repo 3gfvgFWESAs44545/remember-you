@@ -17,7 +17,7 @@ void main() {
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
-        await database.writeOptionalLists({OptionalList.tasks});
+        await database.writeOptionalLists({AppList.tasks});
       });
       await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
       await tester.pumpAndSettle();

@@ -47,7 +47,7 @@ extension PersonalBackup on ShoppingDatabase {
     if (sharedShopping) throw StateError('Expected a personal workspace.');
     return transaction(() async {
       final tools = await readExtraTools();
-      final optional = await readOptionalLists();
+      final enabled = await readEnabledLists();
       return jsonEncode({
         'version': 1,
         'items': [
@@ -76,8 +76,8 @@ extension PersonalBackup on ShoppingDatabase {
         'listTools': {
           'shopping': tools.shopping,
           'lifeAdmin': tools.lifeAdmin,
-          for (final list in OptionalList.values)
-            list.name: optional.contains(list),
+          for (final list in AppList.optional)
+            list.name: enabled.contains(list),
         },
       });
     });
@@ -104,8 +104,8 @@ extension PersonalBackup on ShoppingDatabase {
       ),
       _ => throw const FormatException('Invalid list tool settings.'),
     };
-    final optional = <OptionalList, bool>{};
-    for (final list in OptionalList.values) {
+    final optional = <AppList, bool>{};
+    for (final list in AppList.optional) {
       final value = (toolSettings as Map?)?[list.name];
       if (value is bool) {
         optional[list] = value;
@@ -218,7 +218,7 @@ extension PersonalBackup on ShoppingDatabase {
       if (order is String) await writeSetting('aisleOrder', order);
       if (tools != null) await writeExtraTools(tools);
       for (final entry in optional.entries) {
-        await writeSetting(entry.key.setting, entry.value ? 'yes' : 'no');
+        await setListEnabled(entry.key, entry.value);
       }
       for (final MapEntry(:key, :value) in savedSettings.entries) {
         await writeSetting(

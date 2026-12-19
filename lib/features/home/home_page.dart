@@ -73,33 +73,35 @@ enum Area {
     'Shop by aisle and re-add your usual items.',
     Icons.shopping_basket_outlined,
     Color(0xffdeece1),
+    list: AppList.shopping,
   ),
   admin(
     'Life Admin',
     'Track renewals, reminders and what you paid.',
     Icons.event_repeat,
     Color(0xffe3edf5),
+    list: AppList.lifeAdmin,
   ),
   recommendations(
     'Recommendations',
     'Save suggestions from friends.',
     Icons.movie_outlined,
     Color(0xffe6eee7),
-    optionalList: OptionalList.recommendations,
+    list: AppList.recommendations,
   ),
   tasks(
     'Task List',
     'To-dos with due dates and assignments.',
     Icons.checklist_rounded,
     Color(0xffe6eee7),
-    optionalList: OptionalList.tasks,
+    list: AppList.tasks,
   ),
   wishes(
     'Wish List',
     'Gift ideas for yourself.',
     Icons.redeem_outlined,
     Color(0xffe6eee7),
-    optionalList: OptionalList.wishes,
+    list: AppList.wishes,
   ),
   more(
     'More',
@@ -108,28 +110,18 @@ enum Area {
     Color(0xffe6eee7),
   );
 
-  const Area(
-    this.title,
-    this.description,
-    this.icon,
-    this._tint, {
-    this.optionalList,
-  });
+  const Area(this.title, this.description, this.icon, this._tint, {this.list});
   final String title;
   final String description;
   final IconData icon;
   final Color _tint;
   Color get tint => washFor(_tint);
-  final OptionalList? optionalList;
 
-  static Area forList(OptionalList list) =>
-      values.firstWhere((area) => area.optionalList == list);
+  /// The list this area shows, if it is one of the Lists.
+  final AppList? list;
 
-  static Area forAppList(AppList list) => switch (list) {
-    AppList.shopping => shopping,
-    AppList.lifeAdmin => admin,
-    _ => forList(list.optionalList!),
-  };
+  static Area forAppList(AppList list) =>
+      values.firstWhere((area) => area.list == list);
 }
 
 typedef _Upcoming = ({

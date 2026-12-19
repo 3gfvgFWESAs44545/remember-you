@@ -36,7 +36,7 @@ class OptionalListPage extends StatefulWidget {
   });
 
   final ShoppingDatabase database;
-  final OptionalList list;
+  final AppList list;
   final Future<void> Function() onChanged;
   final bool addOnOpen;
 
@@ -58,14 +58,12 @@ class _OptionalListPageState extends State<OptionalListPage> {
   Timer? _highlightTimer;
 
   RecordKind get _kind => switch (widget.list) {
-    OptionalList.tasks => RecordKind.tasks,
-    OptionalList.wishes => RecordKind.wishes,
-    OptionalList.recommendations => throw StateError(
-      'Use the Recommendations page',
-    ),
+    AppList.tasks => RecordKind.tasks,
+    AppList.wishes => RecordKind.wishes,
+    _ => throw StateError('${widget.list.label} has its own page'),
   };
 
-  String get _itemName => widget.list == OptionalList.tasks ? 'task' : 'wish';
+  String get _itemName => widget.list == AppList.tasks ? 'task' : 'wish';
 
   @override
   void initState() {
@@ -137,7 +135,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
       records: await db.loadRecords(_kind),
       members: members,
       login: login,
-      tasks: widget.list == OptionalList.tasks
+      tasks: widget.list == AppList.tasks
           ? await loadTaskPreferences(db)
           : null,
       shareWishes: await loadWishesShareByDefault(db),
@@ -150,8 +148,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
 
   Future<void> _openSettings() async {
     final page = switch (widget.list) {
-      OptionalList.tasks => TaskSettingsPage(database: widget.database),
-      OptionalList.wishes => WishSettingsPage(database: widget.database),
+      AppList.tasks => TaskSettingsPage(database: widget.database),
+      AppList.wishes => WishSettingsPage(database: widget.database),
       _ => null,
     };
     if (page == null) return;
@@ -207,7 +205,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
   }
 
   Future<void> _edit(_ListData data, [HouseholdRecord? record]) async {
-    if (widget.list == OptionalList.tasks) {
+    if (widget.list == AppList.tasks) {
       await _save(() async {
         await editTask(context, widget.database, record: record);
       });
@@ -290,8 +288,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
   Widget _item(HouseholdRecord record, _ListData data) {
     final fields = record.fields;
     final title = fields['title']!;
-    final task = widget.list == OptionalList.tasks;
-    final wish = widget.list == OptionalList.wishes;
+    final task = widget.list == AppList.tasks;
+    final wish = widget.list == AppList.wishes;
     final mine = !wish || _mine(record, data);
     final repeat = task ? TaskRepeat.parse(fields['repeat']) : null;
     final lines = [
@@ -397,9 +395,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
 
   Widget _list(_ListData data) {
     final filterLabel = switch (widget.list) {
-      OptionalList.tasks => null,
-      OptionalList.wishes when widget.database.sharedShopping =>
-        'My ideas only',
+      AppList.tasks => null,
+      AppList.wishes when widget.database.sharedShopping => 'My ideas only',
       _ => null,
     };
     final today = DateUtils.dateOnly(DateTime.now());
@@ -427,15 +424,15 @@ class _OptionalListPageState extends State<OptionalListPage> {
       }
       if (!_filtered || filterLabel == null) return true;
       return switch (widget.list) {
-        OptionalList.tasks =>
+        AppList.tasks =>
           record.fields['assignedTo']?.toLowerCase() ==
               data.login.toLowerCase(),
-        OptionalList.wishes => _mine(record, data),
+        AppList.wishes => _mine(record, data),
         _ => false,
       };
     }).toList();
-    final task = widget.list == OptionalList.tasks;
-    final wish = widget.list == OptionalList.wishes;
+    final task = widget.list == AppList.tasks;
+    final wish = widget.list == AppList.wishes;
     final keepDone = taskPreferences?.done == TaskDoneStyle.keep;
     final active = task
         ? records
@@ -481,10 +478,10 @@ class _OptionalListPageState extends State<OptionalListPage> {
                 onChanged: (selected) => setState(() => _filtered = selected),
               ),
             if (switch (widget.list) {
-                  OptionalList.tasks =>
+                  AppList.tasks =>
                     'Task list settings: repeats, done tasks, defaults',
-                  OptionalList.wishes => 'Wish List settings: sharing',
-                  OptionalList.recommendations => null,
+                  AppList.wishes => 'Wish List settings: sharing',
+                  _ => null,
                 }
                 case final tooltip?)
               CircleIconButton(

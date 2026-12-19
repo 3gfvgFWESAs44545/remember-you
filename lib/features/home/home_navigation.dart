@@ -38,7 +38,7 @@ extension _HomeNavigation on _HomePageState {
       ),
       Area.tasks || Area.wishes => OptionalListPage(
         database: widget.database,
-        list: area.optionalList!,
+        list: area.list!,
         addOnOpen: add,
         highlightRecordId: recordId,
         onChanged: _refreshNotifications,
@@ -129,7 +129,7 @@ extension _HomeNavigation on _HomePageState {
     try {
       final layout = await loadDock(
         widget.database,
-        optionalLists: await widget.database.readOptionalLists(),
+        enabledLists: await widget.database.readEnabledLists(),
       );
       if (mounted) _update(() => _dock = layout);
     } catch (error, stack) {
@@ -140,13 +140,13 @@ extension _HomeNavigation on _HomePageState {
 
   Future<void> _editDock() async {
     try {
-      final enabled = await widget.database.readOptionalLists();
+      final enabled = await widget.database.readEnabledLists();
       if (!mounted) return;
       final layout = await _sectionNavigator.currentState!
           .push<List<DockDestination>>(
             MaterialPageRoute(
               builder: (_) =>
-                  DockEditorPage(layout: _dock, optionalLists: enabled),
+                  DockEditorPage(layout: _dock, enabledLists: enabled),
             ),
           );
       if (!mounted || layout == null) return;

@@ -18,22 +18,24 @@ enum DockDestination {
   recommendations(
     'Recommendations',
     Icons.movie_outlined,
-    optionalList: OptionalList.recommendations,
+    list: AppList.recommendations,
   ),
-  tasks('Tasks', Icons.checklist_rounded, optionalList: OptionalList.tasks),
-  wishes('Wish List', Icons.redeem_outlined, optionalList: OptionalList.wishes);
+  tasks('Tasks', Icons.checklist_rounded, list: AppList.tasks),
+  wishes('Wish List', Icons.redeem_outlined, list: AppList.wishes);
 
   const DockDestination(
     this.label,
     this.icon, {
     this.requiredOnDock = false,
-    this.optionalList,
+    this.list,
   });
 
   final String label;
   final IconData icon;
   final bool requiredOnDock;
-  final OptionalList? optionalList;
+
+  /// The list this destination opens, when it can be switched off.
+  final AppList? list;
 }
 
 const dockSize = 5;
@@ -49,21 +51,18 @@ const defaultDock = [
 /// before it are left behind under the old key.
 const dockSettingKey = 'navigationLayout';
 
-List<DockDestination> availableDockDestinations(
-  Set<OptionalList> optionalLists,
-) => [
+List<DockDestination> availableDockDestinations(Set<AppList> enabledLists) => [
   for (final destination in DockDestination.values)
-    if (destination.optionalList == null ||
-        optionalLists.contains(destination.optionalList))
+    if (destination.list == null || enabledLists.contains(destination.list))
       destination,
 ];
 
 Future<List<DockDestination>> loadDock(
   ShoppingDatabase database, {
-  required Set<OptionalList> optionalLists,
+  required Set<AppList> enabledLists,
 }) async {
   final saved = await database.readSetting(dockSettingKey);
-  final available = availableDockDestinations(optionalLists);
+  final available = availableDockDestinations(enabledLists);
   List<String> names = const [];
   if (saved != null) {
     try {
@@ -102,11 +101,11 @@ class DockEditorPage extends StatefulWidget {
   const DockEditorPage({
     super.key,
     required this.layout,
-    required this.optionalLists,
+    required this.enabledLists,
   });
 
   final List<DockDestination> layout;
-  final Set<OptionalList> optionalLists;
+  final Set<AppList> enabledLists;
 
   @override
   State<DockEditorPage> createState() => _DockEditorPageState();
@@ -115,7 +114,7 @@ class DockEditorPage extends StatefulWidget {
 class _DockEditorPageState extends State<DockEditorPage> {
   late final _order = <DockDestination>{
     ...widget.layout,
-    ...availableDockDestinations(widget.optionalLists),
+    ...availableDockDestinations(widget.enabledLists),
   }.toList();
 
   void _move(int from, int to) {

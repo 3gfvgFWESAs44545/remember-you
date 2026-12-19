@@ -98,7 +98,7 @@ void main() {
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
-        await database.writeOptionalLists(OptionalList.values.toSet());
+        await database.writeOptionalLists(AppList.optional.toSet());
       });
       await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
       await tester.pumpAndSettle();

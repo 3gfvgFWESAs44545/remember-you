@@ -20,7 +20,7 @@ void main() {
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
-      await database.writeOptionalLists(OptionalList.values.toSet());
+      await database.writeOptionalLists(AppList.optional.toSet());
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
@@ -105,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(await loadDock(database, optionalLists: const {}), [
+    expect(await loadDock(database, enabledLists: const {}), [
       DockDestination.add,
       DockDestination.home,
       DockDestination.occasions,

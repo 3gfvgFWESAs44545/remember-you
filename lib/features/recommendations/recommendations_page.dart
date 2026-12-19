@@ -127,8 +127,8 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
       final next = {...fields, 'finished': finished ? 'yes' : 'no'};
       final taskId = int.tryParse(fields['thankTaskId'] ?? '');
       if (finished && friend.isNotEmpty && !fields.containsKey('thankTaskId')) {
-        tasksOn = (await widget.database.readOptionalLists()).contains(
-          OptionalList.tasks,
+        tasksOn = (await widget.database.readEnabledLists()).contains(
+          AppList.tasks,
         );
         if (tasksOn) {
           await widget.database.saveRecord(RecordKind.tasks, {

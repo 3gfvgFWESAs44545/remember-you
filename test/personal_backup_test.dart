@@ -60,9 +60,9 @@ void main() {
       };
       await source.saveRecord(RecordKind.recommendations, recommendation);
       await source.writeOptionalLists({
-        OptionalList.recommendations,
-        OptionalList.tasks,
-        OptionalList.wishes,
+        AppList.recommendations,
+        AppList.tasks,
+        AppList.wishes,
       });
       await source.saveRecord(RecordKind.tasks, {
         'title': 'Buy paint',
@@ -107,7 +107,7 @@ void main() {
       expect(await target.readSetting('aisleOrder'), '["bakery"]');
       expect(await target.readSetting('notifications'), isNull);
       expect(await target.readExtraTools(), (shopping: false, lifeAdmin: true));
-      expect(await target.readOptionalLists(), OptionalList.values.toSet());
+      expect(await target.readEnabledLists(), containsAll(AppList.optional));
       expect(
         (await target.loadRecords(RecordKind.tasks)).single.fields['date'],
         '2027-02-05',

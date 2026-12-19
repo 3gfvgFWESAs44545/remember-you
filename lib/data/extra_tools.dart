@@ -1,99 +1,102 @@
 import 'shopping_database.dart';
 
+/// Whether Shopping and Life Admin are switched on, as chosen during setup.
 typedef ExtraTools = ({bool shopping, bool lifeAdmin});
 
 const allExtraTools = (shopping: true, lifeAdmin: true);
 
-enum OptionalList {
+/// Every list in the Lists area, in its default order, with the setting that
+/// switches it on or off.
+enum AppList {
+  shopping(
+    'Shopping',
+    'Aisles and reusable items',
+    setting: 'hideShoppingList',
+    onByDefault: true,
+  ),
+  tasks(
+    'Tasks',
+    'To-dos, repeats and assignments',
+    setting: 'showTaskList',
+    onByDefault: false,
+  ),
+  lifeAdmin(
+    'Life Admin',
+    'Renewals, steps and history',
+    setting: 'hideLifeAdmin',
+    onByDefault: true,
+  ),
+  wishes(
+    'Wish List',
+    'Things you would like',
+    setting: 'showWishList',
+    onByDefault: false,
+  ),
   recommendations(
     'Recommendations',
-    'showRecommendations',
     'Suggestions from friends',
-  ),
-  tasks('Task List', 'showTaskList', 'To-dos with due dates and assignments'),
-  wishes('Wish List', 'showWishList', 'Gift ideas for yourself');
-
-  const OptionalList(this.label, this.setting, this.description);
-
-  final String label;
-  final String setting;
-  final String description;
-}
-
-extension ExtraToolsSettings on ShoppingDatabase {
-  Future<Set<OptionalList>> readOptionalLists() async {
-    final settings = await readSettings();
-    return {
-      for (final list in OptionalList.values)
-        if (settings[list.setting] == 'yes') list,
-    };
-  }
-
-  Future<void> writeOptionalLists(Set<OptionalList> enabled) => transaction(
-    () async {
-      for (final list in OptionalList.values) {
-        await writeSetting(list.setting, enabled.contains(list) ? 'yes' : 'no');
-      }
-    },
+    setting: 'showRecommendations',
+    onByDefault: false,
   );
 
-  Future<ExtraTools> readExtraTools() async {
-    final settings = await readSettings();
-    return (
-      shopping: settings['hideShoppingList'] != 'yes',
-      lifeAdmin: settings['hideLifeAdmin'] != 'yes',
-    );
-  }
-
-  Future<void> writeExtraTools(ExtraTools tools) => transaction(() async {
-    await writeSetting('hideShoppingList', tools.shopping ? 'no' : 'yes');
-    await writeSetting('hideLifeAdmin', tools.lifeAdmin ? 'no' : 'yes');
+  const AppList(
+    this.label,
+    this.description, {
+    required this.setting,
+    required this.onByDefault,
   });
-}
-
-/// Every list in the Lists area, in its default order.
-enum AppList {
-  shopping('Shopping', 'Aisles and reusable items'),
-  tasks('Tasks', 'To-dos, repeats and assignments'),
-  lifeAdmin('Life Admin', 'Renewals, steps and history'),
-  wishes('Wish List', 'Things you would like'),
-  recommendations('Recommendations', 'Suggestions from friends');
-
-  const AppList(this.label, this.description);
 
   final String label;
   final String description;
 
-  OptionalList? get optionalList => switch (this) {
-    tasks => OptionalList.tasks,
-    wishes => OptionalList.wishes,
-    recommendations => OptionalList.recommendations,
-    shopping || lifeAdmin => null,
-  };
+  /// The setting key. Lists that start on store `hide…: yes` to switch off;
+  /// lists that start off store `show…: yes` to switch on.
+  final String setting;
+  final bool onByDefault;
+
+  /// The lists that start switched off and are offered in Settings → Lists.
+  static final optional = [
+    for (final list in values)
+      if (!list.onByDefault) list,
+  ];
+
+  bool isOn(String? saved) => onByDefault ? saved != 'yes' : saved == 'yes';
+
+  String settingFor(bool on) => (onByDefault ? !on : on) ? 'yes' : 'no';
 }
 
 extension AppListSettings on ShoppingDatabase {
   /// One on/off system for every list.
   Future<Set<AppList>> readEnabledLists() async {
-    final optional = await readOptionalLists();
-    final tools = await readExtraTools();
+    final settings = await readSettings();
     return {
       for (final list in AppList.values)
-        if (switch (list) {
-          AppList.shopping => tools.shopping,
-          AppList.lifeAdmin => tools.lifeAdmin,
-          _ => optional.contains(list.optionalList),
-        })
-          list,
+        if (list.isOn(settings[list.setting])) list,
     };
   }
 
-  Future<void> setListEnabled(AppList list, bool enabled) => switch (list) {
-    AppList.shopping => writeSetting(
-      'hideShoppingList',
-      enabled ? 'no' : 'yes',
-    ),
-    AppList.lifeAdmin => writeSetting('hideLifeAdmin', enabled ? 'no' : 'yes'),
-    _ => writeSetting(list.optionalList!.setting, enabled ? 'yes' : 'no'),
-  };
+  Future<void> setListEnabled(AppList list, bool enabled) =>
+      writeSetting(list.setting, list.settingFor(enabled));
+
+  /// Switches the optional lists in [enabled] on and the others off. Shopping
+  /// and Life Admin are left as they are.
+  Future<void> writeOptionalLists(Set<AppList> enabled) =>
+      transaction(() async {
+        for (final list in AppList.optional) {
+          await setListEnabled(list, enabled.contains(list));
+        }
+      });
+
+  Future<ExtraTools> readExtraTools() async {
+    final enabled = await readEnabledLists();
+    return (
+      shopping: enabled.contains(AppList.shopping),
+      lifeAdmin: enabled.contains(AppList.lifeAdmin),
+    );
+  }
+
+  Future<void> writeExtraTools(ExtraTools tools) => transaction(() async {
+    await setListEnabled(AppList.shopping, tools.shopping);
+    await setListEnabled(AppList.lifeAdmin, tools.lifeAdmin);
+  });
 }

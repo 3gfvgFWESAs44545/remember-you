@@ -68,7 +68,7 @@ void main() {
       MaterialApp(
         home: OptionalListPage(
           database: database,
-          list: OptionalList.tasks,
+          list: AppList.tasks,
           onChanged: () async {},
           addOnOpen: true,
         ),
