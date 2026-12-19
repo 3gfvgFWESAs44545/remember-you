@@ -26,6 +26,7 @@ class SyncSettingsPage extends StatefulWidget {
     this.syncStatus,
     this.onSync,
     this.stopAutomaticSync,
+    this.forgetToken,
   });
 
   final AppDatabase database;
@@ -35,6 +36,7 @@ class SyncSettingsPage extends StatefulWidget {
   final ValueListenable<HouseholdSyncStatus>? syncStatus;
   final VoidCallback? onSync;
   final VoidCallback? stopAutomaticSync;
+  final VoidCallback? forgetToken;
 
   @override
   State<SyncSettingsPage> createState() => _SyncSettingsPageState();
@@ -126,6 +128,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage>
       note: [
         if (last != null) 'Last successful sync ${_when(last)}',
         status.automatic ? 'Automatic sync is on' : 'Automatic sync is off',
+        if (status.tokenSaved) 'GitHub token saved on this phone',
       ].join('\n'),
       actions: [
         FilledButton.icon(
@@ -137,6 +140,11 @@ class _SyncSettingsPageState extends State<SyncSettingsPage>
           TextButton(
             onPressed: status.syncing ? null : widget.stopAutomaticSync,
             child: const Text('Turn off automatic sync'),
+          ),
+        if (status.tokenSaved)
+          TextButton(
+            onPressed: status.syncing ? null : widget.forgetToken,
+            child: const Text('Forget saved token'),
           ),
       ],
     );

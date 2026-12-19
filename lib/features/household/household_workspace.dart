@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../data/app_database.dart';
 import '../../sync/household_sync.dart';
+import '../../sync/household_token_store.dart';
 import '../home/home_page.dart';
 import 'create_household_repository.dart';
 import 'household_settings_page.dart';
@@ -114,6 +115,9 @@ class HouseholdWorkspace extends StatefulWidget {
     this.firstSyncedAt,
     this.onLeave,
     this.notificationSettingsDatabase,
+    this.tokenStore,
+    @visibleForTesting this.database,
+    @visibleForTesting this.httpClient,
   });
 
   final String repository;
@@ -122,31 +126,52 @@ class HouseholdWorkspace extends StatefulWidget {
   final Future<void> Function()? onLeave;
   final AppDatabase? notificationSettingsDatabase;
 
+  /// Where the GitHub token is saved. Defaults to the phone's secure storage.
+  final HouseholdTokenStore? tokenStore;
+  final AppDatabase? database;
+  final http.Client Function()? httpClient;
+
   @override
   State<HouseholdWorkspace> createState() => _HouseholdWorkspaceState();
 }
 
 class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
-  late final _database = AppDatabase.household(widget.repository);
+  late final _database =
+      widget.database ?? AppDatabase.household(widget.repository);
   late Future<void> _ready = _openDatabase();
   String? _automaticToken;
   Timer? _automaticTimer;
   Future<bool>? _activeSync;
   bool _promptingSync = false;
   bool _offeredInitialSync = false;
+  bool _accessDenied = false;
+  late final _tokens = widget.tokenStore ?? HouseholdTokenStore.instance;
   late final _syncStatus = ValueNotifier<HouseholdSyncStatus>((
     lastSynced: widget.firstSyncedAt,
     automatic: false,
     syncing: false,
     failed: false,
+    tokenSaved: false,
   ));
 
   Future<void> _openDatabase() async {
     await _database.initialize();
     final stored = await _database.readSetting(lastHouseholdSyncKey);
-    if (mounted && stored != null) {
-      _publishSyncStatus(lastSynced: DateTime.tryParse(stored)?.toLocal());
+    final saved = await _tokens.read(widget.repository) != null;
+    if (mounted) {
+      _publishSyncStatus(
+        lastSynced: stored == null
+            ? null
+            : DateTime.tryParse(stored)?.toLocal(),
+        tokenSaved: saved,
+      );
     }
+  }
+
+  Future<void> _forgetToken() async {
+    _stopAutomaticSync();
+    await _tokens.delete(widget.repository);
+    if (mounted) _publishSyncStatus(tokenSaved: false);
   }
 
   @override
@@ -191,6 +216,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
     bool? automatic,
     bool? syncing,
     bool? failed,
+    bool? tokenSaved,
   }) {
     final current = _syncStatus.value;
     _syncStatus.value = (
@@ -198,31 +224,56 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
       automatic: automatic ?? current.automatic,
       syncing: syncing ?? current.syncing,
       failed: failed ?? current.failed,
+      tokenSaved: tokenSaved ?? current.tokenSaved,
     );
   }
 
-  Future<void> _synchronise() async {
+  /// Syncs with the saved token when there is one, and keeps syncing while
+  /// the household is open. Otherwise, or when GitHub turns the saved token
+  /// away, asks for a token. [quiet] skips the "up to date" message.
+  Future<void> _synchronise({bool quiet = false}) async {
     if (_promptingSync || _activeSync != null) return;
     if (_automaticToken case final token?) {
-      if (!await _runSync(token) && mounted) _stopAutomaticSync();
+      if (!await _runSync(token, quiet: quiet) && mounted) {
+        _stopAutomaticSync();
+      }
       return;
     }
+    var savedFailed = false;
+    if (await _tokens.read(widget.repository) case final saved?) {
+      if (!mounted) return;
+      if (await _runSync(saved, quiet: quiet)) {
+        if (mounted) _startAutomaticSync(saved);
+        return;
+      }
+      if (!mounted || !_accessDenied) return;
+      await _forgetToken();
+      savedFailed = true;
+    }
+    if (!mounted) return;
     _promptingSync = true;
     try {
-      final settings = await showDialog<({String token, bool automatic})>(
-        context: context,
-        builder: (_) => _SyncDialog(
-          repository: widget.repository,
-          sessionToken: _automaticToken,
-        ),
-      );
+      final settings =
+          await showDialog<({String token, bool automatic, bool remember})>(
+            context: context,
+            builder: (_) => _SyncDialog(
+              repository: widget.repository,
+              savedTokenFailed: savedFailed,
+            ),
+          );
       if (settings == null || !mounted) return;
       _stopAutomaticSync();
       final running = _activeSync;
       if (running != null) await running;
       if (!mounted) return;
       final synced = await _runSync(settings.token);
-      if (synced && mounted && settings.automatic) {
+      if (!synced || !mounted) return;
+      if (settings.remember) {
+        await _tokens.write(widget.repository, settings.token);
+        if (!mounted) return;
+        _publishSyncStatus(tokenSaved: true);
+      }
+      if (settings.automatic || settings.remember) {
         _startAutomaticSync(settings.token);
       }
     } finally {
@@ -230,9 +281,14 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
     }
   }
 
-  Future<bool> _runSync(String token, {bool automatic = false}) async {
+  Future<bool> _runSync(
+    String token, {
+    bool automatic = false,
+    bool quiet = false,
+  }) async {
+    _accessDenied = false;
     _publishSyncStatus(syncing: true, failed: false);
-    final task = _performSync(token, automatic: automatic);
+    final task = _performSync(token, automatic: automatic, quiet: quiet);
     _activeSync = task;
     try {
       final succeeded = await task;
@@ -249,8 +305,12 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
     }
   }
 
-  Future<bool> _performSync(String token, {required bool automatic}) async {
-    final client = http.Client();
+  Future<bool> _performSync(
+    String token, {
+    required bool automatic,
+    bool quiet = false,
+  }) async {
+    final client = widget.httpClient?.call() ?? http.Client();
     try {
       await _database.syncHousehold(
         service: GitHubHouseholdSync(client: client),
@@ -261,13 +321,14 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
         refreshMembership: !automatic,
       );
       if (!mounted) return false;
-      if (mounted && !automatic) {
+      if (mounted && !automatic && !quiet) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Household is up to date.')),
         );
       }
       return true;
     } on HouseholdSyncException catch (error) {
+      _accessDenied = error.accessDenied;
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -310,10 +371,11 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
       if (snapshot.connectionState != ConnectionState.done) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
-      if (widget.syncOnOpen && !_offeredInitialSync) {
+      final tokenSaved = _syncStatus.value.tokenSaved;
+      if ((widget.syncOnOpen || tokenSaved) && !_offeredInitialSync) {
         _offeredInitialSync = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) unawaited(_synchronise());
+          if (mounted) unawaited(_synchronise(quiet: tokenSaved));
         });
       }
       return HomePage(
@@ -323,6 +385,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
         onSync: _synchronise,
         syncStatus: _syncStatus,
         onStopAutomaticSync: _stopAutomaticSync,
+        onForgetToken: () => unawaited(_forgetToken()),
         onLeaveHousehold: widget.onLeave,
       );
     },
@@ -330,9 +393,11 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
 }
 
 class _SyncDialog extends StatefulWidget {
-  const _SyncDialog({required this.repository, this.sessionToken});
+  const _SyncDialog({required this.repository, this.savedTokenFailed = false});
   final String repository;
-  final String? sessionToken;
+
+  /// The saved token stopped working, such as after it expired.
+  final bool savedTokenFailed;
 
   @override
   State<_SyncDialog> createState() => _SyncDialogState();
@@ -340,8 +405,9 @@ class _SyncDialog extends StatefulWidget {
 
 class _SyncDialogState extends State<_SyncDialog> {
   final _form = GlobalKey<FormState>();
-  late final _token = TextEditingController(text: widget.sessionToken ?? '');
-  late bool _automatic = widget.sessionToken != null;
+  final _token = TextEditingController();
+  bool _remember = true;
+  bool _automatic = true;
 
   @override
   void dispose() {
@@ -359,15 +425,20 @@ class _SyncDialogState extends State<_SyncDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.savedTokenFailed) ...[
+            const Text(
+              'GitHub didn’t accept the saved token. It may have expired. '
+              'Paste a new one to carry on syncing.',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+          ],
           Text(
             'Sync shopping, people, occasions, and records marked Household with ${widget.repository}. GitHub retains a history of shared changes.',
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Use a token with access to this repository’s contents. Remember You never saves it to storage.',
-          ),
-          const SizedBox(height: 12),
           TextFormField(
+            key: const ValueKey('sync-token'),
             controller: _token,
             decoration: const InputDecoration(labelText: 'GitHub access token'),
             obscureText: true,
@@ -380,10 +451,21 @@ class _SyncDialogState extends State<_SyncDialog> {
           const HouseholdTokenHelp(),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
-            value: _automatic,
-            onChanged: (value) => setState(() => _automatic = value ?? false),
-            title: const Text('Keep syncing while this household is open'),
+            value: _remember,
+            onChanged: (value) => setState(() => _remember = value ?? false),
+            title: const Text('Remember this token on this phone'),
+            subtitle: const Text(
+              'Saved encrypted, never synced or backed up. Sync then runs on '
+              'its own while the household is open.',
+            ),
           ),
+          if (!_remember)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _automatic,
+              onChanged: (value) => setState(() => _automatic = value ?? false),
+              title: const Text('Keep syncing while this household is open'),
+            ),
         ],
       ),
     ),
@@ -398,6 +480,7 @@ class _SyncDialogState extends State<_SyncDialog> {
             Navigator.pop(context, (
               token: _token.text.trim(),
               automatic: _automatic,
+              remember: _remember,
             ));
           }
         },

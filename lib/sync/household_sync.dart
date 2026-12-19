@@ -122,8 +122,11 @@ List<SharedEntry> mergeHouseholdEntries(
 }
 
 class HouseholdSyncException implements Exception {
-  const HouseholdSyncException(this.message);
+  const HouseholdSyncException(this.message, {this.accessDenied = false});
   final String message;
+
+  /// GitHub turned the token away, so a saved token should be replaced.
+  final bool accessDenied;
 
   @override
   String toString() => message;
@@ -246,8 +249,9 @@ class GitHubHouseholdSync {
     final prefix = '/repos/${parts.first}/${parts.last}';
     final metadata = await _readFresh(prefix, headers);
     if (metadata.statusCode != 200) {
-      throw const HouseholdSyncException(
+      throw HouseholdSyncException(
         'GitHub could not open the household repository. Check access and the repository name.',
+        accessDenied: const {401, 403, 404}.contains(metadata.statusCode),
       );
     }
     final repo = _object(metadata.body);
@@ -433,8 +437,9 @@ class GitHubHouseholdSync {
       );
       if (write.statusCode == 200 || write.statusCode == 201) return merged;
       if (write.statusCode != 409 && write.statusCode != 422) {
-        throw const HouseholdSyncException(
+        throw HouseholdSyncException(
           'GitHub could not save the update. Check that the token can write repository contents.',
+          accessDenied: const {401, 403, 404}.contains(write.statusCode),
         );
       }
     }
