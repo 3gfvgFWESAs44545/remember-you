@@ -1,7 +1,7 @@
 name: remember_you
 description: An offline-first household organiser.
 publish_to: none
-version: 1.0.2-dev.1+31
+version: 1.0.2-dev.2+2032
 
 environment:
   sdk: ^3.10.0
