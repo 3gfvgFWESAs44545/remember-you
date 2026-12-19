@@ -257,7 +257,9 @@ class _PeoplePageState extends State<PeoplePage> {
             child: ListView(
               padding: EdgeInsets.fromLTRB(
                 18,
-                widget.embedded ? 14 : 0,
+                // Embedded pages have no app bar, so keep clear of the
+                // status bar.
+                widget.embedded ? 14 + MediaQuery.paddingOf(context).top : 0,
                 18,
                 100,
               ),
