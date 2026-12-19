@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../data/record_fields.dart';
+
 /// A regular household record or a deletion marker. IDs must be globally
 /// unique. The revision is a logical clock, so device clocks need not agree.
 class SharedEntry {
@@ -22,73 +24,12 @@ class SharedEntry {
   final int generation;
   bool get isOptionalList => kind == 'tasks' || kind == 'wishes';
 
-  static const _shareableFields = {
-    'tasks': {'title', 'date', 'assignedTo', 'complete'},
-    'wishes': {'title', 'addedBy', 'visibility', 'link', 'notes'},
-    'shopping': {'name', 'aisle', 'quantity', 'notes', 'checked'},
-    'people': {
-      'title',
-      'date',
-      'relationship',
-      'interests',
-      'notes',
-      'birthdayTaskYear',
-      'birthdayTasks',
-      'reminderStages',
-    },
-    'occasions': {
-      'title',
-      'date',
-      'person',
-      'personRef',
-      'recurrence',
-      'lead',
-      'notes',
-      'complete',
-      'tasks',
-      'occasionOccurrence',
-      'reminderStages',
-    },
-    'gifts': {
-      'title',
-      'person',
-      'personRef',
-      'occasion',
-      'occasionRef',
-      'occasionOccurrence',
-      'occasionDate',
-      'birthdayGiftYear',
-      'cost',
-      'status',
-      'visibility',
-      'link',
-      'notes',
-    },
-    'renewals': {
-      'title',
-      'date',
-      'recurrence',
-      'lead',
-      'provider',
-      'cost',
-      'reference',
-      'link',
-      'person',
-      'personRef',
-      'visibility',
-      'notes',
-      'complete',
-      'history',
-      'reminderStages',
-    },
-  };
-
   bool get canShare {
-    final allowed = _shareableFields[kind];
+    final allowed = sharedRecordFields[kind];
     final values = fields;
     if (allowed == null) return false;
     if (values == null) return true;
-    if ((kind == 'gifts' || kind == 'renewals' || kind == 'wishes') &&
+    if (privateByDefaultKinds.contains(kind) &&
         values['visibility'] != 'Household') {
       return false;
     }
@@ -107,7 +48,7 @@ class SharedEntry {
       'fields': fields == null
           ? null
           : {
-              for (final key in _shareableFields[kind]!)
+              for (final key in sharedRecordFields[kind]!)
                 if (fields!.containsKey(key)) key: fields![key],
             },
     };
@@ -116,7 +57,7 @@ class SharedEntry {
   factory SharedEntry.fromJson(Map<String, dynamic> json) {
     final values = json['fields'];
     final kind = json['kind'] as String;
-    final allowed = _shareableFields[kind];
+    final allowed = sharedRecordFields[kind];
     if (allowed == null)
       throw const FormatException('Unknown household record.');
     final entry = SharedEntry(

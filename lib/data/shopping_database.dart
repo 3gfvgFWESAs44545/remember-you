@@ -8,6 +8,9 @@ import 'package:drift_flutter/drift_flutter.dart';
 import '../sync/household_sync.dart';
 import 'occasion_calendar.dart';
 import 'extra_tools.dart';
+import 'record_fields.dart';
+
+export 'record_fields.dart' show RecordKind;
 
 part 'shared_shopping.dart';
 part 'shared_planning.dart';
@@ -27,18 +30,6 @@ typedef ShoppingItem = ({
   String notes,
 });
 typedef HouseholdRecord = ({int id, Map<String, String> fields});
-
-enum RecordKind {
-  people,
-  occasions,
-  gifts,
-  renewals,
-  recommendations,
-  tasks,
-  catchUp,
-  wishes,
-  settings,
-}
 
 class StaleRecordException implements Exception {
   const StaleRecordException();
@@ -92,7 +83,7 @@ class ShoppingDatabase extends GeneratedDatabase {
   }) : super(executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   Iterable<TableInfo> get allTables => const [];
@@ -115,6 +106,7 @@ class ShoppingDatabase extends GeneratedDatabase {
       )
     ''');
       await _createRecords();
+      await _createSettings();
     },
     onUpgrade: (_, _, _) => _upgradeFeatureSchema(),
   );
@@ -132,6 +124,7 @@ class ShoppingDatabase extends GeneratedDatabase {
 
   Future<void> _upgradeFeatureSchema() => transaction(() async {
     await _createRecords();
+    await _createSettings();
     final columns = await customSelect(
       'PRAGMA table_info(shopping_items)',
     ).get();
@@ -148,13 +141,49 @@ class ShoppingDatabase extends GeneratedDatabase {
     }
   });
 
-  Future<void> _createRecords() => customStatement('''
-    CREATE TABLE IF NOT EXISTS household_records (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind TEXT NOT NULL,
-      fields TEXT NOT NULL
-    )
-  ''');
+  Future<void> _createRecords() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS household_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        fields TEXT NOT NULL
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS household_records_by_kind '
+      'ON household_records (kind, id)',
+    );
+  }
+
+  /// Settings live in their own table, one row per key. Builds before 1.0.2
+  /// kept them as records of the kind `settings`; those move across once.
+  Future<void> _createSettings() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+    final old = await customSelect(
+      "SELECT fields FROM household_records WHERE kind = 'settings' ORDER BY id",
+    ).get();
+    if (old.isEmpty) return;
+    for (final row in old) {
+      final fields = jsonDecode(row.read<String>('fields'));
+      if (fields is! Map) continue;
+      for (final MapEntry(:key, :value) in fields.entries) {
+        if (key is! String || value is! String) continue;
+        // The first saved value won, as it did when settings were records.
+        await customStatement(
+          'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)',
+          [key, value],
+        );
+      }
+    }
+    await customStatement(
+      "DELETE FROM household_records WHERE kind = 'settings'",
+    );
+  }
 
   Future<List<HouseholdRecord>> loadRecords(RecordKind kind) async {
     final rows = await customSelect(
@@ -253,27 +282,36 @@ class ShoppingDatabase extends GeneratedDatabase {
 
   bool _sharesPlanningKind(RecordKind kind) =>
       sharedShopping &&
-      kind != RecordKind.settings &&
       kind != RecordKind.recommendations &&
       kind != RecordKind.catchUp;
 
   Future<String?> readSetting(String key) async {
-    for (final setting in await loadRecords(RecordKind.settings)) {
-      if (setting.fields.containsKey(key)) return setting.fields[key];
-    }
-    return null;
+    final row = await customSelect(
+      'SELECT value FROM settings WHERE key = ?',
+      variables: [Variable(key)],
+    ).getSingleOrNull();
+    return row?.read<String>('value');
   }
 
-  Future<void> writeSetting(String key, String value) => transaction(() async {
-    final settings = await loadRecords(RecordKind.settings);
-    final existing = settings
-        .where((record) => record.fields.containsKey(key))
-        .firstOrNull;
-    await saveRecord(RecordKind.settings, {
-      ...?existing?.fields,
-      key: value,
-    }, id: existing?.id);
-  });
+  /// Every setting on this phone, by key.
+  Future<Map<String, String>> readSettings() async {
+    final rows = await customSelect('SELECT key, value FROM settings').get();
+    return {
+      for (final row in rows)
+        row.read<String>('key'): row.read<String>('value'),
+    };
+  }
+
+  Future<void> writeSetting(String key, String value) => customStatement(
+    '''
+    INSERT INTO settings (key, value) VALUES (?, ?)
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value
+    ''',
+    [key, value],
+  );
+
+  Future<void> deleteSetting(String key) =>
+      customStatement('DELETE FROM settings WHERE key = ?', [key]);
 
   Future<List<ShoppingItem>> loadItems() async {
     final rows = await customSelect('''

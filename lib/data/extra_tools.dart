@@ -27,10 +27,10 @@ enum OptionalList {
 
 extension ExtraToolsSettings on ShoppingDatabase {
   Future<Set<OptionalList>> readOptionalLists() async {
-    final settings = await loadRecords(RecordKind.settings);
+    final settings = await readSettings();
     return {
       for (final list in OptionalList.values)
-        if (settings.any((row) => row.fields[list.setting] == 'yes')) list,
+        if (settings[list.setting] == 'yes') list,
     };
   }
 
@@ -43,14 +43,10 @@ extension ExtraToolsSettings on ShoppingDatabase {
   );
 
   Future<ExtraTools> readExtraTools() async {
-    final settings = await loadRecords(RecordKind.settings);
+    final settings = await readSettings();
     return (
-      shopping: !settings.any(
-        (record) => record.fields['hideShoppingList'] == 'yes',
-      ),
-      lifeAdmin: !settings.any(
-        (record) => record.fields['hideLifeAdmin'] == 'yes',
-      ),
+      shopping: settings['hideShoppingList'] != 'yes',
+      lifeAdmin: settings['hideLifeAdmin'] != 'yes',
     );
   }
 

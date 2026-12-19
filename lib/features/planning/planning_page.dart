@@ -270,7 +270,6 @@ class _PlanningPageState extends State<PlanningPage> {
     RecordKind.occasions => 'occasion',
     RecordKind.gifts => 'gift idea',
     RecordKind.renewals => 'reminder',
-    RecordKind.settings ||
     RecordKind.recommendations ||
     RecordKind.tasks ||
     RecordKind.catchUp ||
@@ -284,7 +283,6 @@ class _PlanningPageState extends State<PlanningPage> {
     RecordKind.gifts => 'Keep ideas, budgets and surprises in one place.',
     RecordKind.renewals =>
       'See what is due and keep a record of past renewals.',
-    RecordKind.settings ||
     RecordKind.recommendations ||
     RecordKind.tasks ||
     RecordKind.catchUp ||
@@ -372,7 +370,6 @@ class _PlanningPageState extends State<PlanningPage> {
         field('person', 'Assigned to', relation: RecordKind.people),
         field('visibility', 'Visibility', choices: ['Private', 'Household']),
       ],
-      RecordKind.settings ||
       RecordKind.recommendations ||
       RecordKind.tasks ||
       RecordKind.catchUp ||

@@ -216,7 +216,7 @@ void main() {
           entry.id,
         ],
       );
-      await database.writeSetting('sharedOccasionMetadataBackfilled', '');
+      await database.writeSetting('sharedFieldsBackfilled', '');
 
       await database.initialize();
       final repaired = (await database.loadSharedHousehold()).single;

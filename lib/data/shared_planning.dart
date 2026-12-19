@@ -9,36 +9,33 @@ extension SharedPlanningStorage on ShoppingDatabase {
         entry TEXT NOT NULL
       )
     ''');
-    const migration = 'sharedOccasionMetadataBackfilled';
-    if (await readSetting(migration) == 'yes') return;
-
-    // Earlier builds kept the rollover fields in local records only.
+    // Share fields that earlier builds kept on this phone only. Bump the
+    // version whenever a field is added to [sharedRecordFields].
+    const migration = 'sharedFieldsBackfilled';
+    const version = '2';
+    if (await readSetting(migration) == version) return;
     final rows = await customSelect('''
       SELECT record.id, record.kind, record.fields, journal.entry
       FROM household_records AS record
       JOIN household_planning_journal AS journal ON journal.local_id = record.id
-      WHERE record.kind IN ('occasions', 'gifts')
     ''').get();
     for (final row in rows) {
+      final kind = RecordKind.values.asNameMap()[row.read<String>('kind')];
+      final shareable = sharedRecordFields[kind?.name];
+      if (kind == null || shareable == null) continue;
       final recorded = Map<String, String>.from(
         jsonDecode(row.read<String>('fields')) as Map,
       );
-      final previous = _readPlanningEntry(row);
-      final shared = previous.fields;
+      final shared = _readPlanningEntry(row).fields;
       if (shared == null) continue;
-      final missing = [
-        'occasionOccurrence',
-        'occasionDate',
-      ].any((key) => recorded.containsKey(key) && !shared.containsKey(key));
+      final missing = shareable.any(
+        (key) => recorded.containsKey(key) && !shared.containsKey(key),
+      );
       if (missing) {
-        await _journalPlanningRecord(
-          RecordKind.values.byName(row.read<String>('kind')),
-          row.read<int>('id'),
-          recorded,
-        );
+        await _journalPlanningRecord(kind, row.read<int>('id'), recorded);
       }
     }
-    await writeSetting(migration, 'yes');
+    await writeSetting(migration, version);
   });
 
   Future<void> _journalPlanningRecord(
@@ -49,9 +46,7 @@ extension SharedPlanningStorage on ShoppingDatabase {
     final previous = await _planningEntryForLocalId(localId);
     final share =
         fields != null &&
-        ((kind != RecordKind.gifts &&
-                kind != RecordKind.renewals &&
-                kind != RecordKind.wishes) ||
+        (!privateByDefaultKinds.contains(kind.name) ||
             fields['visibility'] == 'Household');
     if (!share && previous == null) return;
     final actor = await _shoppingActor();
@@ -222,7 +217,11 @@ extension SharedPlanningStorage on ShoppingDatabase {
         continue;
       }
       _validatePlanningFields(kind, fields);
-      final localId = await _storeRecord(kind, fields, id: previous?.localId);
+      final localId = await _storeRecord(
+        kind,
+        await _withLocalFields(kind, previous?.localId, fields),
+        id: previous?.localId,
+      );
       localIds[entry.id] = localId;
       await _writePlanningEntry(entry, localId);
     }
@@ -263,9 +262,37 @@ extension SharedPlanningStorage on ShoppingDatabase {
     }
   }
 
+  /// Lays a shared update over this phone's copy, so fields that stay on
+  /// this phone (such as an automatic gift task's key) survive another
+  /// member's edit. Local links are rebuilt from the shared ones afterwards.
+  Future<Map<String, String>> _withLocalFields(
+    RecordKind kind,
+    int? localId,
+    Map<String, String> shared,
+  ) async {
+    if (localId == null) return shared;
+    final row = await customSelect(
+      'SELECT fields FROM household_records WHERE id = ? AND kind = ?',
+      variables: [Variable(localId), Variable(kind.name)],
+    ).getSingleOrNull();
+    if (row == null) return shared;
+    final local = Map<String, String>.from(
+      jsonDecode(row.read<String>('fields')) as Map,
+    );
+    final shareable = sharedRecordFields[kind.name] ?? const <String>{};
+    bool rebuilt(String key) =>
+        key.endsWith('Id') &&
+        shareable.contains('${key.substring(0, key.length - 2)}Ref');
+    return {
+      for (final MapEntry(:key, :value) in local.entries)
+        if (!shareable.contains(key) && !rebuilt(key)) key: value,
+      ...shared,
+    };
+  }
+
   void _validatePlanningFields(RecordKind kind, Map<String, String> fields) {
     final encoded = switch (kind) {
-      RecordKind.occasions => fields['tasks'],
+      RecordKind.occasions || RecordKind.renewals => fields['tasks'],
       RecordKind.people => fields['birthdayTasks'],
       _ => null,
     };

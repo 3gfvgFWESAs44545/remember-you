@@ -88,6 +88,8 @@ OccasionProgress reminderPlanProgress(
   );
 }
 
+const _assignmentNoticePrefix = 'taskAssignmentNotice.';
+
 typedef _Scheduled = ({
   int id,
   timezone.TZDateTime at,
@@ -333,15 +335,21 @@ class ReminderNotifications {
         }
       }
       final tasks = await source.loadRecords(RecordKind.tasks);
-      final taskSettings = <String, String>{
-        if (source.sharedShopping && tasks.isNotEmpty)
-          for (final setting in await source.loadRecords(RecordKind.settings))
-            ...setting.fields,
-      };
+      final taskSettings = source.sharedShopping
+          ? await source.readSettings()
+          : const <String, String>{};
+      // Forget assignment notices for tasks that no longer exist.
+      final taskIds = {for (final task in tasks) '${task.id}'};
+      for (final key in taskSettings.keys) {
+        if (key.startsWith(_assignmentNoticePrefix) &&
+            !taskIds.contains(key.substring(_assignmentNoticePrefix.length))) {
+          await source.deleteSetting(key);
+        }
+      }
       final login = taskSettings[householdLoginKey]?.toLowerCase();
       for (final task in tasks) {
         final fields = task.fields;
-        final marker = 'taskAssignmentNotice.${task.id}';
+        final marker = '$_assignmentNoticePrefix${task.id}';
         if (!taskReminderApplies(
           fields,
           household: source.sharedShopping,

@@ -67,7 +67,7 @@ extension SharedShoppingStorage on ShoppingDatabase {
     final actor = base64UrlEncode(
       List.generate(18, (_) => random.nextInt(256)),
     );
-    await saveRecord(RecordKind.settings, {'shoppingActor': actor});
+    await writeSetting('shoppingActor', actor);
     return actor;
   }
 

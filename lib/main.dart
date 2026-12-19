@@ -233,13 +233,9 @@ class _RememberYouAppState extends State<RememberYouApp>
       ),
     );
     if (restored == true && mounted) {
+      // Reload, so the restored look, theme and date style take effect.
       setState(() {
-        _startup = Future.value((
-          personal: true,
-          household: null,
-          syncOnOpen: false,
-          firstSyncedAt: null,
-        ));
+        _startup = _loadOnboarding();
       });
     }
   }

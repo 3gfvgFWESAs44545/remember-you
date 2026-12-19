@@ -44,9 +44,7 @@ void main() {
 
       await database.clearDebugSections(DebugSection.values.toSet());
       expect(await database.loadItems(), isEmpty);
-      for (final kind in RecordKind.values.where(
-        (kind) => kind != RecordKind.settings,
-      )) {
+      for (final kind in RecordKind.values) {
         expect(await database.loadRecords(kind), isEmpty);
       }
       expect(await database.readSetting('mode'), 'personal');

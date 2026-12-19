@@ -4,6 +4,33 @@ class PersonalRestoreNotEmptyException implements Exception {
   const PersonalRestoreNotEmptyException();
 }
 
+/// Settings that describe this phone rather than your choices. They stay out
+/// of backups, and a restore leaves them alone.
+const _phoneOnlySettings = {
+  'mode',
+  'activeHousehold',
+  'shoppingActor',
+  'notifications',
+  // The launcher icon is switched by the phone itself.
+  'appIcon',
+  'shoppingTrip',
+  'lastPersonalBackupSavedAt',
+  'lastPersonalBackupDownloadAt',
+  'sharedFieldsBackfilled',
+  'sharedOccasionMetadataBackfilled',
+  lastHouseholdSyncKey,
+  householdLoginKey,
+  householdMembersKey,
+};
+const _phoneOnlySettingPrefixes = ['taskAssignmentNotice.'];
+
+bool _backsUpSetting(String key) =>
+    !_phoneOnlySettings.contains(key) &&
+    !_phoneOnlySettingPrefixes.any(key.startsWith);
+
+/// Holds automatic gift task keys, which start with a person's number.
+const _skippedGiftTasksSetting = 'peopleSkippedGiftTasks';
+
 extension PersonalBackup on ShoppingDatabase {
   static const _recordKinds = [
     RecordKind.people,
@@ -40,6 +67,11 @@ extension PersonalBackup on ShoppingDatabase {
                 {'id': record.id, 'fields': record.fields},
             ],
         },
+        'settings': {
+          for (final MapEntry(:key, :value) in (await readSettings()).entries)
+            if (_backsUpSetting(key)) key: value,
+        },
+        // Read by builds before 1.0.2, which ignore 'settings'.
         'aisleOrder': await readSetting('aisleOrder'),
         'listTools': {
           'shopping': tools.shopping,
@@ -81,6 +113,16 @@ extension PersonalBackup on ShoppingDatabase {
         throw const FormatException('Invalid optional list setting.');
       }
     }
+    final savedSettings = switch (decoded['settings']) {
+      null => const <String, String>{},
+      final Map<String, dynamic> map
+          when map.values.every((value) => value is String) =>
+        {
+          for (final MapEntry(:key, :value) in map.entries)
+            if (_backsUpSetting(key)) key: value as String,
+        },
+      _ => throw const FormatException('Invalid saved settings.'),
+    };
     if (order != null) {
       final aisles = order is String ? jsonDecode(order) : null;
       if (aisles is! List || aisles.any((aisle) => aisle is! String)) {
@@ -96,8 +138,12 @@ extension PersonalBackup on ShoppingDatabase {
       if ((await loadItems()).isNotEmpty) {
         throw const PersonalRestoreNotEmptyException();
       }
-      final settings = await loadRecords(RecordKind.settings);
-      final offset = settings.isEmpty ? 0 : settings.last.id;
+      final highest = await customSelect(
+        'SELECT COALESCE(MAX(id), 0) AS id FROM household_records',
+      ).getSingle();
+      // Shift the IDs past any local records while keeping links intact.
+      final offset = highest.read<int>('id');
+      int renumber(int id) => id + offset;
       for (final kind in _recordKinds) {
         if (const {
               RecordKind.recommendations,
@@ -121,18 +167,18 @@ extension PersonalBackup on ShoppingDatabase {
               when id > 0 &&
                   fields['title'] is String &&
                   fields.values.every((value) => value is String)) {
-            // Shift the IDs past any local settings while keeping links intact.
             final restoredFields = {...fields};
-            for (final key in [
-              if (kind != RecordKind.people &&
-                  kind != RecordKind.recommendations)
-                'personId',
-              if (kind == RecordKind.gifts) 'occasionId',
-            ]) {
-              final linkedId = int.tryParse(fields[key] as String? ?? '');
+            for (final link in recordLinks) {
+              final linkedId = int.tryParse(
+                fields[link.field] as String? ?? '',
+              );
               if (linkedId != null) {
-                restoredFields[key] = '${linkedId + offset}';
+                restoredFields[link.field] = '${renumber(linkedId)}';
               }
+            }
+            if (fields['autoGift'] case final String key?) {
+              restoredFields['autoGift'] =
+                  renumberAutoGiftKey(key, renumber) ?? key;
             }
             await customInsert(
               'INSERT INTO household_records (id, kind, fields) VALUES (?, ?, ?)',
@@ -173,6 +219,17 @@ extension PersonalBackup on ShoppingDatabase {
       if (tools != null) await writeExtraTools(tools);
       for (final entry in optional.entries) {
         await writeSetting(entry.key.setting, entry.value ? 'yes' : 'no');
+      }
+      for (final MapEntry(:key, :value) in savedSettings.entries) {
+        await writeSetting(
+          key,
+          key == _skippedGiftTasksSetting
+              ? value
+                    .split('\n')
+                    .map((line) => renumberAutoGiftKey(line, renumber) ?? line)
+                    .join('\n')
+              : value,
+        );
       }
       await writeSetting('mode', 'personal');
     });
