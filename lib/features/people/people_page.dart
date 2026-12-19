@@ -109,6 +109,7 @@ enum _PeopleFilter { all, family, friends, keepInTouch, giftsDue }
 
 class _PeoplePageState extends State<PeoplePage> {
   late var _people = _load();
+  var _occasionChoices = giftOccasionChoices(const []);
   var _filter = _PeopleFilter.all;
   var _showAges = true;
   StreamSubscription<void>? _sharedChanges;
@@ -117,6 +118,7 @@ class _PeoplePageState extends State<PeoplePage> {
   _load() async {
     final people = await widget.database.loadRecords(RecordKind.people);
     final tasks = await widget.database.loadRecords(RecordKind.tasks);
+    _occasionChoices = await loadGiftOccasionChoices(widget.database);
     _showAges = await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
     final giftsDue = {
       for (final task in tasks)
@@ -385,6 +387,10 @@ class _PeoplePageState extends State<PeoplePage> {
                               today: today,
                               showAge: _showAges,
                               giftDue: data.$2.contains(person.id),
+                              occasions: giftOccasionsOf(
+                                person.fields,
+                                _occasionChoices,
+                              ),
                               keepInTouch: keep.containsKey(person.id),
                               onTap: () => _open(person.id),
                             ),
@@ -409,6 +415,7 @@ class _PeoplePageState extends State<PeoplePage> {
 class _PersonRow extends StatelessWidget {
   const _PersonRow({
     required this.person,
+    required this.occasions,
     required this.today,
     required this.showAge,
     required this.giftDue,
@@ -417,6 +424,7 @@ class _PersonRow extends StatelessWidget {
   });
 
   final HouseholdRecord person;
+  final Set<GiftOccasion> occasions;
   final DateTime today;
   final bool showAge;
   final bool keepInTouch;
@@ -431,7 +439,6 @@ class _PersonRow extends StatelessWidget {
       if (birthdayLine(person.fields, today, showAge: showAge) case final line?)
         line,
     ].join(' · ');
-    final occasions = giftOccasionsOf(person.fields);
     return ListTile(
       key: ValueKey('person-${person.id}'),
       leading: _Initial(person.fields['title'] ?? ''),
@@ -511,6 +518,7 @@ class PersonPage extends StatefulWidget {
 
 class _PersonPageState extends State<PersonPage> {
   late var _data = _load();
+  var _occasionChoices = giftOccasionChoices(const []);
   var _showTasks = false;
   String? _name;
 
@@ -549,6 +557,7 @@ class _PersonPageState extends State<PersonPage> {
     final people = await widget.database.loadRecords(RecordKind.people);
     final gifts = await widget.database.loadRecords(RecordKind.gifts);
     final tasks = await widget.database.loadRecords(RecordKind.tasks);
+    _occasionChoices = await loadGiftOccasionChoices(widget.database);
     final keep = (await widget.database.loadKeepInTouch())[widget.personId];
     return (
       keep: keep,
@@ -757,7 +766,7 @@ class _PersonPageState extends State<PersonPage> {
     final firstName = (person.fields['title'] ?? '').trim().split(' ').first;
     final fields = person.fields;
     final name = fields['title'] ?? '';
-    final occasions = giftOccasionsOf(fields);
+    final occasions = giftOccasionsOf(fields, _occasionChoices);
     final line = birthdayLine(fields, today);
     final about = [
       if ((fields['relationship'] ?? '').isNotEmpty) fields['relationship']!,
@@ -1275,7 +1284,7 @@ class _PeopleSettingsPageState extends State<PeopleSettingsPage> {
                 ),
                 SettingsGroup(
                   children: [
-                    for (final occasion in GiftOccasion.values)
+                    for (final occasion in prefs.occasions)
                       CheckboxListTile(
                         secondary: RyIconTile(occasion.iconKey, size: 32),
                         title: Text(occasion.label),

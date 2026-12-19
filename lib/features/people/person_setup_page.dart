@@ -138,7 +138,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
   int? _month;
   late var _occasions = widget.person == null
       ? {...widget.preferences.defaultOccasions}
-      : giftOccasionsOf(_saved);
+      : giftOccasionsOf(_saved, widget.preferences.occasions);
   late var _step = widget.initialStep;
   late var _keep =
       widget.keepInTouch != null ||
@@ -381,27 +381,34 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
           style: TextStyle(color: muted),
         ),
         const SizedBox(height: 16),
-        SettingsGroup(
+        Wrap(
+          key: const ValueKey('gift-occasions'),
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            for (final occasion in GiftOccasion.values)
-              CheckboxListTile(
-                secondary: RyIconTile(occasion.iconKey, size: 36),
-                title: Text(occasion.label),
-                subtitle: occasion == GiftOccasion.birthday && !_hasBirthday
-                    ? const Text('Add their birthday on the last step first')
-                    : null,
-                value: _occasions.contains(occasion),
-                onChanged: occasion == GiftOccasion.birthday && !_hasBirthday
+            for (final occasion in widget.preferences.occasions)
+              FilterChip(
+                avatar: RyIconTile(occasion.iconKey, size: 24),
+                label: Text(occasion.label),
+                selected: _occasions.contains(occasion),
+                onSelected: occasion == GiftOccasion.birthday && !_hasBirthday
                     ? null
                     : (ticked) => setState(() {
                         _occasions = {..._occasions};
-                        ticked == true
+                        ticked
                             ? _occasions.add(occasion)
                             : _occasions.remove(occasion);
                       }),
               ),
           ],
         ),
+        if (!_hasBirthday) ...[
+          const SizedBox(height: 10),
+          Text(
+            'To tick Birthday, go back a step and add their birthday.',
+            style: TextStyle(color: muted),
+          ),
+        ],
         const SizedBox(height: 14),
         if (widget.preferences.autoGiftTasks)
           Container(
