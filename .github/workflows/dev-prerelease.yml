@@ -41,6 +41,13 @@ jobs:
         run: |
           set -euo pipefail
           version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          build=$(sed -n 's/^version: [^+]*+\([0-9]*\).*/\1/p' pubspec.yaml)
+          # The 64-bit 1.0.1 APK went out with versionCode 2030, and Android
+          # won't install a lower one over it, so every build must be higher.
+          if [[ -z "$build" || "$build" -le 2030 ]]; then
+            echo "The build number after + in pubspec.yaml is '$build'. It must be above 2030, or phones with 1.0.1 can't update."
+            exit 1
+          fi
           if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]]; then
             echo "channel=dev" >> "$GITHUB_OUTPUT"
           elif [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -57,6 +64,7 @@ jobs:
           fi
           echo "publish=yes" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "label=${version/-dev./ dev.}" >> "$GITHUB_OUTPUT"
       - name: Set up Flutter and Android
         if: steps.version.outputs.publish == 'yes'
@@ -76,6 +84,7 @@ jobs:
         env:
           ANDROID_DEV_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEV_KEYSTORE_BASE64 }}
           CHANNEL: ${{ steps.version.outputs.channel }}
+          BUILD: ${{ steps.version.outputs.build }}
         run: |
           set -euo pipefail
           if [[ -z "${ANDROID_DEV_KEYSTORE_BASE64:-}" ]]; then
@@ -104,6 +113,9 @@ jobs:
           for apk in build/app/outputs/flutter-apk/app-release.apk $([[ "$CHANNEL" == release ]] && echo "$RUNNER_TEMP/split/arm64.apk"); do
             "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apk-signers.txt"
             grep -Fx 'Signer #1 certificate SHA-256 digest: d50664eba0b9a2f77c523e2ef34c66e6541f600a18e6ae36e7f77dbe91201bee' "$RUNNER_TEMP/apk-signers.txt"
+            # Every download must carry the same versionCode, so phones can
+            # move between them.
+            "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" | grep -F "versionCode='$BUILD'"
           done
       - name: Keep the debug symbols
         if: steps.version.outputs.publish == 'yes' && steps.version.outputs.channel == 'release'
