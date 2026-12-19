@@ -118,7 +118,7 @@ class _CreateHouseholdRepositoryDialogState
                   ? 'Enter an access token.'
                   : null,
             ),
-            const HouseholdTokenHelp(),
+            const HouseholdTokenHelp(creatingRepository: true),
             if (widget.offerFirstSync)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,

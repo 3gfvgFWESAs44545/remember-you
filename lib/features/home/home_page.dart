@@ -143,6 +143,7 @@ class HomePage extends StatefulWidget {
     this.onSync,
     this.syncStatus,
     this.onStopAutomaticSync,
+    this.onForgetToken,
     this.onLeaveHousehold,
     this.onOpenHousehold,
   });
@@ -153,6 +154,7 @@ class HomePage extends StatefulWidget {
   final Future<void> Function()? onSync;
   final ValueListenable<HouseholdSyncStatus>? syncStatus;
   final VoidCallback? onStopAutomaticSync;
+  final VoidCallback? onForgetToken;
   final Future<void> Function()? onLeaveHousehold;
   final Future<void> Function(String repository)? onOpenHousehold;
 
@@ -226,7 +228,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _refreshHome(VoidCallback change) {
-    setState(change);
+    // A block body, so a change that assigns a Future doesn't return it.
+    setState(() {
+      change();
+    });
     _homeChanges.value++;
   }
 

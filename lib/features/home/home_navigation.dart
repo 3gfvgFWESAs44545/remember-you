@@ -429,6 +429,7 @@ extension _HomeNavigation on _HomePageState {
         syncStatus: widget.syncStatus,
         onSync: _household ? _syncHousehold : null,
         stopAutomaticSync: widget.onStopAutomaticSync,
+        forgetToken: widget.onForgetToken,
       ),
     ),
   );
@@ -442,6 +443,7 @@ extension _HomeNavigation on _HomePageState {
             status: widget.syncStatus!,
             onSync: _syncHousehold,
             onStopAutomaticSync: widget.onStopAutomaticSync!,
+            onForgetToken: widget.onForgetToken,
           ),
         ),
       );

@@ -11,6 +11,9 @@ typedef HouseholdSyncStatus = ({
   bool automatic,
   bool syncing,
   bool failed,
+
+  /// The GitHub token is saved on this phone, so sync doesn't ask for it.
+  bool tokenSaved,
 });
 
 class HouseholdSettingsPage extends StatelessWidget {
@@ -20,12 +23,14 @@ class HouseholdSettingsPage extends StatelessWidget {
     required this.status,
     required this.onSync,
     required this.onStopAutomaticSync,
+    this.onForgetToken,
   });
 
   final String repository;
   final ValueListenable<HouseholdSyncStatus> status;
   final VoidCallback onSync;
   final VoidCallback onStopAutomaticSync;
+  final VoidCallback? onForgetToken;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -135,6 +140,21 @@ class HouseholdSettingsPage extends StatelessWidget {
                                   )
                                 : null,
                           ),
+                          if (sync.tokenSaved) ...[
+                            const Divider(height: 1, indent: 68, endIndent: 14),
+                            ListTile(
+                              leading: const _HouseholdIcon(Icons.key_rounded),
+                              title: const Text('GitHub token saved'),
+                              subtitle: const Text(
+                                'Kept encrypted on this phone, so sync '
+                                'doesn’t ask for it',
+                              ),
+                              trailing: TextButton(
+                                onPressed: onForgetToken,
+                                child: const Text('Forget'),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

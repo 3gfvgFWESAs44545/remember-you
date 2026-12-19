@@ -19,6 +19,7 @@ void main() {
       automatic: false,
       syncing: false,
       failed: false,
+      tokenSaved: false,
     ));
     addTearDown(status.dispose);
     var requests = 0;
@@ -42,6 +43,7 @@ void main() {
       automatic: true,
       syncing: false,
       failed: false,
+      tokenSaved: false,
     );
     await tester.pump();
     expect(find.text('Last sync successful'), findsOneWidget);
@@ -51,6 +53,7 @@ void main() {
       automatic: false,
       syncing: false,
       failed: true,
+      tokenSaved: false,
     );
     await tester.pump();
     expect(find.text('Last sync failed'), findsOneWidget);

@@ -122,8 +122,11 @@ List<SharedEntry> mergeHouseholdEntries(
 }
 
 class HouseholdSyncException implements Exception {
-  const HouseholdSyncException(this.message);
+  const HouseholdSyncException(this.message, {this.accessDenied = false});
   final String message;
+
+  /// GitHub turned the token away, so a saved token should be replaced.
+  final bool accessDenied;
 
   @override
   String toString() => message;
@@ -246,8 +249,9 @@ class GitHubHouseholdSync {
     final prefix = '/repos/${parts.first}/${parts.last}';
     final metadata = await _readFresh(prefix, headers);
     if (metadata.statusCode != 200) {
-      throw const HouseholdSyncException(
+      throw HouseholdSyncException(
         'GitHub could not open the household repository. Check access and the repository name.',
+        accessDenied: const {401, 403, 404}.contains(metadata.statusCode),
       );
     }
     final repo = _object(metadata.body);
@@ -351,6 +355,68 @@ class GitHubHouseholdSync {
     return [...core, ...lists];
   }
 
+  /// Checks that [token] can open the private household [repository].
+  Future<void> checkAccess({
+    required String repository,
+    required String token,
+  }) => _privateRepository(repository, token);
+
+  /// Adds [name] to the household's member list in the repository and
+  /// returns everyone on it. People who joined with a household code share a
+  /// token, so this list is how the household knows who they are.
+  Future<List<String>> syncMemberNames({
+    required String repository,
+    required String token,
+    required String name,
+  }) async {
+    final target = await _privateRepository(repository, token);
+    final path = '${target.path}/contents/remember-you-members.json';
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final read = await _readFresh(path, target.headers);
+      String? sha;
+      var names = <String>[];
+      if (read.statusCode == 200) {
+        final file = _object(read.body);
+        sha = file['sha'] as String?;
+        final decoded = _object(
+          utf8.decode(
+            base64.decode(
+              (file['content'] as String).replaceAll(RegExp(r'\s'), ''),
+            ),
+          ),
+        );
+        names = [
+          for (final member in decoded['members'] as List? ?? const [])
+            if (member is String && member.trim().isNotEmpty) member.trim(),
+        ];
+      } else if (read.statusCode != 404) {
+        throw const HouseholdSyncException(
+          'Could not read the household members from GitHub.',
+        );
+      }
+      final known = {for (final member in names) member.toLowerCase()};
+      if (known.contains(name.trim().toLowerCase())) return names;
+      names = [...names, name.trim()];
+      final write = await _request(
+        'PUT',
+        path,
+        target.headers,
+        body: {
+          'message': 'Add ${name.trim()} to the Remember You household',
+          'content': base64.encode(
+            utf8.encode(jsonEncode({'version': 1, 'members': names})),
+          ),
+          'sha': ?sha,
+        },
+      );
+      if (write.statusCode == 200 || write.statusCode == 201) return names;
+      if (write.statusCode != 409 && write.statusCode != 422) break;
+    }
+    throw const HouseholdSyncException(
+      'Could not save the household members to GitHub.',
+    );
+  }
+
   Future<String> authenticatedLogin(String token) async {
     final response = await _readFresh('/user', _headers(token));
     if (response.statusCode == 200) {
@@ -433,8 +499,9 @@ class GitHubHouseholdSync {
       );
       if (write.statusCode == 200 || write.statusCode == 201) return merged;
       if (write.statusCode != 409 && write.statusCode != 422) {
-        throw const HouseholdSyncException(
+        throw HouseholdSyncException(
           'GitHub could not save the update. Check that the token can write repository contents.',
+          accessDenied: const {401, 403, 404}.contains(write.statusCode),
         );
       }
     }
