@@ -9,6 +9,7 @@ import '../../sync/household_token_store.dart';
 import '../home/home_page.dart';
 import 'create_household_repository.dart';
 import 'household_code_join.dart';
+import 'household_code_qr.dart';
 import 'household_settings_page.dart';
 import 'household_setup_guide.dart';
 import '../../log_error.dart';
@@ -63,6 +64,21 @@ class _HouseholdRepositoryDialogState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const HouseholdSetupGuide(),
+          if (canScanHouseholdCode) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () async {
+                final text = await scanHouseholdCode(context);
+                if (text == null || !context.mounted) return;
+                final repository = await joinFromHouseholdText(context, text);
+                if (repository != null && context.mounted) {
+                  Navigator.pop(context, repository);
+                }
+              },
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              label: const Text('Scan a household code'),
+            ),
+          ],
           const SizedBox(height: 16),
           TextFormField(
             controller: _repository,
@@ -84,6 +100,12 @@ class _HouseholdRepositoryDialogState
             },
             icon: const Icon(Icons.add_rounded),
             label: const Text('Create a private repository'),
+          ),
+          const ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            leading: Icon(Icons.checklist_rounded),
+            title: Text('Starting a new household? Step by step'),
+            children: [HouseholdOwnerSteps()],
           ),
         ],
       ),

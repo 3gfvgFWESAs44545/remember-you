@@ -10,8 +10,11 @@ Updating an existing installation? Make a personal backup first, then open the A
 
 ## 2. Choose a workspace
 
-- **Just for me** keeps everything in a personal workspace on your device. There’s no sign-in. Add people and occasions during setup or come back to them later.
-- **With my household** shares changes with a partner or family member. One person creates a private GitHub data repository and invites the others. [Follow the household walkthrough](household-guide.md).
+After **Get started**, the app asks if you’re joining someone’s household.
+
+- **Scan their household code** joins a partner or family member who already uses Remember You. They show the QR code from **Settings → Household → Invite a household member**. You pick your name and you’re in. No sign-in.
+- **No, set up on my own** keeps everything in a personal workspace on your device. There’s no sign-in. Add people and occasions during setup or come back to them later. You can turn it into a household later from **Settings → Personal mode → Open household**, and bring your people, occasions, gifts and lists with you.
+- **Got a code in a message, or starting a new household?** lets you paste a household code, or start a household yourself with step-by-step GitHub instructions. [Follow the household walkthrough](household-guide.md).
 
 ## 3. Try your first plan
 

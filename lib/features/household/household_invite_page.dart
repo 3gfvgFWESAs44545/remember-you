@@ -7,6 +7,7 @@ import '../../app/palette.dart';
 import '../../sync/household_code.dart';
 import '../../sync/household_sync.dart';
 import '../../sync/household_token_store.dart';
+import 'household_code_qr.dart';
 import 'household_setup_guide.dart';
 
 class HouseholdInvitePage extends StatelessWidget {
@@ -50,7 +51,7 @@ class HouseholdInvitePage extends StatelessWidget {
         ? 'Join my household in Remember You\n\n'
               '1. Sign in to your own GitHub account and accept the invitation:\n'
               '${_repositoryPage(['invitations'])}\n\n'
-              '2. Open Remember You and choose With my household. Paste the invitation link or enter this address:\n'
+              '2. Open Remember You. Tap Got a code in a message, or go to Settings → Personal mode → Open household. Paste the invitation link or enter this address:\n'
               '$repository\n\n'
               '3. Tap Join an existing household, then Sync now. Use your own GitHub access token. '
               'The app has instructions for creating one.'
@@ -179,8 +180,9 @@ class HouseholdInvitePage extends StatelessWidget {
                         const SizedBox(height: 6),
                         const Text(
                           'Ask them to accept the invitation on GitHub. On '
-                          'their phone, choose With my household, paste the '
-                          'invitation link or this address, and tap Join an existing household.',
+                          'their phone, tap Got a code in a message during '
+                          'setup, paste the invitation link or this address, '
+                          'and tap Join an existing household.',
                         ),
                         const SizedBox(height: 12),
                         SelectableText(
@@ -364,28 +366,45 @@ class _HouseholdCodeCard extends StatefulWidget {
 class _HouseholdCodeCardState extends State<_HouseholdCodeCard> {
   bool _working = false;
 
+  /// The household code, asking for a repo-only token first if this phone
+  /// doesn't have one. Null if the person cancels.
+  Future<String?> _code() async {
+    var token = await widget.tokens.read(widget.repository);
+    if (token == null || !isRepositoryOnlyToken(token)) {
+      if (!mounted) return null;
+      token = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _CodeTokenDialog(
+          repository: widget.repository,
+          savedIsClassic: token != null,
+          httpClient: widget.httpClient,
+        ),
+      );
+      if (token == null) return null;
+      await widget.tokens.write(widget.repository, token);
+    }
+    return encodeHouseholdCode(widget.repository, token);
+  }
+
+  Future<void> _showQr() async {
+    if (_working) return;
+    setState(() => _working = true);
+    try {
+      final code = await _code();
+      if (code != null && mounted) await showHouseholdCodeQr(context, code);
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
   Future<void> _share() async {
     if (_working) return;
     setState(() => _working = true);
     try {
-      var token = await widget.tokens.read(widget.repository);
-      if (token == null || !isRepositoryOnlyToken(token)) {
-        if (!mounted) return;
-        token = await showDialog<String>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _CodeTokenDialog(
-            repository: widget.repository,
-            savedIsClassic: token != null,
-            httpClient: widget.httpClient,
-          ),
-        );
-        if (token == null) return;
-        await widget.tokens.write(widget.repository, token);
-      }
-      final message = householdCodeMessage(
-        encodeHouseholdCode(widget.repository, token),
-      );
+      final code = await _code();
+      if (code == null) return;
+      final message = householdCodeMessage(code);
       var note = 'Invite copied. Send it to them in a private message.';
       try {
         await Clipboard.setData(ClipboardData(text: message));
@@ -416,8 +435,9 @@ class _HouseholdCodeCardState extends State<_HouseholdCodeCard> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'The easiest way in. They paste the code into Remember You, pick '
-            'a name and they’re in. No GitHub account needed.',
+            'The easiest way in. They scan the QR code or paste the code into '
+            'Remember You, pick a name and they’re in. No GitHub account '
+            'needed.',
           ),
           const SizedBox(height: 6),
           Text(
@@ -427,14 +447,23 @@ class _HouseholdCodeCardState extends State<_HouseholdCodeCard> {
             style: TextStyle(color: muted),
           ),
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-              key: const ValueKey('share-household-code'),
-              onPressed: _working ? null : _share,
-              icon: const Icon(Icons.copy_rounded),
-              label: const Text('Copy household code'),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                key: const ValueKey('show-household-qr'),
+                onPressed: _working ? null : _showQr,
+                icon: const Icon(Icons.qr_code_2_rounded),
+                label: const Text('Show QR code'),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('share-household-code'),
+                onPressed: _working ? null : _share,
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('Copy household code'),
+              ),
+            ],
           ),
         ],
       ),

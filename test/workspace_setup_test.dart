@@ -24,7 +24,7 @@ void main() {
     );
     for (final label in [
       'Get started',
-      'Just for me',
+      'No, set up on my own',
       'Next',
       'Next',
       'Go to my home',

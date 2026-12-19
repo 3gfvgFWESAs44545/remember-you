@@ -235,3 +235,101 @@ extension PersonalBackup on AppDatabase {
     });
   }
 }
+
+extension TurnIntoHousehold on AppDatabase {
+  /// Copies this personal workspace's people, occasions, gifts, Life Admin,
+  /// tasks, wishes, shopping list and settings into a [household] workspace
+  /// that is still empty on this phone. Links between records are kept.
+  /// Shared records sync at the household's next sync. Gifts marked Private
+  /// surprise and anything else private stay on this phone, as usual.
+  /// Returns how many records and items were copied.
+  Future<int> copyPersonalInto(AppDatabase household) async {
+    if (isHousehold || !household.isHousehold) {
+      throw StateError('Expected a personal and a household workspace.');
+    }
+    const kinds = [
+      RecordKind.people,
+      RecordKind.occasions,
+      RecordKind.renewals,
+      RecordKind.recommendations,
+      RecordKind.gifts,
+      RecordKind.tasks,
+      RecordKind.wishes,
+    ];
+    final records = {for (final kind in kinds) kind: await loadRecords(kind)};
+    final items = [
+      for (final item in await loadItems())
+        if (!item.checked) item,
+    ];
+    final settings = {
+      for (final MapEntry(:key, :value) in (await readSettings()).entries)
+        if (_backsUpSetting(key) && key != 'mode') key: value,
+    };
+    final linkFields = {for (final link in recordLinks) link.field};
+    return household.transaction(() async {
+      for (final kind in kinds) {
+        if ((await household.loadRecords(kind)).isNotEmpty) {
+          throw const PersonalRestoreNotEmptyException();
+        }
+      }
+      if ((await household.loadItems()).isNotEmpty) {
+        throw const PersonalRestoreNotEmptyException();
+      }
+      // First every record without its links, so each one has its new number,
+      // then the links, renumbered.
+      final ids = <int, int>{};
+      final copied = <(RecordKind, int, Map<String, String>)>[];
+      for (final kind in kinds) {
+        for (final record in records[kind]!) {
+          final unlinked = {
+            for (final MapEntry(:key, :value) in record.fields.entries)
+              if (!linkFields.contains(key) && key != 'autoGift') key: value,
+          };
+          final id = await household._storeRecord(kind, unlinked);
+          ids[record.id] = id;
+          copied.add((kind, id, record.fields));
+        }
+      }
+      int renumber(int id) => ids[id] ?? id;
+      for (final (kind, id, fields) in copied) {
+        final linked = {...fields};
+        for (final link in recordLinks) {
+          final old = int.tryParse(fields[link.field] ?? '');
+          if (old == null) continue;
+          if (ids[old] case final int now) {
+            linked[link.field] = '$now';
+          } else {
+            linked.remove(link.field);
+          }
+        }
+        if (fields['autoGift'] case final String key) {
+          linked['autoGift'] = renumberAutoGiftKey(key, renumber) ?? key;
+        }
+        await household._storeRecord(kind, linked, id: id);
+        if (household._sharesPlanningKind(kind)) {
+          await household._journalPlanningRecord(kind, id, linked);
+        }
+      }
+      for (final item in items) {
+        await household.addItem(
+          item.name,
+          item.aisle,
+          item.quantity,
+          item.notes,
+        );
+      }
+      for (final MapEntry(:key, :value) in settings.entries) {
+        await household.writeSetting(
+          key,
+          key == _skippedGiftTasksSetting
+              ? value
+                    .split('\n')
+                    .map((line) => renumberAutoGiftKey(line, renumber) ?? line)
+                    .join('\n')
+              : value,
+        );
+      }
+      return copied.length + items.length;
+    });
+  }
+}

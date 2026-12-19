@@ -156,7 +156,8 @@ class HomePage extends StatefulWidget {
   final VoidCallback? onStopAutomaticSync;
   final VoidCallback? onForgetToken;
   final Future<void> Function()? onLeaveHousehold;
-  final Future<void> Function(String repository)? onOpenHousehold;
+  final Future<void> Function(String repository, {bool copyPersonal})?
+  onOpenHousehold;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -584,7 +585,7 @@ class _HomePageState extends State<HomePage> {
 
 Future<void> _showModes(
   BuildContext context, {
-  Future<void> Function(String repository)? open,
+  Future<void> Function(String repository, {bool copyPersonal})? open,
 }) async {
   final shouldOpenHousehold = await showDialog<bool>(
     context: context,
@@ -624,8 +625,32 @@ Future<void> _showModes(
   }
   final repository = await requestHouseholdRepository(context);
   if (repository == null || !context.mounted) return;
+  final copyPersonal = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      title: const Text('Bring your things with you?'),
+      content: const Text(
+        'Copy your people, occasions, gifts, Life Admin, tasks and shopping '
+        'list into the household. Everyone in it will see them, except gifts '
+        'marked Private surprise and anything else you’ve kept private. '
+        'Your personal copy stays as it is.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Start empty'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Copy them in'),
+        ),
+      ],
+    ),
+  );
+  if (copyPersonal == null || !context.mounted) return;
   try {
-    await open(repository);
+    await open(repository, copyPersonal: copyPersonal);
   } catch (error, stack) {
     logError(error, stack);
     if (context.mounted) {

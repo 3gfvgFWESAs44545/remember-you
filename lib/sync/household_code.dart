@@ -55,8 +55,9 @@ HouseholdCode? decodeHouseholdCode(String text) {
 /// The message to send someone, with the code at the end.
 String householdCodeMessage(String code) =>
     'Join our household in Remember You:\n\n'
-    '1. Open Remember You and choose With my household, or go to Settings → '
-    'Personal mode → Open household.\n'
-    '2. Paste this whole message (or just the code) where it asks for the '
-    'household address, and tap Join.\n\n'
+    '1. Open Remember You. When it asks if you’re joining someone’s '
+    'household, tap Got a code in a message. Already using the app? Go to '
+    'Settings → Personal mode → Open household.\n'
+    '2. Paste this whole message where it asks for the household code, tap '
+    'Join an existing household, and pick your name.\n\n'
     '$code';

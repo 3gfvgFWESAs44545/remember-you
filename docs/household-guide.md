@@ -14,7 +14,7 @@ The simplest setup uses a private repository you make on GitHub and a token that
 
 1. On GitHub, [create a private repository](https://github.com/new?name=remember-you-household&visibility=private) for the household. Tick **Add a README**.
 2. Make a fine-grained token for it. In the app, expand **How do I get an access token?** and tap **Open GitHub with the token filled in**. The name, a year’s expiry and **Contents: Read and write** are already set. Under **Repository access**, choose **Only select repositories** and pick the household repository. Tap **Generate token** and copy it.
-3. In Remember You, choose **Get started → With my household**, or go to **Settings → Personal mode → Open household**. Enter the repository’s address, such as `your-name/remember-you-household`, and choose **Set up a new household**.
+3. In Remember You, tap **Get started**, then **Got a code in a message, or starting a new household?**. The app shows these steps with a button for each GitHub page. Already set up on your own? Go to **Settings → Personal mode → Open household** instead, and choose **Copy them in** to bring your people, occasions, gifts, Life Admin, tasks and shopping list into the household. Enter the repository’s address, such as `your-name/remember-you-household`, and choose **Set up a new household**.
 4. When the app asks for a token, paste it and leave **Remember this token on this phone** ticked. The token is saved encrypted on the phone, and never synced or put in a backup. From then on the household syncs when you open it and keeps syncing while it’s open, without asking.
 
 You can also tap **Create a private repository** in the app. That needs a classic token with the **repo** box ticked, because a fine-grained token for one repository can’t make new ones. A classic token can reach every repository your account can, so keep it private and revoke it on GitHub when you’re done.
@@ -31,9 +31,9 @@ To stop the phone remembering the token, open **Household settings** and tap **F
 
 Your partner doesn’t need a GitHub account.
 
-1. Go to **Settings → Household → Invite a household member** and tap **Copy household code**. If this phone doesn’t have a fine-grained token saved, the app asks for one and checks it can open the household repository first. A classic token is never put in a code.
-2. Send the copied message to your partner in a private message.
-3. On their phone, they choose **Get started → With my household**, or **Settings → Personal mode → Open household**, paste the whole message and tap **Join an existing household**.
+1. Go to **Settings → Household → Invite a household member**. If this phone doesn’t have a fine-grained token saved, the app asks for one and checks it can open the household repository first. A classic token is never put in a code.
+2. Sitting together? Tap **Show QR code**. On their phone, they tap **Get started → Scan their household code** and point the camera at it. Already using the app? **Settings → Personal mode → Open household → Scan a household code**.
+3. Not together? Tap **Copy household code** and send it in a private message. They tap **Get started → Got a code in a message**, paste the whole message and tap **Join an existing household**.
 4. They pick the name the household should call them, such as when a task is assigned to them. The code is saved encrypted on their phone, and the household syncs straight away.
 
 The code holds your token, so anyone with it can see and change your shared household data. Only send it to people in your household. To stop access, delete the token on GitHub under **Settings → Developer settings → Fine-grained tokens**. That stops every phone using it, including yours, so make a new token and send a new code to the people who should keep access.

@@ -12,6 +12,7 @@ import 'package:remember_you/features/household/household_invite_page.dart';
 import 'package:remember_you/features/household/household_settings_page.dart';
 import 'package:remember_you/features/household/household_setup_guide.dart';
 import 'package:remember_you/features/household/household_workspace.dart';
+import 'package:remember_you/features/onboarding/setup_page.dart';
 import 'package:remember_you/sync/household_code.dart';
 import 'package:remember_you/sync/household_sync.dart';
 import 'package:remember_you/sync/household_token_store.dart';
@@ -333,4 +334,47 @@ void main() {
     expect(find.textContaining('starts with github_pat_'), findsOneWidget);
     expect(await tokens.read(_repository), 'ghp_classic');
   });
+
+  testWidgets('the invite page shows the household code as a QR', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 1400);
+    addTearDown(tester.view.reset);
+    final tokens = MemoryHouseholdTokenStore();
+    await tokens.write(_repository, 'github_pat_shared');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HouseholdInvitePage(repository: _repository, tokenStore: tokens),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('show-household-qr')));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan to join'), findsOneWidget);
+    expect(find.byKey(const ValueKey('household-qr')), findsOneWidget);
+  });
+
+  testWidgets('first run offers to join a household or set up alone', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 1000);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SetupPage(
+          onFinish: (_, _, _) async {},
+          onJoinHousehold: (_) async {},
+          onRestore: (_) async {},
+        ),
+      ),
+    );
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan their household code'), findsOneWidget);
+    expect(find.text('No, set up on my own'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('paste-household-code')));
+    await tester.pumpAndSettle();
+    expect(find.text('Make a token for that repository'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

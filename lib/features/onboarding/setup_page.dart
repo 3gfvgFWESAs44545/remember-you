@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../household/create_household_repository.dart';
 import '../household/household_code_join.dart';
+import '../household/household_code_qr.dart';
 import '../../sync/household_code.dart';
 import '../household/household_setup_guide.dart';
 import '../occasions/occasion_art.dart';
@@ -106,6 +107,16 @@ class _SetupPageState extends State<SetupPage> {
         _step = _Step.people;
       });
     }
+  }
+
+  /// Scans a household code and joins that household straight away.
+  Future<void> _scanToJoin() async {
+    if (_saving) return;
+    final text = await scanHouseholdCode(context);
+    if (text == null || !mounted) return;
+    final repository = await joinFromHouseholdText(context, text);
+    if (repository == null || !mounted) return;
+    await _saveSetup(() => widget.onJoinHousehold(repository));
   }
 
   String? get _firstSyncToken => _repository == _createdHousehold?.repository
@@ -292,21 +303,39 @@ class _SetupPageState extends State<SetupPage> {
                 const SizedBox(height: 23),
                 ...switch (_step) {
                   _Step.mode => [
-                    _heading('How would you like\nto use Remember You?'),
-                    const SizedBox(height: 28),
+                    _heading(
+                      'Joining someone’s\nhousehold?',
+                      'If someone you live with already uses Remember You, '
+                          'ask them to show their household QR code.',
+                    ),
+                    const SizedBox(height: 24),
+                    if (canScanHouseholdCode) ...[
+                      _option(
+                        Icons.qr_code_scanner_rounded,
+                        'Scan their household code',
+                        'Point your camera at the QR code on their phone.',
+                        _scanToJoin,
+                        featured: true,
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     _option(
                       Icons.person_outline_rounded,
-                      'Just for me',
-                      'Keep everything on this device. No account needed.',
+                      'No, set up on my own',
+                      'Keep everything on this phone. No account needed. '
+                          'You can start or join a household later in '
+                          'Settings.',
                       () => _go(_Step.people),
+                      featured: !canScanHouseholdCode,
                     ),
                     const SizedBox(height: 14),
-                    _option(
-                      Icons.groups_outlined,
-                      'With my household',
-                      'Share lists, occasions and gift planning with family or a partner.',
-                      () => _go(_Step.github),
-                      featured: true,
+                    TextButton(
+                      key: const ValueKey('paste-household-code'),
+                      onPressed: _saving ? null : () => _go(_Step.github),
+                      child: const Text(
+                        'Got a code in a message, or starting a new household?',
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ],
                   _Step.github => [
@@ -317,7 +346,22 @@ class _SetupPageState extends State<SetupPage> {
                       'Share plans and shopping with a partner or family.',
                     ),
                     const SizedBox(height: 18),
-                    const HouseholdSetupGuide(),
+                    const Text(
+                      'Joining? Paste the household code you were sent, or '
+                      'scan it, and tap Join an existing household.',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    if (canScanHouseholdCode)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _saving ? null : _scanToJoin,
+                          icon: const Icon(Icons.qr_code_scanner_rounded),
+                          label: const Text('Scan a household code'),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    const HouseholdOwnerSteps(),
                     const SizedBox(height: 18),
                     Form(
                       key: _githubForm,

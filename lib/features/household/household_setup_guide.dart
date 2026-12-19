@@ -114,6 +114,127 @@ class HouseholdTokenHelp extends StatelessWidget {
   );
 }
 
+/// Numbered steps for the person starting a household, with a button that
+/// opens each GitHub page already filled in.
+class HouseholdOwnerSteps extends StatelessWidget {
+  const HouseholdOwnerSteps({super.key});
+
+  Widget _step(
+    BuildContext context,
+    int number,
+    String title,
+    String detail, {
+    String? button,
+    Uri? link,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 14,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+          child: Text(
+            '$number',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text(detail),
+              if (button != null && link != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: OutlinedButton.icon(
+                    onPressed: () => openHouseholdGitHub(context, link),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    label: Text(button),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Starting a household? Do these once on your phone. It takes '
+            'about five minutes.',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          _step(
+            context,
+            1,
+            'Sign in to GitHub',
+            'Your household’s shared data lives in a private GitHub '
+                'repository that only you control. Make a free account if you '
+                'don’t have one.',
+            button: 'Open GitHub sign-up',
+            link: Uri.https('github.com', '/signup'),
+          ),
+          _step(
+            context,
+            2,
+            'Make a private repository',
+            'The button opens GitHub with the name filled in and Private '
+                'chosen. Switch on Add README, then tap Create repository. '
+                'Note the address at the top of the page, such as '
+                'your-name/remember-you-household.',
+            button: 'Create the repository on GitHub',
+            link: newHouseholdRepositoryLink,
+          ),
+          _step(
+            context,
+            3,
+            'Make a token for that repository',
+            'The button opens the token form with the name, a one-year expiry '
+                'and Contents: Read and write already set. Under Repository '
+                'access, choose Only select repositories and pick '
+                'remember-you-household. Leave everything else as it is, tap '
+                'Generate token, then copy the token. GitHub only shows it '
+                'once.',
+            button: 'Open the token form',
+            link: householdTokenLink,
+          ),
+          _step(
+            context,
+            4,
+            'Come back here',
+            'Enter the repository address below and tap Set up a new '
+                'household. When the app asks for a token, paste it and leave '
+                'Remember this token ticked. It’s saved encrypted on this phone '
+                'only.',
+          ),
+          _step(
+            context,
+            5,
+            'Invite your partner',
+            'Go to Settings → Household → Invite a household member and tap '
+                'Show QR code. They scan it when they first open the app, pick '
+                'a name and they’re in.',
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class HouseholdSetupGuide extends StatelessWidget {
   const HouseholdSetupGuide({super.key});
 
@@ -146,11 +267,8 @@ class HouseholdSetupGuide extends StatelessWidget {
       ),
       SizedBox(height: 12),
       Text(
-        'Starting a household? Create a private repository here or on '
-        'GitHub, enter its address, then invite your partner from Household '
-        'settings. '
-        'Joining one? Accept the GitHub invite first, then paste the '
-        'invitation link or household address here.',
+        'Joining? Scan or paste the household code you were sent. '
+        'Starting one? Follow the steps below.',
       ),
     ],
   );
