@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/keep_in_touch.dart';
+import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/data/shopping_database.dart';
 import 'package:remember_you/features/people/people_gifts.dart';
 import 'package:remember_you/features/people/people_page.dart';
@@ -53,21 +54,77 @@ void main() {
       'title': 'Milo',
       'giftOccasions': 'christmas,easter',
     });
-    expect(giftOccasionsOf({'giftOccasions': 'christmas,easter'}), {
-      GiftOccasion.christmas,
-      GiftOccasion.easter,
+    final choices = giftOccasionChoices(const []);
+    final easter = GiftOccasion.of(OccasionPreset.easter);
+    expect(giftOccasionsOf({'giftOccasions': 'christmas,easter'}, choices), {
+      GiftOccasion.of(OccasionPreset.christmas),
+      easter,
     });
     // Easter Sunday 2027 is 28 March, so 1 March is within 4 weeks.
-    expect(
-      GiftOccasion.easter.next(const {}, DateTime(2027, 1, 10)),
-      DateTime(2027, 3, 28),
-    );
+    expect(easter.next(const {}, DateTime(2027, 1, 10)), DateTime(2027, 3, 28));
     expect(await addDueGiftTasks(database, now: DateTime(2027, 2, 27)), 0);
     expect(await addDueGiftTasks(database, now: DateTime(2027, 3, 1)), 1);
     final task = (await database.loadRecords(RecordKind.tasks)).single;
     expect(task.fields['title'], 'Arrange and buy an Easter gift for Milo');
     expect(task.fields['occasion'], 'Easter');
     expect(task.fields['date'], '2027-03-23');
+  });
+
+  test('any occasion, including your own, can be ticked for gifts', () async {
+    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await database.initialize();
+    await database.saveRecord(RecordKind.occasions, {
+      'title': 'Mum and Dad’s anniversary',
+      'date': '2026-06-14',
+      'recurrence': 'Yearly',
+    });
+    await database.saveRecord(RecordKind.occasions, {
+      'title': 'Leaving do',
+      'date': '2026-11-02',
+      'recurrence': 'One-off',
+    });
+    // Added from the built-in Christmas, so it isn't listed twice.
+    await database.saveRecord(RecordKind.occasions, {
+      'title': 'Christmas',
+      'date': '2027-12-25',
+      'recurrence': 'Yearly',
+    });
+    final choices = await loadGiftOccasionChoices(
+      database,
+      today: DateTime(2027, 5, 1),
+    );
+    expect(choices.map((occasion) => occasion.label), [
+      'Birthday',
+      for (final preset in OccasionPreset.values) preset.title,
+      'Mum and Dad’s anniversary',
+    ]);
+    final saved = choices.last;
+    final anniversary = (await database.loadRecords(
+      RecordKind.occasions,
+    )).firstWhere((record) => record.fields['title'] == saved.label);
+    expect(saved.key, 'occasion-${anniversary.id}');
+    // Last June's date moves on to this June.
+    expect(saved.next(const {}, DateTime(2027, 5, 1)), DateTime(2027, 6, 14));
+
+    await database.saveRecord(RecordKind.people, {
+      'title': 'Milo',
+      'giftOccasions': giftOccasionsValue([
+        saved,
+        GiftOccasion.of(OccasionPreset.halloween),
+      ]),
+    });
+    expect(await addDueGiftTasks(database, now: DateTime(2027, 5, 20)), 1);
+    final task = (await database.loadRecords(RecordKind.tasks)).single;
+    expect(
+      task.fields['title'],
+      'Arrange and buy a gift for Milo: Mum and Dad’s anniversary',
+    );
+    expect(task.fields['date'], '2027-06-09');
+    expect(
+      GiftOccasion.of(OccasionPreset.halloween).taskTitle('Milo'),
+      'Arrange and buy a Halloween gift for Milo',
+    );
   });
 
   testWidgets('add a person in three steps, keep in touch and log a catch-up', (
@@ -93,12 +150,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('When do you buy Emma presents?'), findsOneWidget);
     // No birthday yet, so only Christmas from the defaults is ticked.
-    final christmas = find.widgetWithText(CheckboxListTile, 'Christmas');
-    expect(tester.widget<CheckboxListTile>(christmas).value, isTrue);
-    final birthday = find.widgetWithText(CheckboxListTile, 'Birthday');
-    expect(tester.widget<CheckboxListTile>(birthday).onChanged, isNull);
+    final christmas = find.widgetWithText(FilterChip, 'Christmas');
+    expect(tester.widget<FilterChip>(christmas).selected, isTrue);
+    final birthday = find.widgetWithText(FilterChip, 'Birthday');
+    expect(tester.widget<FilterChip>(birthday).onSelected, isNull);
+    // Every occasion can be ticked, not just a handful.
+    expect(find.widgetWithText(FilterChip, 'Easter'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Boxing Day'), findsOneWidget);
     await tester.tap(find.text('Valentine’s Day'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Next'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Keep in touch with Emma?'), findsOneWidget);
