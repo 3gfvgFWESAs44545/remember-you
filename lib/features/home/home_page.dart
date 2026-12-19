@@ -37,7 +37,7 @@ import '../planning/notification_settings_page.dart';
 import '../recommendations/recommendations_page.dart';
 import '../settings/dock_editor_page.dart';
 import '../settings/more_page.dart';
-import '../lists/list_settings_page.dart';
+import '../lists/wish_settings_page.dart';
 import '../lists/task_settings_page.dart';
 import '../shopping/shopping_settings_page.dart';
 import '../settings/sync_settings_page.dart';

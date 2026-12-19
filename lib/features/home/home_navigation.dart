@@ -371,10 +371,7 @@ extension _HomeNavigation on _HomePageState {
       case AppList.wishes:
         navigator.push<void>(
           MaterialPageRoute(
-            builder: (_) => ListSettingsPage(
-              database: widget.database,
-              list: OptionalList.wishes,
-            ),
+            builder: (_) => WishSettingsPage(database: widget.database),
           ),
         );
       default:

@@ -62,7 +62,6 @@ void main() {
       await source.writeOptionalLists({
         OptionalList.recommendations,
         OptionalList.tasks,
-        OptionalList.catchUp,
         OptionalList.wishes,
       });
       await source.saveRecord(RecordKind.tasks, {

@@ -8,21 +8,18 @@ import '../../app/design.dart';
 import '../../app/list_filter_button.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
-import '../../data/optional_list_dates.dart';
 import '../../data/shopping_database.dart';
 import '../../data/task_repeat.dart';
-import 'list_settings_page.dart';
+import 'wish_settings_page.dart';
 import 'task_editor_page.dart';
 import 'task_settings_page.dart';
 import '../../log_error.dart';
 
 typedef _ListData = ({
   List<HouseholdRecord> records,
-  Map<int, HouseholdRecord> people,
   List<String> members,
   String login,
   TaskPreferences? tasks,
-  int catchUpDays,
   bool shareWishes,
 });
 
@@ -43,7 +40,7 @@ class OptionalListPage extends StatefulWidget {
   final Future<void> Function() onChanged;
   final bool addOnOpen;
 
-  /// A task or catch-up opened from a phone reminder: scrolled to and marked.
+  /// A task opened from a phone reminder: scrolled to and marked.
   final int? highlightRecordId;
 
   @override
@@ -62,18 +59,13 @@ class _OptionalListPageState extends State<OptionalListPage> {
 
   RecordKind get _kind => switch (widget.list) {
     OptionalList.tasks => RecordKind.tasks,
-    OptionalList.catchUp => RecordKind.catchUp,
     OptionalList.wishes => RecordKind.wishes,
     OptionalList.recommendations => throw StateError(
       'Use the Recommendations page',
     ),
   };
 
-  String get _itemName => switch (widget.list) {
-    OptionalList.tasks => 'task',
-    OptionalList.catchUp => 'person to catch up with',
-    _ => 'wish',
-  };
+  String get _itemName => widget.list == OptionalList.tasks ? 'task' : 'wish';
 
   @override
   void initState() {
@@ -143,18 +135,11 @@ class _OptionalListPageState extends State<OptionalListPage> {
     }
     return (
       records: await db.loadRecords(_kind),
-      people: widget.list == OptionalList.catchUp
-          ? {
-              for (final person in await db.loadRecords(RecordKind.people))
-                person.id: person,
-            }
-          : <int, HouseholdRecord>{},
       members: members,
       login: login,
       tasks: widget.list == OptionalList.tasks
           ? await loadTaskPreferences(db)
           : null,
-      catchUpDays: await loadCatchUpDefaultDays(db),
       shareWishes: await loadWishesShareByDefault(db),
     );
   }
@@ -166,10 +151,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
   Future<void> _openSettings() async {
     final page = switch (widget.list) {
       OptionalList.tasks => TaskSettingsPage(database: widget.database),
-      OptionalList.catchUp || OptionalList.wishes => ListSettingsPage(
-        database: widget.database,
-        list: widget.list,
-      ),
+      OptionalList.wishes => WishSettingsPage(database: widget.database),
       _ => null,
     };
     if (page == null) return;
@@ -231,16 +213,9 @@ class _OptionalListPageState extends State<OptionalListPage> {
       });
       return;
     }
-    if (widget.list == OptionalList.catchUp &&
-        record == null &&
-        data.people.isEmpty) {
-      _message('Add someone in People first.');
-      return;
-    }
     final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (_) => _ListEditor(
-        list: widget.list,
+      builder: (_) => _WishEditor(
         data: data,
         record: record,
         household: widget.database.sharedShopping,
@@ -261,11 +236,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          widget.list == OptionalList.catchUp
-              ? 'Remove visit history?'
-              : 'Delete $_itemName?',
-        ),
+        title: Text('Delete $_itemName?'),
         content: Text(record.fields['title']!),
         actions: [
           TextButton(
@@ -284,28 +255,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
       () => widget.database.deleteRecord(
         _kind,
         record.id,
-        expected: record.fields,
-      ),
-    );
-  }
-
-  Future<void> _logVisit(HouseholdRecord record) async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final date = await showDatePicker(
-      context: context,
-      helpText: 'When did you catch up?',
-      initialDate: today,
-      firstDate: DateTime(1900),
-      lastDate: today,
-    );
-    if (date == null || !mounted) return;
-    final dates = {...visitDates(record.fields), dateValue(date)}.toList()
-      ..sort();
-    await _save(
-      () => widget.database.saveRecord(
-        _kind,
-        {...record.fields, 'visitDates': jsonEncode(dates)},
-        id: record.id,
         expected: record.fields,
       ),
     );
@@ -340,16 +289,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
 
   Widget _item(HouseholdRecord record, _ListData data) {
     final fields = record.fields;
-    final person =
-        data.people[int.tryParse(fields['personId'] ?? '')]?.fields['title'];
-    final title = person ?? fields['title']!;
-    final visits = visitDates(fields);
-    final nextVisit = catchUpDue(fields);
-    final needsVisit =
-        nextVisit != null &&
-        !nextVisit.isAfter(DateUtils.dateOnly(DateTime.now()));
+    final title = fields['title']!;
     final task = widget.list == OptionalList.tasks;
-    final catchUp = widget.list == OptionalList.catchUp;
     final wish = widget.list == OptionalList.wishes;
     final mine = !wish || _mine(record, data);
     final repeat = task ? TaskRepeat.parse(fields['repeat']) : null;
@@ -363,14 +304,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
         (fields['autoGift'] ?? '').isNotEmpty
             ? 'Added for ${fields['person']}’s ${fields['occasion'] ?? 'occasion'} · Auto'
             : 'For ${fields['person']}',
-      if (catchUp)
-        visits.isEmpty
-            ? 'No visits logged'
-            : 'Last caught up ${_date(visits.last)}',
-      if (catchUp && needsVisit && person != null)
-        catchUpSuggestion(person, record.id)
-      else if (catchUp && nextVisit != null && person != null)
-        'Reminder ${_date(dateValue(nextVisit))}',
       if (wish)
         mine
             ? (fields['visibility'] == 'Household'
@@ -452,28 +385,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
               ),
             ],
           ),
-          if (catchUp)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 10),
-                child: TextButton.icon(
-                  onPressed: _saving || person == null
-                      ? null
-                      : () => _logVisit(record),
-                  icon: const Icon(Icons.event_available_outlined),
-                  label: const Text('Log visit'),
-                ),
-              ),
-            ),
-          if (catchUp && visits.isNotEmpty)
-            ExpansionTile(
-              title: Text('Visit history (${visits.length})'),
-              children: [
-                for (final date in visits.reversed)
-                  ListTile(dense: true, title: Text(_date(date))),
-              ],
-            ),
         ],
       ),
     );
@@ -487,7 +398,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
   Widget _list(_ListData data) {
     final filterLabel = switch (widget.list) {
       OptionalList.tasks => null,
-      OptionalList.catchUp => 'Due to catch up',
       OptionalList.wishes when widget.database.sharedShopping =>
         'My ideas only',
       _ => null,
@@ -520,8 +430,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
         OptionalList.tasks =>
           record.fields['assignedTo']?.toLowerCase() ==
               data.login.toLowerCase(),
-        OptionalList.catchUp =>
-          !(catchUpDue(record.fields)?.isAfter(today) ?? true),
         OptionalList.wishes => _mine(record, data),
         _ => false,
       };
@@ -575,7 +483,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
             if (switch (widget.list) {
                   OptionalList.tasks =>
                     'Task list settings: repeats, done tasks, defaults',
-                  OptionalList.catchUp => 'Catch Up settings: how often',
                   OptionalList.wishes => 'Wish List settings: sharing',
                   OptionalList.recommendations => null,
                 }
@@ -626,10 +533,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
             padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
             child: Text('Tap + to add your first task.'),
           ),
-        if (widget.list == OptionalList.catchUp && data.people.isEmpty)
-          const Text(
-            'Add friends or family in People to start tracking visits.',
-          ),
         if ((_filtered || _taskFilter != _TaskFilter.all) &&
             data.records.isNotEmpty &&
             records.isEmpty)
@@ -679,46 +582,27 @@ class _OptionalListPageState extends State<OptionalListPage> {
   );
 }
 
-class _ListEditor extends StatefulWidget {
-  const _ListEditor({
-    required this.list,
+class _WishEditor extends StatefulWidget {
+  const _WishEditor({
     required this.data,
     required this.record,
     required this.household,
   });
 
-  final OptionalList list;
   final _ListData data;
   final HouseholdRecord? record;
   final bool household;
 
   @override
-  State<_ListEditor> createState() => _ListEditorState();
+  State<_WishEditor> createState() => _WishEditorState();
 }
 
-class _ListEditorState extends State<_ListEditor> {
+class _WishEditorState extends State<_WishEditor> {
   final _form = GlobalKey<FormState>();
   Map<String, String> get _fields => widget.record?.fields ?? const {};
   late final _title = TextEditingController(text: _fields['title']);
   late final _link = TextEditingController(text: _fields['link']);
   late final _notes = TextEditingController(text: _fields['notes']);
-  late final _days = TextEditingController(
-    text: _fields['remindAfterDays'] ?? '${widget.data.catchUpDays}',
-  );
-  late int? _person = int.tryParse(_fields['personId'] ?? '');
-  late String? _assignee =
-      widget.record == null && widget.data.tasks?.assignToMe == true
-      ? widget.data.login
-      : _fields['assignedTo'];
-  late TaskRepeat? _repeat = TaskRepeat.parse(_fields['repeat']);
-  late final _everyDays = TextEditingController(
-    text: switch (_repeat) {
-      EveryDays(:final days) when days > 1 => '$days',
-      _ => '3',
-    },
-  );
-  late DateTime? _date = DateTime.tryParse(_fields['date'] ?? '');
-  DateTime? _firstVisit;
   late bool _shared = widget.record == null
       ? widget.household && widget.data.shareWishes
       : _fields['visibility'] == 'Household';
@@ -728,326 +612,73 @@ class _ListEditorState extends State<_ListEditor> {
     _title.dispose();
     _link.dispose();
     _notes.dispose();
-    _days.dispose();
-    _everyDays.dispose();
     super.dispose();
   }
 
-  Future<void> _pickDate({bool visit = false}) async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final date = await showDatePicker(
-      context: context,
-      helpText: visit ? 'When did you catch up?' : 'When is it due?',
-      firstDate: DateTime(1900),
-      initialDate: (visit ? _firstVisit : _date) ?? today,
-      lastDate: visit ? today : DateTime(2101),
-    );
-    if (date != null && mounted) {
-      setState(() {
-        if (visit) {
-          _firstVisit = date;
-        } else {
-          _date = date;
-        }
-      });
-    }
-  }
-
-  Widget _repeatPicker() {
-    final kind = switch (_repeat) {
-      null => 'none',
-      EveryDays(:final days) => days == 1 ? 'daily' : 'every',
-      Weekly() => 'weekly',
-      Monthly() => 'monthly',
-      Yearly() => 'yearly',
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DropdownButtonFormField<String>(
-          initialValue: kind,
-          isExpanded: true,
-          decoration: const InputDecoration(
-            labelText: 'Repeat',
-            prefixIcon: Icon(Icons.repeat_rounded),
-          ),
-          items: const [
-            DropdownMenuItem(value: 'none', child: Text('Does not repeat')),
-            DropdownMenuItem(value: 'daily', child: Text('Daily')),
-            DropdownMenuItem(
-              value: 'weekly',
-              child: Text('Weekly on set days'),
-            ),
-            DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-            DropdownMenuItem(value: 'yearly', child: Text('Yearly')),
-            DropdownMenuItem(value: 'every', child: Text('Every few days')),
-          ],
-          onChanged: (value) => setState(() {
-            _repeat = switch (value) {
-              'daily' => const EveryDays(1),
-              'weekly' => Weekly({(_date ?? DateTime.now()).weekday}),
-              'monthly' => const Monthly(),
-              'yearly' => const Yearly(),
-              'every' => EveryDays(int.tryParse(_everyDays.text) ?? 3),
-              _ => null,
-            };
-          }),
-        ),
-        if (_repeat case Weekly(:final weekdays)) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (var day = 1; day <= 7; day++)
-                FilterChip(
-                  label: Text(Weekly.names[day - 1].substring(0, 3)),
-                  tooltip: Weekly.names[day - 1],
-                  selected: weekdays.contains(day),
-                  showCheckmark: false,
-                  onSelected: (on) => setState(() {
-                    final next = {...weekdays};
-                    on ? next.add(day) : next.remove(day);
-                    _repeat = Weekly(next);
-                  }),
-                ),
-            ],
-          ),
-        ],
-        if (_repeat case EveryDays(:final days) when days > 1) ...[
-          const SizedBox(height: 10),
-          TextFormField(
-            controller: _everyDays,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Every how many days?',
-            ),
-            validator: (value) {
-              final days = int.tryParse(value?.trim() ?? '');
-              return days == null || days < 2 || days > 365
-                  ? 'Enter 2 to 365 days.'
-                  : null;
-            },
-          ),
-        ],
-      ],
-    );
-  }
-
-  String _dateLabel(DateTime date) =>
-      MaterialLocalizations.of(context).formatMediumDate(date);
-
   void _submit() {
     if (!_form.currentState!.validate()) return;
-    final data = switch (widget.list) {
-      OptionalList.tasks => {
-        ..._fields,
-        'title': _title.text.trim(),
-        'date': _date == null ? '' : dateValue(_date!),
-        'assignedTo': _assignee ?? '',
-        'repeat': switch (_repeat) {
-          EveryDays(:final days) when days > 1 => EveryDays(
-            int.tryParse(_everyDays.text.trim()) ?? days,
-          ).value,
-          final repeat? => repeat.value,
-          null => '',
-        },
-      },
-      OptionalList.catchUp => {
-        ..._fields,
-        'title':
-            widget.data.people[_person]?.fields['title'] ?? _fields['title']!,
-        'personId': '$_person',
-        'startedAt': _fields['startedAt'] ?? dateValue(DateTime.now()),
-        'visitDates':
-            _fields['visitDates'] ??
-            jsonEncode([if (_firstVisit != null) dateValue(_firstVisit!)]),
-        'remindAfterDays': _days.text.trim(),
-      },
-      _ => {
-        ..._fields,
-        'title': _title.text.trim(),
-        'link': _link.text.trim(),
-        'notes': _notes.text.trim(),
-        'addedBy': _shared ? widget.data.login : '',
-        'visibility': _shared ? 'Household' : 'Private',
-      },
-    };
-    Navigator.pop(context, data);
+    Navigator.pop(context, {
+      ..._fields,
+      'title': _title.text.trim(),
+      'link': _link.text.trim(),
+      'notes': _notes.text.trim(),
+      'addedBy': _shared ? widget.data.login : '',
+      'visibility': _shared ? 'Household' : 'Private',
+    });
   }
 
   @override
-  Widget build(BuildContext context) {
-    final task = widget.list == OptionalList.tasks;
-    final catchUp = widget.list == OptionalList.catchUp;
-    final wish = widget.list == OptionalList.wishes;
-    final editing = widget.record != null;
-    final tracked = widget.data.records
-        .map((item) => item.fields['personId'])
-        .toSet();
-    final people = [
-      for (final person in widget.data.people.values)
-        if (!tracked.contains('${person.id}')) person,
-    ];
-    final members = {
-      if (_assignee case final name? when name.isNotEmpty) name,
-      ...widget.data.members,
-    };
-    return AlertDialog(
-      title: Text(
-        catchUp
-            ? (editing ? 'Visit reminder' : 'Who do you want to catch up with?')
-            : '${editing ? 'Edit' : 'Add'} ${task ? 'task' : 'wish'}',
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('${widget.record != null ? 'Edit' : 'Add'} wish'),
+    scrollable: true,
+    content: Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormField(
+            controller: _title,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Gift idea'),
+            validator: (value) =>
+                (value ?? '').trim().isEmpty ? 'Enter a name.' : null,
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _link,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(labelText: 'Link (optional)'),
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _notes,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Notes (optional)'),
+          ),
+          if (widget.household)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _shared,
+              title: const Text('Share with household'),
+              subtitle: Text(
+                widget.data.login.isEmpty
+                    ? 'Sync with GitHub before sharing.'
+                    : 'Other members can see this idea after they sync.',
+              ),
+              onChanged: widget.data.login.isEmpty
+                  ? null
+                  : (value) => setState(() => _shared = value),
+            ),
+        ],
       ),
-      scrollable: true,
-      content: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!catchUp)
-              TextFormField(
-                controller: _title,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: task ? 'Task' : 'Gift idea',
-                ),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? 'Enter a name.' : null,
-              ),
-            if (task) ...[
-              const SizedBox(height: 10),
-              Wrap(
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _pickDate,
-                    icon: const Icon(Icons.event_outlined),
-                    label: Text(
-                      _date == null
-                          ? 'Set due date'
-                          : 'Due ${_dateLabel(_date!)}',
-                    ),
-                  ),
-                  if (_date != null)
-                    TextButton(
-                      onPressed: () => setState(() => _date = null),
-                      child: const Text('Clear'),
-                    ),
-                ],
-              ),
-              if (widget.data.tasks?.allowRepeats ?? false) ...[
-                const SizedBox(height: 10),
-                _repeatPicker(),
-              ],
-              if (widget.household) ...[
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: _assignee?.isNotEmpty == true ? _assignee : '',
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Assigned to'),
-                  items: [
-                    const DropdownMenuItem(
-                      value: '',
-                      child: Text('Unassigned'),
-                    ),
-                    for (final member in members)
-                      DropdownMenuItem(value: member, child: Text('@$member')),
-                  ],
-                  onChanged: (value) => _assignee = value,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  members.isEmpty
-                      ? 'Sync with GitHub to load household members.'
-                      : 'Only the assigned member gets an alert after syncing with phone reminders on.',
-                ),
-              ],
-            ],
-            if (catchUp) ...[
-              if (!editing) ...[
-                DropdownButtonFormField<int>(
-                  initialValue: _person,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Person'),
-                  items: [
-                    for (final person in people)
-                      DropdownMenuItem(
-                        value: person.id,
-                        child: Text(person.fields['title']!),
-                      ),
-                  ],
-                  onChanged: (value) => _person = value,
-                  validator: (value) =>
-                      value == null ? 'Choose a person.' : null,
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => _pickDate(visit: true),
-                  icon: const Icon(Icons.event_outlined),
-                  label: Text(
-                    _firstVisit == null
-                        ? 'Last visit (optional)'
-                        : _dateLabel(_firstVisit!),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _days,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Remind me after (days)',
-                  helperText: 'Enter 0 to turn reminders off.',
-                ),
-                validator: (value) {
-                  final days = int.tryParse(value?.trim() ?? '');
-                  return days == null || days < 0 || days > 365
-                      ? 'Enter 0 to 365 days.'
-                      : null;
-                },
-              ),
-            ],
-            if (wish) ...[
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _link,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(labelText: 'Link (optional)'),
-              ),
-              const SizedBox(height: 10),
-              TextFormField(
-                controller: _notes,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Notes (optional)',
-                ),
-              ),
-              if (widget.household)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _shared,
-                  title: const Text('Share with household'),
-                  subtitle: Text(
-                    widget.data.login.isEmpty
-                        ? 'Sync with GitHub before sharing.'
-                        : 'Other members can see this idea after they sync.',
-                  ),
-                  onChanged: widget.data.login.isEmpty
-                      ? null
-                      : (value) => setState(() => _shared = value),
-                ),
-            ],
-          ],
-        ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(onPressed: _submit, child: const Text('Save')),
-      ],
-    );
-  }
+      FilledButton(onPressed: _submit, child: const Text('Save')),
+    ],
+  );
 }

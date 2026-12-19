@@ -11,11 +11,6 @@ enum OptionalList {
     'Suggestions from friends',
   ),
   tasks('Task List', 'showTaskList', 'To-dos with due dates and assignments'),
-  catchUp(
-    'Catch Up',
-    'showCatchUp',
-    'Visit history and reminders for people you know',
-  ),
   wishes('Wish List', 'showWishList', 'Gift ideas for yourself');
 
   const OptionalList(this.label, this.setting, this.description);

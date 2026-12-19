@@ -1147,7 +1147,7 @@ class _PeopleSettingsPageState extends State<PeopleSettingsPage> {
                         child: Text(keepInTouchGapLabel(days)),
                       ),
                   ],
-                  onChanged: (days) => _write('catchUpDefaultDays', '$days'),
+                  onChanged: (days) => _write(catchUpDefaultDaysKey, '$days'),
                 ),
               ),
             ],

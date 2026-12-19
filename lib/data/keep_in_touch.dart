@@ -42,6 +42,9 @@ const keepInTouchDayKey = 'keepInTouchDay';
 const keepInTouchHourKey = 'keepInTouchHour';
 const keepInTouchDefaultOnKey = 'keepInTouchDefaultOn';
 
+/// How often to keep in touch with someone new, in days.
+const catchUpDefaultDaysKey = 'catchUpDefaultDays';
+
 /// One notification per person (the default), a weekly round-up, or none.
 enum KeepInTouchNotify { weekly, each, off }
 
@@ -70,7 +73,7 @@ Future<KeepInTouchPreferences> loadKeepInTouchPreferences(
           .clamp(0, 23),
   defaultOn: await database.readSetting(keepInTouchDefaultOnKey) == 'yes',
   defaultGap:
-      int.tryParse(await database.readSetting('catchUpDefaultDays') ?? '') ??
+      int.tryParse(await database.readSetting(catchUpDefaultDaysKey) ?? '') ??
       30,
 );
 
