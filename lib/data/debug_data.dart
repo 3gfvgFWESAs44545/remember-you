@@ -53,8 +53,9 @@ extension DebugData on ShoppingDatabase {
       ];
       final restored = <String, String>{};
       for (final (id, relatedFields) in links) {
-        if (previous.fields.containsKey(id) || !fields.containsKey(id))
+        if (previous.fields.containsKey(id) || !fields.containsKey(id)) {
           continue;
+        }
         for (final field in [id, ...relatedFields]) {
           if (fields[field] case final value?) restored[field] = value;
         }
@@ -236,8 +237,9 @@ extension DebugData on ShoppingDatabase {
           RecordKind.renewals,
         ]) {
           if (kinds.contains(kind) ||
-              (removedPeople.isEmpty && removedOccasions.isEmpty))
+              (removedPeople.isEmpty && removedOccasions.isEmpty)) {
             continue;
+          }
           for (final row in await loadRecords(kind)) {
             final fields = {...row.fields};
             if (removedPeople.contains(fields['personId'])) {
@@ -258,8 +260,9 @@ extension DebugData on ShoppingDatabase {
                 fields.remove(key);
               }
             }
-            if (fields.length != row.fields.length)
+            if (fields.length != row.fields.length) {
               await _storeRecord(kind, fields, id: row.id);
+            }
           }
         }
       });

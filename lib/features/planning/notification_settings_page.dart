@@ -5,6 +5,7 @@ import '../../data/shopping_database.dart';
 import 'life_admin_artwork.dart';
 import 'reminder_notifications.dart';
 import 'reminder_rules.dart';
+import '../../log_error.dart';
 
 class NotificationSettingsPage extends StatefulWidget {
   const NotificationSettingsPage({
@@ -48,14 +49,16 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     setState(() => _saving = true);
     try {
       await operation();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) _message('Could not update reminders. Try again.');
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _saving = false;
           _settings = _load();
         });
+      }
     }
   }
 
@@ -93,8 +96,9 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
           );
         }
         final data = snapshot.data;
-        if (data == null)
+        if (data == null) {
           return const Center(child: CircularProgressIndicator());
+        }
         final (enabled, settings) = data;
         return Align(
           alignment: Alignment.topCenter,
@@ -122,10 +126,11 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
                         : (value) => _save(() async {
                             final changed = await widget.notifications
                                 .setEnabled(value);
-                            if (!changed && mounted)
+                            if (!changed && mounted) {
                               _message(
                                 'Allow notifications in Android settings and try again.',
                               );
+                            }
                           }),
                   ),
                 ),

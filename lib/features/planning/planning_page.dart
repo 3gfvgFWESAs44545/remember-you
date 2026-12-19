@@ -24,6 +24,7 @@ import 'birthday_dates.dart';
 import '../../app/ry_icons.dart';
 import '../people/people_page.dart' show PersonPage;
 import 'birthday_settings_page.dart';
+import '../../log_error.dart';
 
 export '../../data/occasion_calendar.dart' show dateValue;
 
@@ -65,8 +66,9 @@ Uri? _webLink(String value) {
   if (uri == null ||
       !{'https', 'http'}.contains(uri.scheme) ||
       uri.host.isEmpty ||
-      uri.userInfo.isNotEmpty)
+      uri.userInfo.isNotEmpty) {
     return null;
+  }
   return uri;
 }
 
@@ -404,7 +406,8 @@ class _PlanningPageState extends State<PlanningPage> {
           ),
         );
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -429,7 +432,7 @@ class _PlanningPageState extends State<PlanningPage> {
             _fields.where((field) => field.key != 'lead').toList(),
             record?.fields ??
                 {
-                  if (template != null) 'title': template,
+                  'title': ?template,
                   if (widget.kind == RecordKind.occasions && template != null)
                     'occasionArt': OccasionArt.forTitle(template).name,
                   if (recipient != null) ...{
@@ -566,7 +569,8 @@ class _PlanningPageState extends State<PlanningPage> {
       for (final kind in kinds) {
         linked[kind] = await widget.database.loadRecords(kind);
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -729,8 +733,9 @@ class _PlanningPageState extends State<PlanningPage> {
           );
         }
         final list = snapshot.data;
-        if (list == null)
+        if (list == null) {
           return const Center(child: CircularProgressIndicator());
+        }
         final renewalId = widget.openRenewalId;
         final detailId = renewalId ?? widget.openPersonId;
         final giftScope = widget.giftRecipient;

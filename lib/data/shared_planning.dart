@@ -63,8 +63,9 @@ extension SharedPlanningStorage on ShoppingDatabase {
         if (linkedId != null) {
           payload.remove(refKey);
           final linked = await _planningEntryForLocalId(linkedId);
-          if (linked != null && linked.fields != null)
+          if (linked != null && linked.fields != null) {
             payload[refKey] = linked.id;
+          }
         } else if ((payload[key] ?? '').isEmpty) {
           payload.remove(refKey);
         } else if (previousRef != null &&
@@ -163,7 +164,8 @@ extension SharedPlanningStorage on ShoppingDatabase {
     String? login;
     try {
       login = await service.authenticatedLogin(token);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       // Scheduling must not guess which account is using the device.
     }
     await writeSetting(householdLoginKey, login ?? '');
@@ -182,7 +184,8 @@ extension SharedPlanningStorage on ShoppingDatabase {
           {login, for (final member in members) member.login}.toList(),
         ),
       );
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       await writeSetting(householdMembersKey, jsonEncode([login]));
     }
   }
@@ -233,8 +236,9 @@ extension SharedPlanningStorage on ShoppingDatabase {
           portable == null ||
           !portable.keys.any(
             (key) => key == 'personRef' || key == 'occasionRef',
-          ))
+          )) {
         continue;
+      }
       final kind = RecordKind.values.byName(entry.kind);
       final row = await customSelect(
         'SELECT fields FROM household_records WHERE id = ?',

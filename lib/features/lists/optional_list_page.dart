@@ -14,6 +14,7 @@ import '../../data/task_repeat.dart';
 import 'list_settings_page.dart';
 import 'task_editor_page.dart';
 import 'task_settings_page.dart';
+import '../../log_error.dart';
 
 typedef _ListData = ({
   List<HouseholdRecord> records,
@@ -98,7 +99,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
   Future<void> _revealHighlight() async {
     try {
       await _data;
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       return;
     }
     if (!mounted) return;
@@ -211,7 +213,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
       await action();
       if (mounted) _reload();
       await widget.onChanged();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         _reload();
         _message('Could not save the change. Try again.');
@@ -326,7 +329,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
     try {
       await Clipboard.setData(ClipboardData(text: message));
       if (mounted) _message('Copied. Paste it into a message to share.');
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) _message('Could not copy the list.');
     }
   }

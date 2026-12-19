@@ -9,6 +9,7 @@ import '../sync/household_sync.dart';
 import 'occasion_calendar.dart';
 import 'extra_tools.dart';
 import 'record_fields.dart';
+import '../log_error.dart';
 
 export 'record_fields.dart' show RecordKind;
 
@@ -77,10 +78,7 @@ class ShoppingDatabase extends GeneratedDatabase {
     await super.close();
   }
 
-  ShoppingDatabase.withExecutor(
-    QueryExecutor executor, {
-    this.sharedShopping = false,
-  }) : super(executor);
+  ShoppingDatabase.withExecutor(super.executor, {this.sharedShopping = false});
 
   @override
   int get schemaVersion => 4;
@@ -210,8 +208,9 @@ class ShoppingDatabase extends GeneratedDatabase {
     final journal = _sharesPlanningKind(kind);
     if (journal || expected != null) {
       await transaction(() async {
-        if (id != null && expected != null)
+        if (id != null && expected != null) {
           await _checkExpected(kind, id, expected);
+        }
         final saved = await _storeRecord(kind, fields, id: id);
         if (journal) await _journalPlanningRecord(kind, saved, fields);
       });

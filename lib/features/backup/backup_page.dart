@@ -5,6 +5,7 @@ import '../../data/shopping_database.dart';
 import '../household/household_shopping_page.dart';
 import 'backup_status.dart';
 import 'backup_platform.dart' if (dart.library.js_interop) 'backup_web.dart';
+import '../../log_error.dart';
 
 export 'backup_platform.dart'
     if (dart.library.js_interop) 'backup_web.dart'
@@ -74,7 +75,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
           _scheduleFailed = status?.failed ?? false;
         });
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       _message('Could not read the backup schedule.');
     }
   }
@@ -120,7 +122,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
         });
         _message('Encrypted backups scheduled.');
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       _message('Could not schedule backups. Check access to the folder.');
     } finally {
       if (mounted) setState(() => _working = false);
@@ -158,7 +161,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
     try {
       await restore(repository);
       if (mounted) Navigator.pop(context);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       _message('Could not open the household. Try again.');
     } finally {
       if (mounted) setState(() => _working = false);
@@ -205,7 +209,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
               'Restore needs an empty personal workspace. Your current data is safe.',
         );
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (restore && mounted) {
         setState(
           () => _restoreError =
@@ -265,7 +270,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
         downloadStarted ? lastBackupDownloadKey : lastBackupSavedKey,
         DateTime.now().toUtc().toIso8601String(),
       );
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       message = '$message The backup time could not be recorded.';
     }
     _message(message);
@@ -487,8 +493,9 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
             decoration: const InputDecoration(labelText: 'Backup password'),
             validator: (value) {
               if (value == null || value.isEmpty) return 'Enter the password';
-              if (!widget.restore && value.trim().length < 12)
+              if (!widget.restore && value.trim().length < 12) {
                 return 'Use at least 12 characters';
+              }
               return null;
             },
           ),
@@ -513,8 +520,9 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
       ),
       FilledButton(
         onPressed: () {
-          if (_form.currentState!.validate())
+          if (_form.currentState!.validate()) {
             Navigator.pop(context, _password.text);
+          }
         },
         child: Text(switch (widget.action) {
           _BackupAction.download =>

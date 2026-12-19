@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
 import '../planning/reminder_notifications.dart';
+import '../../log_error.dart';
 
 /// Debug tools (sample data, notification tests) only appear in debug runs
 /// and in builds made with --dart-define=REMEMBER_YOU_DEBUG_TOOLS=true.
@@ -36,7 +37,8 @@ class _DebugPageState extends State<DebugPage> {
     String message;
     try {
       message = await action();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       message = 'The debug action could not finish. Try again.';
     }
     if (!mounted) return;

@@ -30,8 +30,9 @@ extension SharedShoppingStorage on ShoppingDatabase {
           if (oldFields != null &&
               fields.entries.every(
                 (value) => oldFields[value.key] == value.value,
-              ))
+              )) {
             continue;
+          }
           await _writeShoppingEntry(
             SharedEntry(
               id: id,
@@ -81,8 +82,9 @@ extension SharedShoppingStorage on ShoppingDatabase {
   );
 
   Future<List<SharedEntry>> loadSharedShopping() async {
-    if (!sharedShopping)
+    if (!sharedShopping) {
       throw StateError('Open household storage before reading shared items.');
+    }
     final rows = await customSelect(
       'SELECT entry FROM household_shopping_journal',
     ).get();

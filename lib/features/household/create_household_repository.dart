@@ -62,13 +62,14 @@ class _CreateHouseholdRepositoryDialogState
         ));
       }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _creating = false;
           _error = error is HouseholdSyncException
               ? error.message
               : 'Could not confirm creation. Check your repositories on GitHub before trying again.';
         });
+      }
     } finally {
       client.close();
     }

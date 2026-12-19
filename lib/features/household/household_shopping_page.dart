@@ -8,6 +8,7 @@ import '../home/home_page.dart';
 import 'create_household_repository.dart';
 import 'household_settings_page.dart';
 import 'household_setup_guide.dart';
+import '../../log_error.dart';
 
 Future<void> openHousehold(
   BuildContext context, {
@@ -175,8 +176,9 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
       final token = _automaticToken;
       if (token == null ||
           _activeSync != null ||
-          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
         return;
+      }
       final synced = await _runSync(token, automatic: true);
       if (!synced && mounted && _automaticToken == token) {
         _stopAutomaticSync();
@@ -271,7 +273,8 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
           context,
         ).showSnackBar(SnackBar(content: Text(error.message)));
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -391,11 +394,12 @@ class _SyncDialogState extends State<_SyncDialog> {
       ),
       FilledButton(
         onPressed: () {
-          if (_form.currentState!.validate())
+          if (_form.currentState!.validate()) {
             Navigator.pop(context, (
               token: _token.text.trim(),
               automatic: _automatic,
             ));
+          }
         },
         child: const Text('Sync now'),
       ),

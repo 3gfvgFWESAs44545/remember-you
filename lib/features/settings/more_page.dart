@@ -5,6 +5,7 @@ import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/shopping_database.dart';
+import '../../log_error.dart';
 
 IconData appListIcon(AppList list) => switch (list) {
   AppList.shopping => Icons.shopping_basket_outlined,
@@ -325,7 +326,8 @@ class _ListsSettingsPageState extends State<ListsSettingsPage> {
     setState(() => _saving = true);
     try {
       await widget.database.setListEnabled(list, enabled);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not change your lists.')),

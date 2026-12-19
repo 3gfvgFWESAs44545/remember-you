@@ -4,6 +4,7 @@ import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/shopping_database.dart';
 import 'shopping_aisles.dart';
+import '../../log_error.dart';
 
 /// Shopping's own settings: the aisles in walking order, and how the list
 /// behaves while you shop.
@@ -50,7 +51,8 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
     setState(() => _saving = true);
     try {
       await change();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save shopping settings.')),

@@ -436,8 +436,7 @@ class _PersonRow extends StatelessWidget {
     final summary = [
       if ((person.fields['relationship'] ?? '').isNotEmpty)
         person.fields['relationship']!,
-      if (birthdayLine(person.fields, today, showAge: showAge) case final line?)
-        line,
+      ?birthdayLine(person.fields, today, showAge: showAge),
     ].join(' · ');
     return ListTile(
       key: ValueKey('person-${person.id}'),

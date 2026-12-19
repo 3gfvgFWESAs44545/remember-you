@@ -6,6 +6,7 @@ import '../../app/list_filter_button.dart';
 import '../../data/extra_tools.dart';
 import '../../data/shopping_database.dart';
 import '../../data/occasion_calendar.dart';
+import '../../log_error.dart';
 
 enum _Category {
   movie('Movie', Icons.movie_outlined, 'watched'),
@@ -73,7 +74,8 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     try {
       await change();
       return true;
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) _message('Could not save the change. Try again.');
       return false;
     } finally {
@@ -209,7 +211,8 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     try {
       await Clipboard.setData(ClipboardData(text: message));
       if (mounted) _message('Message copied.');
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) _message('Could not copy the message.');
     }
   }

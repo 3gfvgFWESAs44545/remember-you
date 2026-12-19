@@ -7,6 +7,7 @@ import 'life_admin_artwork.dart';
 import 'life_admin_steps.dart';
 import 'notification_settings_page.dart';
 import 'reminder_rules.dart';
+import '../../log_error.dart';
 
 typedef _LifeAdminSettings = ({
   bool onHome,
@@ -80,7 +81,8 @@ class _LifeAdminSettingsPageState extends State<LifeAdminSettingsPage> {
     try {
       await change();
       await widget.onChanged?.call();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save Life Admin settings.')),

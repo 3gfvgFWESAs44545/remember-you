@@ -6,6 +6,7 @@ import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/shopping_database.dart';
 import 'theme_settings_page.dart';
+import '../../log_error.dart';
 
 /// Settings > App > Look: the theme, the home screen icon and dates.
 class LookSettingsPage extends StatefulWidget {
@@ -38,7 +39,8 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
           const SnackBar(content: Text('Your icon will update in a moment.')),
         );
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not change the look.')),
@@ -161,7 +163,8 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
                       onChanged: (on) async {
                         try {
                           await saveAmericanDates(widget.database, on);
-                        } catch (_) {
+                        } catch (error, stack) {
+                          logError(error, stack);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(

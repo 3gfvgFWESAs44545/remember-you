@@ -88,6 +88,7 @@ jobs:
           printf '%s' "$ANDROID_DEV_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_DEV_KEYSTORE_PATH"
           unset ANDROID_DEV_KEYSTORE_BASE64
           flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
           flutter test --no-pub
           if [[ "$CHANNEL" == dev ]]; then
             flutter build apk --release --no-pub --dart-define=REMEMBER_YOU_DEBUG_TOOLS=true

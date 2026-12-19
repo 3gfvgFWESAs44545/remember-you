@@ -5,6 +5,7 @@ import '../../data/shopping_database.dart';
 import 'birthday_settings_page.dart';
 import 'notification_settings_page.dart';
 import 'reminder_rules.dart';
+import '../../log_error.dart';
 
 /// Settings that belong to the Occasions area.
 class OccasionSettingsPage extends StatefulWidget {
@@ -47,7 +48,8 @@ class _OccasionSettingsPageState extends State<OccasionSettingsPage> {
         selected,
       );
       await widget.onChanged?.call();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save occasion settings.')),

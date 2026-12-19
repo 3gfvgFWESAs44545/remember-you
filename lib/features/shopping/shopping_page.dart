@@ -7,6 +7,7 @@ import '../../app/palette.dart';
 import '../../data/shopping_database.dart';
 import 'shopping_aisles.dart';
 import 'shopping_settings_page.dart';
+import '../../log_error.dart';
 import 'shopping_sound_platform.dart'
     if (dart.library.js_interop) 'shopping_sound_web.dart';
 
@@ -97,7 +98,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
   Future<Set<int>> _trip() async {
     try {
       return (await _shopping).preferences.tickedThisTrip;
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       return {};
     }
   }
@@ -112,7 +114,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
       await change();
       if (sound != null && _sounds) unawaited(playShoppingSound(sound));
       if (mounted) _reload();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save the shopping list.')),
@@ -127,7 +130,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
     List<ShoppingItem> catalogue;
     try {
       catalogue = (await _shopping).items;
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       catalogue = [];
     }
     if (!mounted) return;
@@ -729,7 +733,8 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
       aisles = (await loadShoppingAisles(
         widget.database,
       )).where((aisle) => !aisle.hidden).toList();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       aisles = [
         for (final preset in AislePreset.values)
           (name: preset.label, hidden: false),
@@ -820,10 +825,11 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
                   onFieldSubmitted: _showDetails
                       ? null
                       : (_) {
-                          if (_matches.isEmpty)
+                          if (_matches.isEmpty) {
                             _continue();
-                          else
+                          } else {
                             FocusScope.of(context).unfocus();
+                          }
                         },
                   decoration: InputDecoration(
                     labelText: 'Item',

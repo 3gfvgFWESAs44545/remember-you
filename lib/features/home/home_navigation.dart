@@ -132,7 +132,8 @@ extension _HomeNavigation on _HomePageState {
         optionalLists: await widget.database.readOptionalLists(),
       );
       if (mounted) _update(() => _dock = layout);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       // Keep the available dock when local preference storage is unavailable.
     }
   }
@@ -151,7 +152,8 @@ extension _HomeNavigation on _HomePageState {
       if (!mounted || layout == null) return;
       await saveDock(widget.database, layout);
       if (mounted) _update(() => _dock = layout);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not change bottom navigation.')),
@@ -201,7 +203,8 @@ extension _HomeNavigation on _HomePageState {
     Set<AppList> enabled = {AppList.shopping, AppList.lifeAdmin};
     try {
       enabled = await widget.database.readEnabledLists();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       // Core destinations remain available if the setting cannot load.
     }
     if (!mounted) return;
@@ -449,7 +452,8 @@ extension _HomeNavigation on _HomePageState {
       if (widget.onLeaveHousehold case final onLeave?) {
         try {
           await onLeave();
-        } catch (_) {
+        } catch (error, stack) {
+          logError(error, stack);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Could not leave. Try again.')),

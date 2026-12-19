@@ -16,7 +16,8 @@ extension _GiftPlanning on _PlanningPageState {
       occasions = occasionLabel == null
           ? await widget.database.loadRecords(RecordKind.occasions)
           : const [];
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -298,10 +299,7 @@ extension _GiftPlanning on _PlanningPageState {
     HouseholdRecord record, {
     String? recipientName,
   }) {
-    final values = {
-      ...record.fields,
-      if (recipientName != null) 'person': recipientName,
-    };
+    final values = {...record.fields, 'person': ?recipientName};
     final title = values['title']!;
     final gift = widget.kind == RecordKind.gifts;
     final shared = values['visibility'] == 'Household';
@@ -439,10 +437,11 @@ extension _GiftPlanning on _PlanningPageState {
                             builder: (_) => _birthdayPlan(record.id),
                           ),
                         );
-                        if (mounted)
+                        if (mounted) {
                           _update(() {
                             _records = _loadList();
                           });
+                        }
                       },
                 icon: const Icon(Icons.cake_outlined, size: 18),
                 label: const Text('Birthday plan'),

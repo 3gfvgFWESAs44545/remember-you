@@ -10,6 +10,7 @@ import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/workspace_setup.dart';
 import '../../sync/household_sync.dart';
+import '../../log_error.dart';
 
 enum _Step { welcome, mode, github, people, occasions, ready }
 
@@ -124,7 +125,8 @@ class _SetupPageState extends State<SetupPage> {
     setState(() => _saving = true);
     try {
       await save();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(

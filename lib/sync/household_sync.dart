@@ -37,8 +37,9 @@ class SharedEntry {
   }
 
   Map<String, Object?> toJson() {
-    if (!canShare)
+    if (!canShare) {
       throw StateError('Private records cannot be serialized for sync.');
+    }
     return {
       'id': id,
       'kind': kind,
@@ -58,8 +59,9 @@ class SharedEntry {
     final values = json['fields'];
     final kind = json['kind'] as String;
     final allowed = sharedRecordFields[kind];
-    if (allowed == null)
+    if (allowed == null) {
       throw const FormatException('Unknown household record.');
+    }
     final entry = SharedEntry(
       id: json['id'] as String,
       kind: kind,
@@ -426,7 +428,7 @@ class GitHubHouseholdSync {
         body: {
           'message': 'Synchronise Remember You household data',
           'content': base64.encode(bytes),
-          if (sha != null) 'sha': sha,
+          'sha': ?sha,
         },
       );
       if (write.statusCode == 200 || write.statusCode == 201) return merged;

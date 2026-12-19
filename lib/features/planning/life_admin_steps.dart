@@ -169,8 +169,9 @@ StepPlan lifeAdminStepPlan(
   final due = DateTime.tryParse(fields['date'] ?? '');
   final open = steps.where((step) => !step.done).toList();
   if (open.isEmpty) return (now: null, upcoming: null, startsOn: null);
-  if (due == null)
+  if (due == null) {
     return (now: open.first.title, upcoming: null, startsOn: null);
+  }
   DateTime startOf(OccasionTask step) =>
       DateTime(due.year, due.month, due.day - stepLeadDays(fields, step.title));
   for (final step in open) {

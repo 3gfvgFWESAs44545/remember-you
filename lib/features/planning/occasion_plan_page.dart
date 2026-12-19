@@ -17,8 +17,9 @@ typedef OccasionTask = ({String title, bool done});
 
 List<OccasionTask> readOccasionTasks(String? encoded) {
   final decoded = jsonDecode(encoded ?? '[]');
-  if (decoded is! List)
+  if (decoded is! List) {
     throw const FormatException('Invalid occasion checklist');
+  }
   return [
     for (final item in decoded)
       (title: item['title'] as String, done: item['done'] as bool),
@@ -206,10 +207,11 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
   }
 
   void _refresh() {
-    if (mounted)
+    if (mounted) {
       setState(() {
         _plan = _load();
       });
+    }
   }
 
   Future<void> _change(Future<void> Function() operation) async {

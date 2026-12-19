@@ -75,9 +75,7 @@ Future<List<DockDestination>> loadDock(
   }
   final destinations = <DockDestination>{
     for (final name in names)
-      if (available.where((item) => item.name == name).firstOrNull
-          case final item?)
-        item,
+      ?available.where((item) => item.name == name).firstOrNull,
     ...defaultDock,
   };
   final ordered = destinations.toList();
@@ -115,7 +113,7 @@ class DockEditorPage extends StatefulWidget {
 }
 
 class _DockEditorPageState extends State<DockEditorPage> {
-  late var _order = <DockDestination>{
+  late final _order = <DockDestination>{
     ...widget.layout,
     ...availableDockDestinations(widget.optionalLists),
   }.toList();

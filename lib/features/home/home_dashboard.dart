@@ -246,8 +246,8 @@ extension _HomeDashboard on _HomePageState {
         _kindLabel(item),
       if (item.area == Area.admin && item.nextStep != null)
         'Next: ${item.nextStep}'
-      else if (_tickedOff(progress) case final ticked?)
-        ticked,
+      else
+        ?_tickedOff(progress),
     ].join(' · ');
     return InkWell(
       onTap: _syncing ? null : () => _open(item.area, recordId: item.recordId),

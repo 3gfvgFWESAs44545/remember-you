@@ -13,6 +13,7 @@ import 'birthday_dates.dart';
 import 'occasion_plan_page.dart';
 import 'reminder_messages.dart';
 import 'reminder_rules.dart';
+import '../../log_error.dart';
 
 export 'reminder_messages.dart' show ReminderLink;
 
@@ -166,7 +167,8 @@ class ReminderNotifications {
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp != true) return null;
       return decodeReminderLink(launch!.notificationResponse?.payload);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       return null;
     }
   }

@@ -49,10 +49,11 @@ class _RecordEditorState extends State<_RecordEditor> {
   String get _scheduleSummary {
     final value = _values['reminderStages'];
     final stages = parseReminderStages(value);
-    if (stages == null)
+    if (stages == null) {
       return value == null && _values['lead'] != null
           ? 'Previous reminder · ${_values['lead']}'
           : 'Uses global schedule';
+    }
     if (stages.isEmpty) return 'Off';
     return stages
         .map((days) => days == 0 ? 'On the day' : '$days days before')

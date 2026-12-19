@@ -4,6 +4,7 @@ import '../../app/app_look.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/shopping_database.dart';
+import '../../log_error.dart';
 
 /// Settings → Look → Theme: light, dark or black, following the phone, and
 /// the accent colour, including the phone's wallpaper colours.
@@ -36,7 +37,8 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
     setState(() => _saving = true);
     try {
       await change();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not change the theme.')),

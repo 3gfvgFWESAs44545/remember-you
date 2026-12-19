@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/design.dart';
 import '../../data/extra_tools.dart';
 import '../../data/shopping_database.dart';
+import '../../log_error.dart';
 
 const catchUpDefaultDaysKey = 'catchUpDefaultDays';
 const wishesShareByDefaultKey = 'wishesShareByDefault';
@@ -43,7 +44,8 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     setState(() => _saving = true);
     try {
       await widget.database.writeSetting(key, value);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save this setting.')),

@@ -42,6 +42,7 @@ import '../lists/task_settings_page.dart';
 import '../shopping/shopping_settings_page.dart';
 import '../settings/sync_settings_page.dart';
 import '../shopping/shopping_page.dart';
+import '../../log_error.dart';
 
 part 'home_navigation.dart';
 part 'home_dashboard.dart';
@@ -218,7 +219,8 @@ class _HomePageState extends State<HomePage> {
       if (await addDueGiftTasks(widget.database) > 0 && mounted) {
         await _refreshNotifications();
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       // Gift tasks are added again next time Home opens.
     }
   }
@@ -254,7 +256,8 @@ class _HomePageState extends State<HomePage> {
   Future<void> _refreshNotifications() async {
     try {
       await _notifications.refresh();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -338,7 +341,8 @@ class _HomePageState extends State<HomePage> {
         }).length;
       }
       return (shopping: shopping, tasks: tasks, tasksDue: due);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       return (shopping: null, tasks: null, tasksDue: 0);
     }
   }
@@ -367,7 +371,8 @@ class _HomePageState extends State<HomePage> {
             if ((entry.value.daysLeft(today) ?? 99) <= 7)
               (person: person, keep: entry.value),
       ];
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       _catchUps = const [];
     }
     final showAges =
@@ -624,7 +629,8 @@ Future<void> _showModes(
   if (repository == null || !context.mounted) return;
   try {
     await open(repository);
-  } catch (_) {
+  } catch (error, stack) {
+    logError(error, stack);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

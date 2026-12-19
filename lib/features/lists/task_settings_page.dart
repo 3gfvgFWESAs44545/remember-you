@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/design.dart';
 import '../../data/shopping_database.dart';
 import '../../data/task_repeat.dart';
+import '../../log_error.dart';
 
 /// The Task list's own settings: repeats, ticked-off tasks and defaults.
 class TaskSettingsPage extends StatefulWidget {
@@ -23,7 +24,8 @@ class _TaskSettingsPageState extends State<TaskSettingsPage> {
     setState(() => _saving = true);
     try {
       await widget.database.writeSetting(key, value);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save task settings.')),
@@ -118,8 +120,9 @@ class _TaskSettingsPageState extends State<TaskSettingsPage> {
               RadioGroup<TaskDoneStyle>(
                 groupValue: preferences.done,
                 onChanged: (value) {
-                  if (value != null && !_saving)
+                  if (value != null && !_saving) {
                     _write(tasksDoneKey, value.name);
+                  }
                 },
                 child: const SettingsGroup(
                   children: [

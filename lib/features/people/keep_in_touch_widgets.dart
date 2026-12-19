@@ -5,6 +5,7 @@ import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/shopping_database.dart';
+import '../../log_error.dart';
 
 Color get _amber => inkFor(const Color(0xff8a6512));
 
@@ -399,7 +400,8 @@ class _LogCatchUpSheetState extends State<_LogCatchUpSheet> {
         _note.text,
       );
       if (mounted) Navigator.pop(context, true);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(

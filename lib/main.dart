@@ -15,6 +15,7 @@ import 'features/home/home_page.dart';
 import 'features/household/household_shopping_page.dart';
 import 'features/onboarding/setup_page.dart';
 import 'sync/household_sync.dart';
+import 'log_error.dart';
 
 typedef _Startup = ({
   bool personal,
@@ -51,7 +52,8 @@ Future<void> runScheduledBackup() async {
     } finally {
       await database.close();
     }
-  } catch (_) {
+  } catch (error, stack) {
+    logError(error, stack);
     payload = null;
   }
   await channel.invokeMethod<void>('scheduledPayload', payload);
@@ -176,7 +178,8 @@ class _RememberYouAppState extends State<RememberYouApp>
             refreshMembership: true,
           );
           firstSyncedAt = DateTime.now();
-        } catch (_) {
+        } catch (error, stack) {
+          logError(error, stack);
           // The local setup is complete. Offer a manual sync in the workspace.
         } finally {
           client.close();

@@ -4,6 +4,7 @@ import '../../app/design.dart';
 import '../../data/shopping_database.dart';
 import 'notification_settings_page.dart';
 import 'reminder_rules.dart';
+import '../../log_error.dart';
 
 const birthdaysShowAgeKey = 'birthdaysShowAge';
 
@@ -64,7 +65,8 @@ class _BirthdaySettingsPageState extends State<BirthdaySettingsPage> {
     try {
       await change();
       await widget.onChanged?.call();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save birthday settings.')),
