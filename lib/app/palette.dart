@@ -1,6 +1,10 @@
+// dynamic_color 2.1 still hands back the deprecated CorePalette for the
+// wallpaper colours. Move to CorePalettes when it offers them.
+// ignore_for_file: deprecated_member_use
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
 
 import '../data/shopping_database.dart';

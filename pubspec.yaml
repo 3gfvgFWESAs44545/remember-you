@@ -22,7 +22,8 @@ dependencies:
   web: ^1.1.2
   path_drawing: ^1.0.1
   dynamic_color: ^2.1.0
-  material_color_utilities: any
+  material_color_utilities: ^0.13.0
+  material_ui: ^1.13.0
   package_info_plus: ^10.2.2
 
 dev_dependencies:
