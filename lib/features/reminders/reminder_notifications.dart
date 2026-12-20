@@ -11,6 +11,7 @@ import '../../data/keep_in_touch.dart';
 import '../../data/optional_list_dates.dart';
 import '../../data/reminder_snooze.dart';
 import '../../data/birthday_dates.dart';
+import '../../data/milestones.dart';
 import 'reminder_actions.dart';
 import 'reminder_messages.dart';
 import 'reminder_rules.dart';
@@ -33,17 +34,24 @@ List<timezone.TZDateTime> stagedReminderTimes(
       timezone.TZDateTime(now.location, due.year, due.month, due.day - lead, 9),
   ].where((at) => at.isAfter(now)).toList()..sort();
 
-  if (kind != RecordKind.people) {
+  // Birthdays and milestones come round every year by themselves, so once
+  // this year's reminders have passed, next year's are booked.
+  final yearly = switch (kind) {
+    RecordKind.people => date,
+    RecordKind.occasions when isMilestone(fields) => milestoneSince(fields),
+    _ => null,
+  };
+  if (yearly == null) {
     return planComplete ? [] : futureStages(date);
   }
-  final birthday = nextBirthday(date, now);
+  final birthday = nextBirthday(yearly, now);
   final stagesThisYear = planComplete
       ? <timezone.TZDateTime>[]
       : futureStages(birthday);
   if (stagesThisYear.isNotEmpty) return stagesThisYear;
   return futureStages(
     nextBirthday(
-      date,
+      yearly,
       DateTime(birthday.year, birthday.month, birthday.day + 1),
     ),
   );
@@ -102,6 +110,10 @@ typedef _Scheduled = ({
 
   /// Days until the date it's about, which decides the snooze buttons.
   int daysLeft,
+
+  /// A gentle milestone, such as remembering someone, says Done in place of
+  /// All sorted.
+  bool gentle,
 });
 
 timezone.TZDateTime? reminderTime(
@@ -198,8 +210,9 @@ class ReminderNotifications {
   /// task nudge clears itself just before next week's, so only one shows.
   static NotificationDetails _detailsWithButtons(
     RecordKind kind,
-    int daysLeft,
-  ) => NotificationDetails(
+    int daysLeft, {
+    bool gentle = false,
+  }) => NotificationDetails(
     android: AndroidNotificationDetails(
       _channel,
       'Remember You reminders',
@@ -209,7 +222,11 @@ class ReminderNotifications {
           ? const Duration(days: 7, hours: -1).inMilliseconds
           : null,
       actions: [
-        for (final (action, label) in reminderButtons(kind, daysLeft))
+        for (final (action, label) in reminderButtons(
+          kind,
+          daysLeft,
+          gentle: gentle,
+        ))
           AndroidNotificationAction(
             action.id,
             label,
@@ -335,6 +352,11 @@ class ReminderNotifications {
         >[];
     for (final source in {settingsDatabase, database}) {
       final workspace = source.isHousehold ? workspaceId : 'personal';
+      try {
+        await moveMilestonesOn(source, now: now);
+      } catch (error, stack) {
+        logError(error, stack);
+      }
       final gifts = await source.loadRecords(RecordKind.gifts);
       for (final kind in [
         RecordKind.people,
@@ -343,16 +365,20 @@ class ReminderNotifications {
       ]) {
         for (final record in await source.loadRecords(kind)) {
           final fields = record.fields;
+          final milestone = kind == RecordKind.occasions && isMilestone(fields);
+          final gentle = milestone && milestoneGentle(fields);
           final progress = reminderPlanProgress(kind, record, gifts, now);
           final due = kind == RecordKind.people
               ? birthdayPlanDate(record, now)
+              : milestone
+              ? nextMilestoneDate(fields, now)
               : DateTime.tryParse(fields['date'] ?? '');
           final sorted = due != null && remindersSorted(fields, due);
           final complete = sorted || (progress.total > 0 && progress.left == 0);
           final chosen = await reminderStages(settingsDatabase, kind, fields);
           // With gifts or plan items still to sort, nudge again 3 days and
           // a day before, so the reminders get keener as the day gets close.
-          final stages = chosen.isEmpty || kind == RecordKind.renewals
+          final stages = chosen.isEmpty || kind == RecordKind.renewals || gentle
               ? chosen
               : {
                   ...chosen,
@@ -391,6 +417,7 @@ class ReminderNotifications {
               at: again,
               kind: kind,
               daysLeft: daysToGo,
+              gentle: gentle,
               message: reminderMessage(
                 kind: kind,
                 name: fields['title']!,
@@ -398,6 +425,7 @@ class ReminderNotifications {
                 seed: record.id + again.day + again.hour,
                 progress: kind == RecordKind.renewals ? null : progress,
                 provider: fields['provider'],
+                milestone: milestone ? milestoneWords(fields, due) : null,
               ),
               link: (kind: kind, recordId: record.id, workspace: workspace),
             ));
@@ -412,6 +440,8 @@ class ReminderNotifications {
             if (again != null && !at.isAfter(again)) continue;
             final dueDate = kind == RecordKind.people
                 ? nextBirthday(DateTime.parse(fields['date']!), at)
+                : milestone
+                ? nextBirthday(milestoneSince(fields)!, at)
                 : DateTime.parse(fields['date']!);
             final daysToGo = daysBetween(at, dueDate);
             upcoming.add((
@@ -419,6 +449,7 @@ class ReminderNotifications {
               at: at,
               kind: kind,
               daysLeft: daysToGo,
+              gentle: gentle,
               message: reminderMessage(
                 kind: kind,
                 name: fields['title']!,
@@ -426,6 +457,7 @@ class ReminderNotifications {
                 seed: record.id + at.day,
                 progress: kind == RecordKind.renewals ? null : progress,
                 provider: fields['provider'],
+                milestone: milestone ? milestoneWords(fields, dueDate) : null,
               ),
               link: (kind: kind, recordId: record.id, workspace: workspace),
             ));
@@ -511,6 +543,7 @@ class ReminderNotifications {
             at: when,
             kind: RecordKind.tasks,
             daysLeft: daysToGo,
+            gentle: false,
             message: reminderMessage(
               kind: RecordKind.tasks,
               name: fields['title']!,
@@ -556,6 +589,7 @@ class ReminderNotifications {
               at: at(day),
               kind: RecordKind.catchUp,
               daysLeft: 0,
+              gentle: false,
               message: (
                 title: due.length == 1
                     ? '👋 Time to catch up with ${due.single}'
@@ -597,6 +631,7 @@ class ReminderNotifications {
                 at: at(when),
                 kind: RecordKind.catchUp,
                 daysLeft: 0,
+                gentle: false,
                 message: catchUpMessage(
                   person: name,
                   nudge: when == start
@@ -668,7 +703,11 @@ class ReminderNotifications {
         body: entry.message.body,
         scheduledDate: entry.at,
         notificationDetails: entry.link.recordId > 0
-            ? _detailsWithButtons(entry.kind, entry.daysLeft)
+            ? _detailsWithButtons(
+                entry.kind,
+                entry.daysLeft,
+                gentle: entry.gentle,
+              )
             : _details,
         payload: encodeReminderLink(entry.link),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

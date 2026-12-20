@@ -41,6 +41,8 @@ void main() {
     await tester.tap(find.text('Rowan'));
     await tester.pumpAndSettle();
     // Their page lists their gift ideas. Tapping one opens them all.
+    await tester.ensureVisible(find.text('Baking book'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Baking book'));
     await tester.pumpAndSettle();
     expect(find.text('Gifts for Rowan'), findsOneWidget);

@@ -11,6 +11,7 @@ import 'occasion_art.dart';
 import 'occasion_history_page.dart';
 import 'occasion_starter_checklists.dart';
 import '../../data/occasion_plans.dart';
+import '../../data/milestones.dart';
 
 class OccasionPlanPage extends StatefulWidget {
   const OccasionPlanPage({
@@ -404,7 +405,13 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       final birthday = widget.isBirthday && record != null
           ? birthdayPlanDate(record, DateTime.now())
           : null;
-      final pageTitle = widget.isBirthday ? 'Birthday plan' : 'Occasion plan';
+      final milestone =
+          !widget.isBirthday && record != null && isMilestone(record.fields);
+      final pageTitle = widget.isBirthday
+          ? 'Birthday plan'
+          : milestone
+          ? 'Milestone'
+          : 'Occasion plan';
       if (record == null || (widget.isBirthday && birthday == null)) {
         return Scaffold(
           appBar: AppBar(title: Text(pageTitle)),
@@ -425,8 +432,14 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
         );
       }
       final name = record.fields['title']!;
-      final title = birthday == null ? name : "$name's birthday";
       final date = birthday ?? DateTime.tryParse(record.fields['date'] ?? '');
+      final title = birthday != null
+          ? "$name's birthday"
+          : milestone && date != null
+          ? milestoneHeadline(record.fields, date)
+          : name;
+      // Gentle milestones, such as remembering someone, don't plan gifts.
+      final showGifts = !(milestone && milestoneGentle(record.fields));
       final tasks = birthday == null
           ? readOccasionTasks(record.fields['tasks'])
           : readBirthdayTasks(record, birthday.year);
@@ -434,7 +447,9 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           _saveTasks(record, birthday, updated);
       _quickAdd = QuickAddTarget(
         forName: title,
-        onGift: () => _change(() => widget.onAddGift(record, birthday)),
+        onGift: showGifts
+            ? () => _change(() => widget.onAddGift(record, birthday))
+            : null,
         onTask: () => _addTask(tasks, saveTasks),
       );
       final pending = [
@@ -517,18 +532,21 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                   },
                 ),
                 itemBuilder: (_) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'edit',
-                    child: Text('Edit occasion'),
+                    child: Text(milestone ? 'Edit milestone' : 'Edit occasion'),
                   ),
-                  if (record.fields['complete'] != 'yes')
+                  // A milestone moves on to next year by itself.
+                  if (record.fields['complete'] != 'yes' && !milestone)
                     const PopupMenuItem(
                       value: 'complete',
                       child: Text('Mark occasion complete'),
                     ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'delete',
-                    child: Text('Delete occasion'),
+                    child: Text(
+                      milestone ? 'Delete milestone' : 'Delete occasion',
+                    ),
                   ),
                 ],
               ),
@@ -620,46 +638,51 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                       ),
                     ),
                 ],
-                const SizedBox(height: 18),
-                _SectionHeader(
-                  title: 'Gifts',
-                  summary: currentGifts.isEmpty
-                      ? 'None yet'
-                      : '${doneGifts.length} of ${currentGifts.length} bought',
-                  open: _giftsOpen,
-                  onToggle: () => setState(() => _giftsOpen = !_giftsOpen),
-                ),
-                if (_giftsOpen) ...[
-                  if (currentGifts.isEmpty)
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        'Tap + to add a gift idea.',
-                        style: TextStyle(color: muted),
-                      ),
-                    )
-                  else
-                    for (final MapEntry(key: person, value: personGifts)
-                        in giftsByPerson([...gifts, ...doneGifts]).entries) ...[
+                if (showGifts) ...[
+                  const SizedBox(height: 18),
+                  _SectionHeader(
+                    title: 'Gifts',
+                    summary: currentGifts.isEmpty
+                        ? 'None yet'
+                        : '${doneGifts.length} of ${currentGifts.length} bought',
+                    open: _giftsOpen,
+                    onToggle: () => setState(() => _giftsOpen = !_giftsOpen),
+                  ),
+                  if (_giftsOpen) ...[
+                    if (currentGifts.isEmpty)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                        padding: EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                          person,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: muted,
+                          'Tap + to add a gift idea.',
+                          style: TextStyle(color: muted),
+                        ),
+                      )
+                    else
+                      for (final MapEntry(key: person, value: personGifts)
+                          in giftsByPerson([
+                            ...gifts,
+                            ...doneGifts,
+                          ]).entries) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                          child: Text(
+                            person,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: muted,
+                            ),
                           ),
                         ),
-                      ),
-                      Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          children: [
-                            for (final gift in personGifts) _gift(gift),
-                          ],
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              for (final gift in personGifts) _gift(gift),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                  ],
                 ],
                 const SizedBox(height: 18),
                 Text('Notes', style: pageHeading.copyWith(fontSize: 22)),

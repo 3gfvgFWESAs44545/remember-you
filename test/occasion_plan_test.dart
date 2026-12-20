@@ -398,6 +398,7 @@ void main() {
       // The person button opens their page in People.
       expect(find.text('Interests: Gardening'), findsOneWidget);
       expect(find.text('James'), findsNothing);
+      await tester.scrollUntilVisible(find.text('Garden gloves'), 200);
       await tester.ensureVisible(find.text('Garden gloves'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Garden gloves'));

@@ -1,3 +1,4 @@
+import '../../data/milestones.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
@@ -26,6 +27,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   final _categories = {
     'birthdays': 'Birthdays',
     'occasions': 'Occasions',
+    'milestones': 'Milestones',
     'renewals': 'Life Admin default',
     for (final title in lifeAdminPresets.keys)
       renewalReminderTypes[title.toLowerCase()]!: title,
@@ -172,7 +174,9 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   List<int> _stages(String key, Map<String, List<int>> settings) =>
       settings[key] ??
       (renewalReminderTypes.containsValue(key) ? settings['renewals'] : null) ??
-      defaultReminderStages;
+      (key == 'milestones'
+          ? defaultMilestoneReminderStages
+          : defaultReminderStages);
 
   String _scheduleLabel(String key, Map<String, List<int>> settings) {
     final stages = _stages(key, settings);

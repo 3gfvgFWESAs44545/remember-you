@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../data/app_database.dart';
+import '../../data/milestones.dart';
 import '../people/birthday_settings_page.dart';
 import '../reminders/notification_settings_page.dart';
 import '../reminders/reminder_rules.dart';
@@ -26,25 +27,35 @@ class OccasionSettingsPage extends StatefulWidget {
 class _OccasionSettingsPageState extends State<OccasionSettingsPage> {
   late var _stages = _load();
 
-  Future<List<int>> _load() async =>
-      parseReminderStages(
-        await widget.reminderPreferences.readSetting(
-          'reminderStages.occasions',
-        ),
-      ) ??
-      defaultReminderStages;
+  /// Reminder schedules for occasions and for milestones.
+  Future<({List<int> occasions, List<int> milestones})> _load() async => (
+    occasions:
+        parseReminderStages(
+          await widget.reminderPreferences.readSetting(
+            'reminderStages.occasions',
+          ),
+        ) ??
+        defaultReminderStages,
+    milestones:
+        parseReminderStages(
+          await widget.reminderPreferences.readSetting(
+            'reminderStages.milestones',
+          ),
+        ) ??
+        defaultMilestoneReminderStages,
+  );
 
-  Future<void> _edit(List<int> current) async {
+  Future<void> _edit(String category, String title, List<int> current) async {
     final selected = await showReminderStagesEditor(
       context,
-      title: 'Occasion reminders',
+      title: title,
       initial: current,
       inheritLabel: 'Use the default',
     );
     if (selected == null || !mounted) return;
     try {
       await widget.reminderPreferences.writeSetting(
-        'reminderStages.occasions',
+        'reminderStages.$category',
         selected,
       );
       await widget.onChanged?.call();
@@ -79,10 +90,25 @@ class _OccasionSettingsPageState extends State<OccasionSettingsPage> {
               SettingsGroup(
                 children: [
                   ListTile(
-                    title: const Text('Remind me'),
-                    subtitle: Text(reminderStagesLabel(stages)),
+                    title: const Text('Occasions'),
+                    subtitle: Text(reminderStagesLabel(stages.occasions)),
                     trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _edit(stages),
+                    onTap: () => _edit(
+                      'occasions',
+                      'Occasion reminders',
+                      stages.occasions,
+                    ),
+                  ),
+                  ListTile(
+                    key: const ValueKey('milestone-reminders'),
+                    title: const Text('Milestones'),
+                    subtitle: Text(reminderStagesLabel(stages.milestones)),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _edit(
+                      'milestones',
+                      'Milestone reminders',
+                      stages.milestones,
+                    ),
                   ),
                 ],
               ),
@@ -90,7 +116,8 @@ class _OccasionSettingsPageState extends State<OccasionSettingsPage> {
                 padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
                 child: Text(
                   'Each occasion keeps its own checklist. Open an occasion to '
-                  'add or tick off steps.',
+                  'add or tick off steps. Add milestones, such as the day '
+                  'someone graduated, from their page in People.',
                   style: TextStyle(color: muted),
                 ),
               ),

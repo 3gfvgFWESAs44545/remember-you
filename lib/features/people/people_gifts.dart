@@ -1,6 +1,7 @@
 import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
 import '../../data/birthday_dates.dart';
+import '../../data/milestones.dart';
 import '../occasions/occasion_art.dart';
 
 /// Something you can buy a person presents for: their birthday, any built-in
@@ -82,6 +83,7 @@ final class GiftOccasion {
 /// Every occasion you can tick for a person: Birthday, the built-in occasions,
 /// then your own occasions that still have a date coming up. An occasion you
 /// added from a built-in one, such as Christmas, isn't listed twice.
+/// Milestones belong to their own people, so they aren't offered here.
 List<GiftOccasion> giftOccasionChoices(
   Iterable<HouseholdRecord> savedOccasions, {
   DateTime? today,
@@ -95,6 +97,7 @@ List<GiftOccasion> giftOccasionChoices(
   final saved = [
     for (final record in savedOccasions)
       if ((record.fields['title'] ?? '').trim().isNotEmpty &&
+          !isMilestone(record.fields) &&
           !builtIn.contains(plain(record.fields['title']!)) &&
           nextOccasionDate(record.fields, day) != null)
         GiftOccasion.saved(record),
@@ -113,6 +116,7 @@ Future<List<GiftOccasion>> loadGiftOccasionChoices(
 /// When a saved occasion next happens on or after [today]. A repeating one
 /// moves on a year (or to next Easter, and so on) until it's in the future.
 DateTime? nextOccasionDate(Map<String, String> fields, DateTime today) {
+  if (isMilestone(fields)) return nextMilestoneDate(fields, today);
   final saved = DateTime.tryParse(fields['date'] ?? '');
   if (saved == null) return null;
   final recurrence = fields['recurrence'] ?? 'Yearly';

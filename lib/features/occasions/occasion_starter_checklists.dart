@@ -127,4 +127,52 @@ import 'occasion_art.dart';
         ],
       ),
       OccasionArt.custom => null,
+      OccasionArt.graduated => (
+        label: 'graduation',
+        tasks: const ['Send a message or card', 'Share a photo from the day'],
+      ),
+      OccasionArt.newJob => (
+        label: 'work anniversary',
+        tasks: const ['Send a message to say well done'],
+      ),
+      OccasionArt.married => (
+        label: 'anniversary',
+        tasks: const [
+          'Write an anniversary card',
+          'Choose a way to celebrate',
+          'Book a table or plan a meal at home',
+        ],
+      ),
+      OccasionArt.together => (
+        label: 'anniversary',
+        tasks: const [
+          'Write a card',
+          'Choose a way to celebrate',
+          'Pick a photo or memory to share',
+        ],
+      ),
+      OccasionArt.friends => (
+        label: 'friendship',
+        tasks: const ['Send a message', 'Suggest a catch-up'],
+      ),
+      OccasionArt.movedIn => (
+        label: 'home anniversary',
+        tasks: const ['Send a message', 'Plan something at home'],
+      ),
+      OccasionArt.pet => (
+        label: 'pet anniversary',
+        tasks: const ['Get a treat or new toy', 'Share a photo'],
+      ),
+      OccasionArt.passedTest => (
+        label: 'driving test',
+        tasks: const ['Send a message'],
+      ),
+      OccasionArt.remembering => (
+        label: 'remembering',
+        tasks: const [
+          'Message or call to check in',
+          'Offer to spend time together',
+        ],
+      ),
+      OccasionArt.milestone => null,
     };

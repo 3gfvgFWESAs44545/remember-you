@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../data/app_database.dart';
 import '../../data/keep_in_touch.dart';
+import '../../data/milestones.dart';
 import '../../data/occasion_plans.dart';
 
 /// The words on a phone reminder.
@@ -87,7 +88,13 @@ ReminderMessage reminderMessage({
   required int seed,
   OccasionProgress? progress,
   String? provider,
+
+  /// How to word a milestone, in place of the occasion's title.
+  MilestoneWords? milestone,
 }) {
+  if (milestone != null) {
+    return _milestoneMessage(milestone, daysToGo, seed, progress);
+  }
   final when = _when(daysToGo);
   final plan = _planLine(progress);
   final noGift = progress != null && progress.gifts == 0;
@@ -306,3 +313,90 @@ String catchUpGapLabel(int days) => switch (days) {
   1 => 'a day',
   _ => '$days days',
 };
+
+/// "2 years on Saturday since Milo graduated uni". A gentle milestone, such
+/// as remembering someone, has no emoji, cheer or hurry, and never mentions
+/// gifts.
+ReminderMessage _milestoneMessage(
+  MilestoneWords words,
+  int daysToGo,
+  int seed,
+  OccasionProgress? progress,
+) {
+  final what = words.sentence;
+  final years = words.years;
+  final urgent =
+      !words.gentle &&
+      daysToGo > 0 &&
+      daysToGo <= 3 &&
+      progress != null &&
+      progress.total > 0 &&
+      progress.left > 0;
+  // "on Saturday" within the week; "in 2 weeks" further off.
+  final when = switch (daysToGo) {
+    <= 0 => 'today',
+    1 => 'tomorrow',
+    <= 6 => 'on ${words.weekday}',
+    _ => _when(daysToGo),
+  };
+  final String headline;
+  if (years != null) {
+    final span = yearsLabel(years);
+    headline = switch (daysToGo) {
+      _ when urgent && daysToGo > 1 =>
+        'Only $daysToGo days until ${span.toLowerCase()} since $what',
+      <= 6 => '$span $when since $what',
+      _ => '$span since $what, $when',
+    };
+  } else {
+    headline = switch (daysToGo) {
+      <= 0 => 'On this day, $what',
+      1 => 'Tomorrow is the day $what',
+      <= 6 => '${words.weekday} is the day $what',
+      _ => 'Coming up $when: the day $what',
+    };
+  }
+  final emoji = urgent ? (daysToGo <= 1 ? '🚨' : '⏳') : words.emoji;
+  final title = [if (emoji.isNotEmpty) emoji, headline].join(' ');
+  if (words.gentle) {
+    final tasksLeft = progress == null
+        ? 0
+        : progress.left - (progress.gifts - progress.bought);
+    final body = daysToGo <= 0
+        ? _pick(seed, [
+            'You might want to check in with ${words.checkIn} today.',
+            'A kind message could mean a lot to ${words.checkIn} today.',
+          ])
+        : [
+            if (tasksLeft > 0) '${_plural(tasksLeft, 'thing')} on the plan.',
+            'You might want to check in with ${words.checkIn}.',
+          ].join(' ');
+    return (title: title, body: body);
+  }
+  final plan = _planLine(progress);
+  final big = years != null && years > 1 && isBigMilestoneYear(years);
+  final noGift = progress != null && progress.gifts == 0;
+  final nudge = daysToGo <= 0
+      ? _pick(seed, [
+          'Send some love their way.',
+          'A good day for a message to mark it.',
+          'Time to raise a glass.',
+        ])
+      : urgent
+      ? _pick(seed, [
+          'Not long now. Time to get it sorted!',
+          'Crunch time! Tap to see what’s left.',
+          'Let’s get this wrapped up today.',
+        ])
+      : plan == null
+      ? big && noGift
+            ? 'A big one! No gift picked yet. Tap to jot down ideas.'
+            : _pick(seed, [
+                'Maybe send a message to mark it?',
+                'Tap to add a plan or gift ideas.',
+              ])
+      : progress!.left == 0
+      ? 'Everything’s ready. Nice work!'
+      : 'Tap to see what’s left.';
+  return (title: title, body: [?plan, nudge].join(' '));
+}

@@ -17,12 +17,14 @@ import '../../app/palette.dart';
 import '../../app/quick_add.dart';
 import '../../app/list_filter_button.dart';
 import '../../data/occasion_calendar.dart';
+import '../../data/milestones.dart';
 import '../../data/app_database.dart';
 import 'occasion_plan_page.dart';
 import 'occasion_history_page.dart' show giftsByPerson;
 import '../../data/birthday_dates.dart';
 import '../../app/ry_icons.dart';
 import '../people/people_page.dart' show PersonPage;
+import '../people/milestone_editor.dart';
 import '../people/birthday_settings_page.dart';
 import '../../log_error.dart';
 import '../../data/occasion_plans.dart';
@@ -403,6 +405,23 @@ class _PlanningPageState extends State<PlanningPage> {
   }
 
   Future<void> _edit([HouseholdRecord? record, String? template]) async {
+    if (record != null &&
+        widget.kind == RecordKind.occasions &&
+        isMilestone(record.fields)) {
+      final saved = await editMilestone(
+        context,
+        widget.database,
+        milestone: record,
+        reminderPreferences: widget.reminderPreferences,
+      );
+      if (saved && mounted) {
+        await widget.onRecordsChanged?.call();
+        setState(() {
+          _records = _loadList();
+        });
+      }
+      return;
+    }
     final preset = OccasionPreset.values
         .where((item) => item.title == template)
         .firstOrNull;
@@ -590,7 +609,9 @@ class _PlanningPageState extends State<PlanningPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete $_singular?'),
+        title: Text(
+          'Delete ${isMilestone(record.fields) ? 'milestone' : _singular}?',
+        ),
         content: Text(record.fields['title']!),
         actions: [
           TextButton(
@@ -993,6 +1014,10 @@ enum _OccasionFilter {
   all('All', 'Add an occasion to get started.'),
   holidays('Holidays', 'No holidays added yet.'),
   anniversaries('Anniversaries', 'No anniversaries added yet.'),
+  milestones(
+    'Milestones',
+    'No milestones yet. Add one from someone’s page in People.',
+  ),
   other('Other', 'No other occasions added yet.');
 
   const _OccasionFilter(this.label, this.emptyMessage);
@@ -1003,12 +1028,13 @@ enum _OccasionFilter {
   bool includes(OccasionArt art) => switch (this) {
     all => true,
     anniversaries => art == OccasionArt.anniversary,
+    milestones => art.isMilestoneArt,
     other => art == OccasionArt.custom,
     holidays => switch (art) {
       OccasionArt.birthday ||
       OccasionArt.anniversary ||
       OccasionArt.custom => false,
-      _ => true,
+      _ => !art.isMilestoneArt,
     },
   };
 }

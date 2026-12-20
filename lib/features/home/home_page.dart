@@ -12,6 +12,7 @@ import '../people/add_chooser.dart';
 import '../people/people_gifts.dart';
 import '../people/people_page.dart';
 import '../people/keep_in_touch_widgets.dart';
+import '../../data/milestones.dart';
 import '../../data/keep_in_touch.dart';
 import '../people/person_setup_page.dart' show unknownBirthYear;
 import '../people/birthday_settings_page.dart' show birthdaysShowAgeKey;
@@ -346,6 +347,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<List<_Upcoming>> _loadUpcoming() async {
+    try {
+      await moveMilestonesOn(widget.database);
+    } catch (error, stack) {
+      logError(error, stack);
+    }
     final records = await Future.wait([
       widget.database.loadRecords(RecordKind.occasions),
       widget.database.loadRecords(RecordKind.renewals),
@@ -414,7 +420,9 @@ class _HomePageState extends State<HomePage> {
         upcoming.add((
           area: index == 0 ? Area.occasions : Area.admin,
           recordId: record.id,
-          title: fields['title']!,
+          title: index == 0 && isMilestone(fields)
+              ? milestoneHeadline(fields, due)
+              : fields['title']!,
           due: due,
           art: OccasionArt.forRecord(fields),
           progress: index == 0

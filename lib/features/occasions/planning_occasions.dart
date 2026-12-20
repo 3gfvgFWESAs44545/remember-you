@@ -3,6 +3,11 @@ part of 'planning_page.dart';
 /// Occasions: loading, choosing and opening occasions and their rows.
 extension _OccasionPlanning on _PlanningPageState {
   Future<List<_OccasionEntry>> _loadOccasions() async {
+    try {
+      await moveMilestonesOn(widget.database);
+    } catch (error, stack) {
+      logError(error, stack);
+    }
     final [occasions, people, gifts] = await Future.wait([
       widget.database.loadRecords(RecordKind.occasions),
       widget.database.loadRecords(RecordKind.people),
@@ -202,6 +207,8 @@ extension _OccasionPlanning on _PlanningPageState {
       title: Text(
         entry.personBirthday
             ? "${record.fields['title']}'s birthday"
+            : isMilestone(record.fields) && entry.date != null
+            ? milestoneHeadline(record.fields, entry.date!)
             : record.fields['title']!,
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
@@ -213,6 +220,8 @@ extension _OccasionPlanning on _PlanningPageState {
                 ? MaterialLocalizations.of(
                     context,
                   ).formatMediumDate(entry.date!)
+                : isMilestone(record.fields) && entry.date != null
+                ? '${MaterialLocalizations.of(context).formatMediumDate(entry.date!)} · Milestone'
                 : _subtitle(context, record.fields),
           ),
           if (showSummary) ...[

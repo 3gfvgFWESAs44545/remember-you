@@ -9,6 +9,10 @@ import '../../app/quick_add.dart';
 import '../../app/ry_icons.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/app_database.dart';
+import '../../data/milestones.dart';
+import '../../log_error.dart';
+import '../occasions/occasion_art.dart';
+import 'milestone_editor.dart';
 import '../lists/task_editor_page.dart';
 import 'birthday_settings_page.dart';
 import '../../data/occasion_plans.dart';
@@ -550,11 +554,18 @@ class _PersonPageState extends State<PersonPage> {
       HouseholdRecord? person,
       List<HouseholdRecord> gifts,
       List<HouseholdRecord> tasks,
+      List<HouseholdRecord> milestones,
       KeepInTouch? keep,
     })
   >
   _load() async {
     final id = '${widget.personId}';
+    try {
+      await moveMilestonesOn(widget.database);
+    } catch (error, stack) {
+      logError(error, stack);
+    }
+    final occasions = await widget.database.loadRecords(RecordKind.occasions);
     final people = await widget.database.loadRecords(RecordKind.people);
     final gifts = await widget.database.loadRecords(RecordKind.gifts);
     final tasks = await widget.database.loadRecords(RecordKind.tasks);
@@ -562,6 +573,16 @@ class _PersonPageState extends State<PersonPage> {
     final keep = (await widget.database.loadKeepInTouch())[widget.personId];
     return (
       keep: keep,
+      milestones:
+          [
+            for (final record in occasions)
+              if (isMilestone(record.fields) &&
+                  milestoneIsAbout(record.fields, widget.personId))
+                record,
+          ]..sort(
+            (a, b) =>
+                (a.fields['date'] ?? '').compareTo(b.fields['date'] ?? ''),
+          ),
       person: people.where((p) => p.id == widget.personId).firstOrNull,
       gifts: gifts.where((g) => g.fields['personId'] == id).toList(),
       tasks:
@@ -712,6 +733,85 @@ class _PersonPageState extends State<PersonPage> {
     if (mounted) _reload();
   }
 
+  Future<void> _addMilestone(HouseholdRecord person) async {
+    final saved = await editMilestone(
+      context,
+      widget.database,
+      person: person,
+      reminderPreferences: widget.reminderPreferences,
+    );
+    if (saved && mounted) {
+      _reload();
+      await widget.onRecordsChanged?.call();
+    }
+  }
+
+  Future<void> _openMilestone(HouseholdRecord milestone) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PlanningPage(
+          database: widget.database,
+          kind: RecordKind.occasions,
+          title: 'Occasions',
+          icon: Icons.event_outlined,
+          tint: washFor(const Color(0xffffead6)),
+          openOccasionId: milestone.id,
+          reminderPreferences: widget.reminderPreferences,
+          onRecordsChanged: widget.onRecordsChanged,
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  /// "28 Jun · 2 years this time", or just the date when the year isn't known.
+  String _milestoneLine(HouseholdRecord milestone, DateTime today) {
+    final next = nextMilestoneDate(milestone.fields, today);
+    if (next == null) return '';
+    final years = milestoneYears(milestone.fields, next);
+    final when = next == today ? 'Today' : _shortDate(next);
+    return [
+      when,
+      if (years != null) '${years == 1 ? '1 year' : '$years years'} this time',
+    ].join(' · ');
+  }
+
+  Widget _milestones(
+    HouseholdRecord person,
+    List<HouseholdRecord> milestones,
+    DateTime today,
+  ) => SettingsGroup(
+    key: const ValueKey('person-milestones'),
+    children: [
+      for (final milestone in milestones)
+        ListTile(
+          key: ValueKey('person-milestone-${milestone.id}'),
+          leading: RyIconTile(
+            OccasionArt.forRecord(milestone.fields).iconKey,
+            size: 36,
+          ),
+          title: Text(milestone.fields['title'] ?? ''),
+          subtitle: Text(_milestoneLine(milestone, today)),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => _openMilestone(milestone),
+        ),
+      ListTile(
+        key: const ValueKey('add-milestone'),
+        leading: AreaTile(
+          icon: Icons.flag_outlined,
+          size: 36,
+          colour: AreaColour.occasions,
+        ),
+        title: const Text('Add a milestone'),
+        subtitle: milestones.isEmpty
+            ? const Text('Graduations, anniversaries, the day you met')
+            : null,
+        trailing: const Icon(Icons.add_rounded),
+        onTap: () => _addMilestone(person),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: _data,
@@ -751,7 +851,14 @@ class _PersonPageState extends State<PersonPage> {
             ? const Center(child: CircularProgressIndicator())
             : person == null
             ? const Center(child: Text('This person has been removed.'))
-            : _body(context, person, data.gifts, data.tasks, data.keep),
+            : _body(
+                context,
+                person,
+                data.gifts,
+                data.tasks,
+                data.keep,
+                data.milestones,
+              ),
       );
     },
   );
@@ -762,6 +869,7 @@ class _PersonPageState extends State<PersonPage> {
     List<HouseholdRecord> gifts,
     List<HouseholdRecord> tasks,
     KeepInTouch? keep,
+    List<HouseholdRecord> milestones,
   ) {
     final today = _today();
     final firstName = (person.fields['title'] ?? '').trim().split(' ').first;
@@ -884,6 +992,8 @@ class _PersonPageState extends State<PersonPage> {
                 ),
               ),
             ],
+            const SettingsLabel('Milestones'),
+            _milestones(person, milestones, today),
             if (keep != null && keep.log.isNotEmpty) ...[
               const SettingsLabel('Recent catch-ups'),
               CatchUpHistory(entries: keep.log.take(3).toList()),

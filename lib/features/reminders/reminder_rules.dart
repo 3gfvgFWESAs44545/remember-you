@@ -1,4 +1,5 @@
 import '../../data/app_database.dart';
+import '../../data/milestones.dart';
 
 const defaultReminderStages = [30, 14, 7];
 
@@ -20,6 +21,7 @@ String reminderCategory(RecordKind kind, Map<String, String> fields) =>
       RecordKind.renewals =>
         renewalReminderTypes[fields['title']?.trim().toLowerCase()] ??
             'renewals',
+      RecordKind.occasions when isMilestone(fields) => 'milestones',
       _ => 'occasions',
     };
 
@@ -49,6 +51,9 @@ Future<List<int>> reminderStages(
   final configured =
       parseReminderStages(specific) ?? parseReminderStages(general);
   if (configured != null) return configured;
+  if (kind == RecordKind.occasions && isMilestone(fields)) {
+    return defaultMilestoneReminderStages;
+  }
   if (fields['reminderStages'] == 'inherit') return defaultReminderStages;
   // Preserve the previous reminder for records with an existing lead time.
   final lead = fields['lead'];

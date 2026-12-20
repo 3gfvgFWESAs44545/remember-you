@@ -228,6 +228,42 @@ const ryIcons = <String, RyIcon>{
     'M3 10h18M8 3v4M16 3v4',
     'M12 12.6l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z',
   ]),
+  // Milestones (Occasions): a mortarboard for graduating.
+  'graduation': RyIcon(Color(0xFFC4553C), Color(0xFFFBE4DC), [
+    'M2.5 9.5L12 5l9.5 4.5L12 14z',
+    'M6.5 11.6v4.2c0 1.6 2.5 3 5.5 3s5.5-1.4 5.5-3v-4.2',
+    'M21.5 9.5v5',
+  ]),
+  // Milestones (Occasions): a briefcase for a new job.
+  'new-job': RyIcon(Color(0xFFC4553C), Color(0xFFFBE4DC), [
+    'M4.5 8h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-9A1.5 1.5 0 0 1 4.5 8z',
+    'M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2',
+    'M3 13h18',
+  ]),
+  // Milestones (Occasions): two people for friends.
+  'friends': RyIcon(Color(0xFFC4553C), Color(0xFFFBE4DC), [
+    'M6 8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z',
+    'M3.5 19.5c0-3.2 2.5-5.5 5.5-5.5s5.5 2.3 5.5 5.5',
+    'M16 11a2.5 2.5 0 1 0 0-5',
+    'M17 14.2c2.2.5 3.5 2.6 3.5 5.3',
+  ]),
+  // Milestones (Occasions): a house for moving in.
+  'moved-in': RyIcon(Color(0xFFC4553C), Color(0xFFFBE4DC), [
+    'M4 11l8-6.5 8 6.5',
+    'M6 9.5V20h12V9.5',
+    'M10 20v-5h4v5',
+  ]),
+  // Milestones (Occasions): a candle for remembering someone.
+  'remembering': RyIcon(Color(0xFF5E6A73), Color(0xFFE6EAED), [
+    'M9 21v-9h6v9',
+    'M12 9c-1.3-1-1.3-2.8 0-4.5 1.3 1.7 1.3 3.5 0 4.5z',
+    'M7 21h10',
+  ]),
+  // Milestones (Occasions): a flag for any other milestone.
+  'milestone': RyIcon(Color(0xFFC4553C), Color(0xFFFBE4DC), [
+    'M6 21V4',
+    'M6 4.5h11l-2.5 4 2.5 4H6',
+  ]),
   // Occasions (Sections) replaces section-occasions.png
   'section-occasions': RyIcon(Color(0xFFC4553C), Color(0xFFFBE4DC), [
     'M5.5 5h13.0a2.5 2.5 0 0 1 2.5 2.5v11.0a2.5 2.5 0 0 1 -2.5 2.5h-13.0a2.5 2.5 0 0 1 -2.5 -2.5v-11.0a2.5 2.5 0 0 1 2.5 -2.5z',

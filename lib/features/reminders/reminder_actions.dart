@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../../data/milestones.dart';
 import '../../data/app_database.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/occasion_plans.dart';
@@ -56,10 +57,17 @@ List<ReminderAction> snoozeChoices(RecordKind kind, int daysLeft) {
 }
 
 /// The buttons on a reminder, with their labels, in order.
-List<(ReminderAction, String)> reminderButtons(RecordKind kind, int daysLeft) {
+/// A [gentle] milestone, such as remembering someone, says Done in place of
+/// All sorted.
+List<(ReminderAction, String)> reminderButtons(
+  RecordKind kind,
+  int daysLeft, {
+  bool gentle = false,
+}) {
   final (ReminderAction, String)? finish = switch (kind) {
     RecordKind.catchUp => (ReminderAction.done, 'Already done'),
     RecordKind.tasks => (ReminderAction.done, 'Done'),
+    RecordKind.occasions when gentle => (ReminderAction.sorted, 'Done'),
     RecordKind.people ||
     RecordKind.occasions => (ReminderAction.sorted, 'All sorted'),
     RecordKind.renewals => (ReminderAction.renew, 'Record renewal'),
@@ -130,8 +138,11 @@ Future<ReminderMessage?> applyReminderAction(
   final fields = record.fields;
   final name = fields['title'] ?? '';
   final today = DateTime(now.year, now.month, now.day);
+  final milestone = link.kind == RecordKind.occasions && isMilestone(fields);
   final due = link.kind == RecordKind.people
       ? birthdayPlanDate(record, today)
+      : milestone
+      ? nextMilestoneDate(fields, today)
       : DateTime.tryParse(fields['date'] ?? '');
   if (action == ReminderAction.done && link.kind == RecordKind.tasks) {
     await completeTask(
@@ -150,6 +161,12 @@ Future<ReminderMessage?> applyReminderAction(
       id: record.id,
       expected: fields,
     );
+    if (milestone && milestoneGentle(fields)) {
+      return (
+        title: 'Done',
+        body: 'No more reminders about “$name” this year.',
+      );
+    }
     final what = link.kind == RecordKind.people ? '$name’s birthday' : name;
     return (
       title: '🎉 All sorted',

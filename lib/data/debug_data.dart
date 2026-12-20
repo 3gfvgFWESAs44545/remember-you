@@ -69,6 +69,7 @@ extension DebugData on AppDatabase {
       return previous.id;
     }
 
+    final personIds = <int>[];
     for (final (index, name) in [
       'Emma Reed',
       'James Reed',
@@ -93,6 +94,7 @@ extension DebugData on AppDatabase {
         'birthdayTasks':
             '[{"title":"Choose a card","done":true},{"title":"Wrap the gift","done":false}]',
       });
+      personIds.add(person);
       await seed(RecordKind.gifts, 'birthday-gift-$index', {
         'title': [
           'Pottery class',
@@ -129,6 +131,62 @@ extension DebugData on AppDatabase {
           'catchUpLog': '[{"date":"$last","how":"$how"}]',
         });
       }
+    }
+
+    // Milestones: one with a year, a big one shared by two people, one
+    // without a year, and a gentle one.
+    for (final (index, (who, phrase, starter, days, yearsAgo)) in [
+      (2, 'graduated uni', 'graduated', 9, 1),
+      (1, 'got married', 'married', 40, 10),
+      (3, 'met', 'friends', 3, 0),
+      (4, 'lost Grandad', 'remembering', 20, 2),
+    ].indexed) {
+      final next = daysFromNow(days);
+      final since = DateTime(
+        yearsAgo == 0 ? 1900 : next.year - yearsAgo,
+        next.month,
+        next.day,
+      );
+      final names = [
+        'Emma Reed',
+        'James Reed',
+        'Avery Chen',
+        'Sam Patel',
+        'Robin Ellis',
+      ];
+      final fields = <String, String>{
+        'milestone': 'yes',
+        'starter': starter,
+        'phrase': phrase,
+        'who': switch (starter) {
+          'married' => 'with',
+          'friends' => 'you',
+          _ => 'person',
+        },
+        'person': names[who],
+        'personId': '${personIds[who]}',
+        if (starter == 'married') ...{
+          'withPerson': names[0],
+          'withPersonId': '${personIds[0]}',
+        },
+        'since': dateValue(since),
+        'tone': starter == 'remembering' ? 'gentle' : 'celebrate',
+        'recurrence': 'Yearly',
+        'date': dateValue(next),
+        'occasionOccurrence': '${next.year}',
+        if (starter == 'married')
+          'tasks':
+              '[{"title":"Write an anniversary card","done":true},{"title":"Book a table or plan a meal at home","done":false}]',
+      };
+      final words = [
+        fields['person'],
+        if (starter == 'married') 'and ${fields['withPerson']}',
+        phrase,
+      ];
+      fields['title'] = starter == 'friends'
+          ? 'You and ${fields['person']} $phrase'
+          : words.join(' ');
+      await seed(RecordKind.occasions, 'milestone-$index', fields);
     }
 
     for (final (index, title) in [

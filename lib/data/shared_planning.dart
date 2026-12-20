@@ -12,7 +12,7 @@ extension SharedPlanningStorage on AppDatabase {
     // Share fields that earlier builds kept on this phone only. Bump the
     // version whenever a field is added to [sharedRecordFields].
     const migration = 'sharedFieldsBackfilled';
-    const version = '2';
+    const version = '3';
     if (await readSetting(migration) == version) return;
     final rows = await customSelect('''
       SELECT record.id, record.kind, record.fields, journal.entry
@@ -56,7 +56,7 @@ extension SharedPlanningStorage on AppDatabase {
         '${kind.name}:${base64UrlEncode(List.generate(18, (_) => random.nextInt(256)))}';
     final payload = share ? {...fields} : null;
     if (payload != null) {
-      for (final key in ['person', 'occasion']) {
+      for (final key in sharedRecordRefs.keys) {
         final linkedId = int.tryParse(payload.remove('${key}Id') ?? '');
         final refKey = '${key}Ref';
         final previousRef = previous?.fields?[refKey];
@@ -253,8 +253,8 @@ extension SharedPlanningStorage on AppDatabase {
       final portable = entry.fields;
       if (localId == null ||
           portable == null ||
-          !portable.keys.any(
-            (key) => key == 'personRef' || key == 'occasionRef',
+          !sharedRecordRefs.keys.any(
+            (key) => portable.containsKey('${key}Ref'),
           )) {
         continue;
       }
@@ -265,9 +265,9 @@ extension SharedPlanningStorage on AppDatabase {
       ).getSingle();
       final original = row.read<String>('fields');
       final fields = Map<String, String>.from(jsonDecode(original) as Map);
-      for (final key in ['person', 'occasion']) {
+      for (final MapEntry(:key, value: target) in sharedRecordRefs.entries) {
         final remote = portable['${key}Ref'];
-        final expected = key == 'person' ? 'people' : 'occasions';
+        final expected = target.name;
         final linkedId = remote != null && linkedKinds[remote] == expected
             ? localIds[remote]
             : null;

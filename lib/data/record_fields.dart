@@ -26,8 +26,9 @@ typedef RecordLink = ({String field, RecordKind target});
 /// listed stays on this phone. Fields that aren't listed stay on this phone
 /// too, and survive another member's edits to the same record.
 ///
-/// `personRef` and `occasionRef` carry the household's own id for a linked
-/// person or occasion, in place of this phone's `personId` and `occasionId`.
+/// `personRef`, `withPersonRef` and `occasionRef` carry the household's own
+/// id for a linked person or occasion, in place of this phone's `personId`,
+/// `withPersonId` and `occasionId`.
 const sharedRecordFields = <String, Set<String>>{
   'tasks': {
     'title',
@@ -70,6 +71,15 @@ const sharedRecordFields = <String, Set<String>>{
     'occasionArt',
     'occasionOccurrence',
     'reminderStages',
+    // Milestones, which are occasions about people. See milestones.dart.
+    'milestone',
+    'since',
+    'phrase',
+    'starter',
+    'who',
+    'withPerson',
+    'withPersonRef',
+    'tone',
   },
   'gifts': {
     'title',
@@ -113,10 +123,20 @@ const sharedRecordFields = <String, Set<String>>{
 /// Kinds whose records are shared only when marked for the household.
 const privateByDefaultKinds = {'gifts', 'renewals', 'wishes'};
 
+/// Links shared with a household as `<name>Ref`, kept on the phone as
+/// `<name>Id`, with the kind of record each points at. `<name>` itself holds
+/// the linked record's title.
+const sharedRecordRefs = {
+  'person': RecordKind.people,
+  'withPerson': RecordKind.people,
+  'occasion': RecordKind.occasions,
+};
+
 /// Fields that point at another record by its local number. A restore that
 /// renumbers records renumbers these too.
 const recordLinks = <RecordLink>[
   (field: 'personId', target: RecordKind.people),
+  (field: 'withPersonId', target: RecordKind.people),
   (field: 'occasionId', target: RecordKind.occasions),
   (field: 'recommendedById', target: RecordKind.people),
   (field: 'thankTaskId', target: RecordKind.tasks),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../app/ry_icons.dart';
+import '../../data/milestones.dart';
 
 enum OccasionArt {
   christmas(Icons.park_rounded, Color(0xff4c263c), 'christmas'),
@@ -22,7 +23,19 @@ enum OccasionArt {
   ),
   thanksgiving(Icons.eco_rounded, Color(0xff793c28), 'thanksgiving'),
   boxingDay(Icons.redeem_rounded, Color(0xff465d6d), 'boxing-day'),
-  custom(Icons.event_outlined, null);
+  custom(Icons.event_outlined, null),
+
+  // Milestones, one for each [MilestoneStarter].
+  graduated(Icons.school_outlined, Color(0xff3f5a8a), 'graduation'),
+  newJob(Icons.work_outline_rounded, Color(0xff4b5e3c), 'new-job'),
+  married(Icons.favorite_border_rounded, Color(0xff923f66), 'anniversary'),
+  together(Icons.favorite_rounded, Color(0xffa1375c), 'valentines'),
+  friends(Icons.people_outline_rounded, Color(0xff5a4a7a), 'friends'),
+  movedIn(Icons.home_outlined, Color(0xff6b4f2a), 'moved-in'),
+  pet(Icons.pets_rounded, Color(0xff5c4a32), 'pets'),
+  passedTest(Icons.directions_car_outlined, Color(0xff465d6d), 'car-insurance'),
+  remembering(Icons.local_florist_outlined, Color(0xff55606b), 'remembering'),
+  milestone(Icons.flag_outlined, Color(0xff7a4b2a), 'milestone');
 
   const OccasionArt(this.icon, this._color, [this.imageName]);
 
@@ -37,9 +50,33 @@ enum OccasionArt {
   /// The icon for this occasion in the notebook icon set.
   String get iconKey => imageName ?? 'occasion-other';
 
+  /// Whether this is a milestone's art rather than an occasion's.
+  bool get isMilestoneArt => index > custom.index;
+
+  static OccasionArt forMilestone(MilestoneStarter starter) =>
+      switch (starter) {
+        MilestoneStarter.graduated => graduated,
+        MilestoneStarter.newJob => newJob,
+        MilestoneStarter.married => married,
+        MilestoneStarter.together => together,
+        MilestoneStarter.friends => friends,
+        MilestoneStarter.movedIn => movedIn,
+        MilestoneStarter.pet => pet,
+        MilestoneStarter.passedTest => passedTest,
+        MilestoneStarter.remembering => remembering,
+        MilestoneStarter.other => milestone,
+      };
+
   static OccasionArt forRecord(Map<String, String> fields) =>
-      values.where((art) => art.name == fields['occasionArt']).firstOrNull ??
-      forTitle(fields['title'] ?? '');
+      isMilestone(fields)
+      ? forMilestone(MilestoneStarter.of(fields))
+      : values
+                .where(
+                  (art) =>
+                      !art.isMilestoneArt && art.name == fields['occasionArt'],
+                )
+                .firstOrNull ??
+            forTitle(fields['title'] ?? '');
 
   static OccasionArt forTitle(String title) {
     final name = title.trim().toLowerCase().replaceAll('’', "'");

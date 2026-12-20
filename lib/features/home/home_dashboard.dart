@@ -15,6 +15,7 @@ extension _HomeDashboard on _HomePageState {
   String _kindLabel(_Upcoming item) => switch (item.area) {
     Area.people => 'Birthday',
     Area.admin => 'Life Admin',
+    _ when item.art.isMilestoneArt => 'Milestone',
     _ => 'Occasion',
   };
 
