@@ -27,6 +27,7 @@ import '../people/people_page.dart' show PersonPage;
 import '../people/milestone_editor.dart';
 import '../people/birthday_settings_page.dart';
 import '../../log_error.dart';
+import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 
 export '../../data/occasion_calendar.dart' show dateValue;

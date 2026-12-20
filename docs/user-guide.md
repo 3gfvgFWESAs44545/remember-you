@@ -42,11 +42,11 @@ Add someone with **+ → Something else → Person** and set their birthday to s
 
 Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. People’s birthdays live in **People**. Tap **Filter** beside the gear to choose **Holidays**, **Anniversaries** or **Other**.
 
-Tap a birthday or occasion to open its page. **Tasks** and **Gifts** each fold away when you tap their heading. Gifts are grouped by who they’re for: tap one to mark it bought, or use the pencil and bin beside any gift or task to edit or delete it. Add **Notes** at the bottom for anything else to remember.
+Tap a birthday or occasion to open its page. **Tasks** and **Gifts** each fold away when you tap their heading. Gifts are grouped by who they’re for: tap one to mark it bought, or use the pencil and bin beside any gift or task to edit or delete it. On an occasion such as Christmas, everyone who has it ticked on their person page is listed, even before you’ve picked them a gift, with **Still to buy for** at the top naming who’s left. Tap **Add gift** beside someone to add one for them. Marking their gift bought, or ticking them off, also ticks off their “Arrange and buy a gift” task. Add **Notes** at the bottom for anything else to remember.
 
 Adding a gift from the + on a birthday or occasion offers the gift ideas you’ve already saved for that person (or for everyone, on an occasion) before **A new gift idea**.
 
-Once a birthday or occasion has been and gone, tap **History** at the top to see what was bought and done. Use the arrows to step back and forward a year at a time. Every preset has an **Add … starter checklist** button. It adds suggested tasks that aren’t already on your plan. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents.
+Once a birthday or occasion has been and gone, tap **History** at the top to see what was bought and done. Use the arrows to step back and forward a year at a time. While a plan has no tasks yet, presets offer an **Add … starter checklist** button that fills it with suggested tasks. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents.
 
 Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. Finishing a recurring occasion carries it forward to its next date and keeps the previous gifts in history.
 

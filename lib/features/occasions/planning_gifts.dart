@@ -257,8 +257,16 @@ extension _GiftPlanning on _PlanningPageState {
     });
   }
 
-  Future<void> _addGiftToOccasion(HouseholdRecord occasion) async {
-    final choice = await _pickIdea(await _looseIdeas());
+  /// Adds a gift to [occasion], for [recipient] when it's given, such as
+  /// someone on the occasion's list who has nothing yet.
+  Future<void> _addGiftToOccasion(
+    HouseholdRecord occasion, {
+    HouseholdRecord? recipient,
+  }) async {
+    final choice = await _pickIdea(
+      await _looseIdeas(person: recipient),
+      name: recipient?.fields['title'],
+    );
     if (!mounted) return;
     if (choice.idea case final idea?) {
       await widget.database.saveRecord(
@@ -270,7 +278,10 @@ extension _GiftPlanning on _PlanningPageState {
       return;
     }
     if (!choice.newIdea) return;
-    final gift = await _showGiftIdea(occasionLabel: occasion.fields['title']!);
+    final gift = await _showGiftIdea(
+      recipient: recipient,
+      occasionLabel: occasion.fields['title']!,
+    );
     if (gift == null || !mounted) return;
     await widget.database.transaction(() async {
       final current = (await widget.database.loadRecords(

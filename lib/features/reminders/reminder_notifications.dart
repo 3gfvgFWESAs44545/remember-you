@@ -16,6 +16,7 @@ import 'reminder_actions.dart';
 import 'reminder_messages.dart';
 import 'reminder_rules.dart';
 import '../../log_error.dart';
+import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 
 export 'reminder_messages.dart' show ReminderLink;
@@ -61,39 +62,53 @@ bool reminderPlanComplete(
   RecordKind kind,
   HouseholdRecord record,
   List<HouseholdRecord> gifts,
-  DateTime today,
-) {
-  final progress = reminderPlanProgress(kind, record, gifts, today);
+  DateTime today, {
+  List<HouseholdRecord> people = const [],
+  List<HouseholdRecord> tasks = const [],
+}) {
+  final progress = reminderPlanProgress(
+    kind,
+    record,
+    gifts,
+    today,
+    people: people,
+    tasks: tasks,
+  );
   return progress.total > 0 && progress.left == 0;
 }
 
+/// [people] and [tasks] add everyone you buy for at an occasion who has no
+/// gift saved yet, as an occasion's plan shows them.
 OccasionProgress reminderPlanProgress(
   RecordKind kind,
   HouseholdRecord record,
   List<HouseholdRecord> gifts,
-  DateTime today,
-) {
+  DateTime today, {
+  List<HouseholdRecord> people = const [],
+  List<HouseholdRecord> tasks = const [],
+}) {
+  if (kind == RecordKind.occasions) {
+    return occasionPlanProgress(
+      record,
+      people: people,
+      gifts: gifts,
+      tasks: tasks,
+    );
+  }
   final birthday = kind == RecordKind.people
       ? birthdayPlanDate(record, today)
       : null;
-  final tasks = switch (kind) {
-    RecordKind.people when birthday != null => readBirthdayTasks(
-      record,
-      birthday.year,
-    ),
-    RecordKind.occasions => readOccasionTasks(record.fields['tasks']),
-    _ => const <OccasionTask>[],
-  };
+  final checklist = kind == RecordKind.people && birthday != null
+      ? readBirthdayTasks(record, birthday.year)
+      : const <OccasionTask>[];
   final planGifts = gifts.where(
-    (gift) => switch (kind) {
-      RecordKind.people when birthday != null =>
+    (gift) =>
+        kind == RecordKind.people &&
+        birthday != null &&
         plannedBirthdayGiftYear(gift, record.id) == birthday.year,
-      RecordKind.occasions => isCurrentOccasionGift(gift, record),
-      _ => false,
-    },
   );
   return occasionProgress(
-    tasks,
+    checklist,
     gifts: planGifts.length,
     bought: planGifts.where((gift) => !isGiftOutstanding(gift)).length,
   );
@@ -358,6 +373,8 @@ class ReminderNotifications {
         logError(error, stack);
       }
       final gifts = await source.loadRecords(RecordKind.gifts);
+      final people = await source.loadRecords(RecordKind.people);
+      final tasks = await source.loadRecords(RecordKind.tasks);
       for (final kind in [
         RecordKind.people,
         RecordKind.occasions,
@@ -367,7 +384,14 @@ class ReminderNotifications {
           final fields = record.fields;
           final milestone = kind == RecordKind.occasions && isMilestone(fields);
           final gentle = milestone && milestoneGentle(fields);
-          final progress = reminderPlanProgress(kind, record, gifts, now);
+          final progress = reminderPlanProgress(
+            kind,
+            record,
+            gifts,
+            now,
+            people: people,
+            tasks: tasks,
+          );
           final due = kind == RecordKind.people
               ? birthdayPlanDate(record, now)
               : milestone
@@ -464,7 +488,6 @@ class ReminderNotifications {
           }
         }
       }
-      final tasks = await source.loadRecords(RecordKind.tasks);
       final taskSettings = source.isHousehold
           ? await source.readSettings()
           : const <String, String>{};

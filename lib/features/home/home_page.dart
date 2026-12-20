@@ -43,6 +43,7 @@ import '../shopping/shopping_settings_page.dart';
 import '../settings/sync_settings_page.dart';
 import '../shopping/shopping_page.dart';
 import '../../log_error.dart';
+import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 
 part 'home_navigation.dart';
@@ -357,6 +358,7 @@ class _HomePageState extends State<HomePage> {
       widget.database.loadRecords(RecordKind.renewals),
       widget.database.loadRecords(RecordKind.people),
       widget.database.loadRecords(RecordKind.gifts),
+      widget.database.loadRecords(RecordKind.tasks),
     ]);
     final upcoming = <_Upcoming>[];
     final today = DateUtils.dateOnly(DateTime.now());
@@ -412,11 +414,6 @@ class _HomePageState extends State<HomePage> {
           continue;
         }
         if (index == 1 && !showLifeAdmin) continue;
-        final gifts = index == 0
-            ? records[3]
-                  .where((gift) => isCurrentOccasionGift(gift, record))
-                  .toList()
-            : const <HouseholdRecord>[];
         upcoming.add((
           area: index == 0 ? Area.occasions : Area.admin,
           recordId: record.id,
@@ -426,12 +423,11 @@ class _HomePageState extends State<HomePage> {
           due: due,
           art: OccasionArt.forRecord(fields),
           progress: index == 0
-              ? occasionProgress(
-                  readOccasionTasks(fields['tasks']),
-                  gifts: gifts.length,
-                  bought: gifts
-                      .where((gift) => !isGiftOutstanding(gift))
-                      .length,
+              ? occasionPlanProgress(
+                  record,
+                  people: records[2],
+                  gifts: records[3],
+                  tasks: records[4],
                 )
               : null,
           nextStep: index == 1

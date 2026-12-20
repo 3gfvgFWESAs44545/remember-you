@@ -8,10 +8,11 @@ extension _OccasionPlanning on _PlanningPageState {
     } catch (error, stack) {
       logError(error, stack);
     }
-    final [occasions, people, gifts] = await Future.wait([
+    final [occasions, people, gifts, tasks] = await Future.wait([
       widget.database.loadRecords(RecordKind.occasions),
       widget.database.loadRecords(RecordKind.people),
       widget.database.loadRecords(RecordKind.gifts),
+      widget.database.loadRecords(RecordKind.tasks),
     ]);
     final giftsByOccasion = <int, List<HouseholdRecord>>{};
     final giftsByPerson = <int, List<HouseholdRecord>>{};
@@ -43,11 +44,11 @@ extension _OccasionPlanning on _PlanningPageState {
           record: record,
           date: DateTime.tryParse(record.fields['date'] ?? ''),
           art: OccasionArt.forRecord(record.fields),
-          progress: progressFor(
-            readOccasionTasks(record.fields['tasks']),
-            (giftsByOccasion[record.id] ?? const []).where(
-              (gift) => isCurrentOccasionGift(gift, record),
-            ),
+          progress: occasionPlanProgress(
+            record,
+            people: people,
+            gifts: giftsByOccasion[record.id] ?? const [],
+            tasks: tasks,
           ),
           personBirthday: false,
         ),
@@ -191,6 +192,8 @@ extension _OccasionPlanning on _PlanningPageState {
     onComplete: _complete,
     onDelete: _delete,
     onAddGift: (occasion, _) => _addGiftToOccasion(occasion),
+    onAddGiftFor: (occasion, person) =>
+        _addGiftToOccasion(occasion, recipient: person),
     onEditGift: _editGift,
   );
 

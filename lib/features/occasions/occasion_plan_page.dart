@@ -10,8 +10,10 @@ import '../../data/app_database.dart';
 import 'occasion_art.dart';
 import 'occasion_history_page.dart';
 import 'occasion_starter_checklists.dart';
+import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 import '../../data/milestones.dart';
+import '../../data/task_repeat.dart';
 
 class OccasionPlanPage extends StatefulWidget {
   const OccasionPlanPage({
@@ -22,6 +24,7 @@ class OccasionPlanPage extends StatefulWidget {
     required this.onComplete,
     required this.onDelete,
     required this.onAddGift,
+    this.onAddGiftFor,
     this.onEditGift,
     this.onRecordsChanged,
   }) : recordId = occasionId,
@@ -37,6 +40,7 @@ class OccasionPlanPage extends StatefulWidget {
     this.onEditGift,
     this.onRecordsChanged,
   }) : recordId = personId,
+       onAddGiftFor = null,
        onEdit = null,
        onComplete = null,
        onDelete = null,
@@ -50,6 +54,10 @@ class OccasionPlanPage extends StatefulWidget {
   final Future<void> Function(HouseholdRecord)? onDelete;
   final Future<void> Function(HouseholdRecord)? onOpenPerson;
   final Future<void> Function(HouseholdRecord, DateTime?) onAddGift;
+
+  /// Adds a gift at this occasion for someone on its list.
+  final Future<void> Function(HouseholdRecord occasion, HouseholdRecord person)?
+  onAddGiftFor;
 
   /// Opens a gift's editor. The plan page deletes gifts itself.
   final Future<void> Function(HouseholdRecord gift)? onEditGift;
@@ -83,13 +91,30 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
     super.dispose();
   }
 
-  Future<({HouseholdRecord? record, List<HouseholdRecord> gifts})>
+  Future<
+    ({
+      HouseholdRecord? record,
+      List<HouseholdRecord> gifts,
+      List<HouseholdRecord> people,
+      List<HouseholdRecord> tasks,
+    })
+  >
   _load() async {
     final records = await widget.database.loadRecords(
       widget.isBirthday ? RecordKind.people : RecordKind.occasions,
     );
     final gifts = await widget.database.loadRecords(RecordKind.gifts);
+    // Who you buy for at an occasion comes from People, and their automatic
+    // gift tasks from Tasks.
+    final people = widget.isBirthday
+        ? const <HouseholdRecord>[]
+        : await widget.database.loadRecords(RecordKind.people);
+    final tasks = widget.isBirthday
+        ? const <HouseholdRecord>[]
+        : await widget.database.loadRecords(RecordKind.tasks);
     return (
+      people: people,
+      tasks: tasks,
       record: records
           .where((record) => record.id == widget.recordId)
           .firstOrNull,
@@ -241,7 +266,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
     );
   }
 
-  Widget _gift(HouseholdRecord gift) {
+  Widget _gift(HouseholdRecord gift, {GiftPerson? forPerson}) {
     final fields = gift.fields;
     final outstanding = isGiftOutstanding(gift);
     final given = fields['status'] == 'Given';
@@ -267,14 +292,26 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       value: !outstanding,
       onChanged: _saving || given
           ? null
-          : (_) => _change(
-              () => widget.database.saveRecord(
+          : (_) => _change(() async {
+              await widget.database.saveRecord(
                 RecordKind.gifts,
                 {...fields, 'status': outstanding ? 'Bought' : 'To buy'},
                 id: gift.id,
                 expected: fields,
-              ),
-            ),
+              );
+              // Buying their gift ticks off the "Arrange and buy a gift"
+              // task in Tasks too, so its reminders stop.
+              final task = forPerson?.task;
+              if (task == null) return;
+              final otherBought = forPerson!.gifts.any(
+                (other) => other.id != gift.id && !isGiftOutstanding(other),
+              );
+              if (outstanding && !forPerson.taskDone) {
+                await _setGiftTaskDone(task, true);
+              } else if (!outstanding && forPerson.taskDone && !otherBought) {
+                await _setGiftTaskDone(task, false);
+              }
+            }),
       secondary: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -291,6 +328,63 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _setGiftTaskDone(HouseholdRecord task, bool done) => done
+      ? completeTask(widget.database, task, repeatFromDone: false)
+      : widget.database.saveRecord(
+          RecordKind.tasks,
+          {...task.fields, 'complete': 'no', 'completedAt': ''},
+          id: task.id,
+          expected: task.fields,
+        );
+
+  /// Someone on the occasion's list with no gift saved yet.
+  Widget _noGiftYet(HouseholdRecord occasion, GiftPerson entry) {
+    final name = entry.person.fields['title']!;
+    final task = entry.task;
+    final done = entry.taskDone;
+    final addGift = widget.onAddGiftFor;
+    final add = addGift == null
+        ? null
+        : TextButton.icon(
+            onPressed: _saving
+                ? null
+                : () => _change(() => addGift(occasion, entry.person)),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Add gift'),
+          );
+    final title = Text(
+      done ? 'Sorted' : 'Still to buy',
+      style: TextStyle(
+        decoration: done ? TextDecoration.lineThrough : null,
+        color: done ? inkFor(const Color(0xff536158)) : ink,
+      ),
+    );
+    final subtitle = Text(
+      done ? 'Gift task ticked off' : 'No gift picked for $name yet',
+    );
+    if (task == null) {
+      return ListTile(
+        key: ValueKey('no-gift-${entry.person.id}'),
+        leading: Icon(Icons.card_giftcard_outlined, color: muted),
+        title: title,
+        subtitle: subtitle,
+        trailing: add,
+      );
+    }
+    return CheckboxListTile(
+      key: ValueKey('no-gift-${entry.person.id}'),
+      controlAffinity: ListTileControlAffinity.leading,
+      title: title,
+      subtitle: subtitle,
+      value: done,
+      onChanged: _saving
+          ? null
+          : (checked) =>
+                _change(() => _setGiftTaskDone(task, checked ?? false)),
+      secondary: add,
     );
   }
 
@@ -470,10 +564,31 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
             ..sort((a, b) => giftYear(b).compareTo(giftYear(a)));
       final gifts = currentGifts.where(isGiftOutstanding).toList();
       final doneGifts = currentGifts.where((gift) => !isGiftOutstanding(gift));
+      // Everyone with this occasion ticked on their person page, even
+      // before a gift is picked for them.
+      final giftPeople = birthday == null && showGifts
+          ? occasionGiftPeople(
+              record,
+              people: plan.people,
+              gifts: currentGifts,
+              tasks: plan.tasks,
+            )
+          : const <GiftPerson>[];
+      final listedIds = {for (final entry in giftPeople) '${entry.person.id}'};
+      final otherGifts = [
+        ...gifts,
+        ...doneGifts,
+      ].where((gift) => !listedIds.contains(gift.fields['personId'])).toList();
+      final emptyPeople = giftPeople.where((entry) => entry.gifts.isEmpty);
+      final stillToBuyFor = giftPeople
+          .where((entry) => entry.stillToBuyFor)
+          .length;
       final progress = occasionProgress(
         tasks,
-        gifts: currentGifts.length,
-        bought: doneGifts.length,
+        gifts: currentGifts.length + emptyPeople.length,
+        bought:
+            doneGifts.length +
+            emptyPeople.where((entry) => entry.taskDone).length,
       );
       final left = progress.left;
       final total = progress.total;
@@ -490,14 +605,6 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       );
       final notesKey = birthday == null ? 'notes' : 'birthdayNotes';
       final notes = record.fields[notesKey] ?? '';
-      final taskTitles = {
-        for (final task in tasks) task.title.trim().toLowerCase(),
-      };
-      final missingStarterTasks = [
-        for (final title in starter?.tasks ?? const <String>[])
-          if (!taskTitles.contains(title.toLowerCase()))
-            (title: title, done: false),
-      ];
       return Scaffold(
         appBar: AppBar(
           title: Text(pageTitle),
@@ -625,14 +732,18 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                         ],
                       ),
                     ),
-                  if (starter != null && missingStarterTasks.isNotEmpty)
+                  // The starter checklist is for starting a plan from
+                  // scratch, so it's only offered while there are no tasks.
+                  if (starter != null && tasks.isEmpty)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: OutlinedButton.icon(
                         onPressed: _saving
                             ? null
-                            : () =>
-                                  saveTasks([...tasks, ...missingStarterTasks]),
+                            : () => saveTasks([
+                                for (final title in starter.tasks)
+                                  (title: title, done: false),
+                              ]),
                         icon: const Icon(Icons.checklist_rounded, size: 18),
                         label: Text('Add ${starter.label} starter checklist'),
                       ),
@@ -642,27 +753,70 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                   const SizedBox(height: 18),
                   _SectionHeader(
                     title: 'Gifts',
-                    summary: currentGifts.isEmpty
+                    summary: currentGifts.isEmpty && giftPeople.isEmpty
                         ? 'None yet'
-                        : '${doneGifts.length} of ${currentGifts.length} bought',
+                        : [
+                            if (currentGifts.isNotEmpty)
+                              '${doneGifts.length} of ${currentGifts.length} bought',
+                            if (stillToBuyFor > 0) '$stillToBuyFor to buy for',
+                          ].join(' · '),
                     open: _giftsOpen,
                     onToggle: () => setState(() => _giftsOpen = !_giftsOpen),
                   ),
                   if (_giftsOpen) ...[
-                    if (currentGifts.isEmpty)
+                    if (currentGifts.isEmpty && giftPeople.isEmpty)
                       Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
                         child: Text(
                           'Tap + to add a gift idea.',
                           style: TextStyle(color: muted),
                         ),
-                      )
-                    else
+                      ),
+                    if (stillToBuyFor > 0)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                        child: Text(
+                          'Still to buy for: ${[for (final entry in giftPeople)
+                            if (entry.stillToBuyFor) entry.person.fields['title']!].join(', ')}',
+                          style: TextStyle(color: muted),
+                        ),
+                      ),
+                    // Whoever is still to buy for comes first.
+                    for (final entry in [
+                      ...giftPeople.where((entry) => entry.stillToBuyFor),
+                      ...giftPeople.where((entry) => !entry.stillToBuyFor),
+                    ]) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                        child: Text(
+                          entry.person.fields['title']!,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                      Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            if (entry.gifts.isEmpty)
+                              _noGiftYet(record, entry)
+                            else
+                              for (final gift in [
+                                ...entry.gifts.where(isGiftOutstanding),
+                                ...entry.gifts.where(
+                                  (gift) => !isGiftOutstanding(gift),
+                                ),
+                              ])
+                                _gift(gift, forPerson: entry),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (otherGifts.isNotEmpty)
                       for (final MapEntry(key: person, value: personGifts)
-                          in giftsByPerson([
-                            ...gifts,
-                            ...doneGifts,
-                          ]).entries) ...[
+                          in giftsByPerson(otherGifts).entries) ...[
                         Padding(
                           padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
                           child: Text(

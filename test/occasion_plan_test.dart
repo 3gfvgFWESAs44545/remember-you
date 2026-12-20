@@ -517,41 +517,44 @@ void main() {
     },
   );
 
-  testWidgets('a renamed Halloween preset adds only missing starter tasks', (
+  testWidgets('the starter checklist is only offered with no tasks', (
     tester,
   ) async {
     final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
-    const existingTasks = [
-      (title: 'get sweets for trick-or-treaters', done: true),
-      (title: 'Ask neighbours about the street party', done: false),
-    ];
-    const title = 'Our spooky party';
     await tester.runAsync(() async {
       await database.initialize();
       await database.saveRecord(RecordKind.occasions, {
-        'title': title,
+        'title': 'Our spooky party',
         'occasionArt': 'halloween',
         'date': dateValue(DateTime.now()),
         'recurrence': 'Yearly',
-        'tasks': writeOccasionTasks(existingTasks),
+        'tasks': writeOccasionTasks(const [
+          (title: 'Ask neighbours about the street party', done: false),
+        ]),
+      });
+      await database.saveRecord(RecordKind.occasions, {
+        'title': 'Pumpkin night',
+        'occasionArt': 'halloween',
+        'date': dateValue(DateTime.now()),
+        'recurrence': 'Yearly',
       });
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(title));
+    await tester.tap(find.text('Our spooky party'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('starter checklist'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pumpkin night'));
     await tester.pumpAndSettle();
     final starter = find.text('Add Halloween starter checklist');
     await tester.tap(starter);
     await tester.pumpAndSettle();
-
     expect(starter, findsNothing);
-    expect(find.text('5 things left to do'), findsOneWidget);
     expect(find.text('Get a pumpkin for carving'), findsOneWidget);
-    final plan = (await database.loadRecords(RecordKind.occasions)).single;
-    final tasks = readOccasionTasks(plan.fields['tasks']);
-    expect(tasks, hasLength(6));
-    expect(tasks.take(2), existingTasks);
   });
 
   testWidgets('a person’s birthday starter applies to the upcoming birthday', (
