@@ -51,9 +51,7 @@ void main() {
     },
   );
 
-  testWidgets('Add gift idea on the Next up card adds to that plan', (
-    tester,
-  ) async {
+  testWidgets('tapping the Next up card opens that plan', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 1000);
     addTearDown(tester.view.reset);
@@ -70,11 +68,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
     expect(find.text('NEXT UP · IN 5 DAYS'), findsOneWidget);
-    expect(find.text('Open Emma’s page'), findsOneWidget);
-    await tester.tap(find.text('Add gift idea'));
+    // No buttons: the card itself is the way in.
+    expect(find.text('Add gift idea'), findsNothing);
+    expect(find.text('Open Emma’s page'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('home-next-up')));
     await tester.pumpAndSettle();
-    // The gift flow opens over Emma's birthday plan.
-    expect(find.text('Birthday plan', skipOffstage: false), findsOneWidget);
-    expect(find.text('Private surprise'), findsOneWidget);
+    expect(find.text('Birthday plan'), findsOneWidget);
   });
 }

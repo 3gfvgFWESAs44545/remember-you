@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remember_you/app/design.dart';
 import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 import 'package:remember_you/data/occasion_plans.dart';
 
@@ -139,6 +140,24 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('../build/occasion-gifts/christmas.png'),
+    );
+  });
+
+  testWidgets('home next up', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.addDummyData();
+    });
+    await tester.pumpWidget(_app(HomePage(database: database)));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../build/occasion-gifts/home.png'),
     );
   });
 }

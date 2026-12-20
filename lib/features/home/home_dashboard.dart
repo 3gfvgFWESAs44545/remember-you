@@ -37,16 +37,6 @@ extension _HomeDashboard on _HomePageState {
       ? LifeAdminArtwork(title: item.title, size: size)
       : OccasionArtwork(art: item.art, size: size);
 
-  /// Adds a gift idea straight onto a birthday or occasion plan.
-  Future<void> _addGiftTo(_Upcoming item) async {
-    unawaited(_open(item.area, recordId: item.recordId));
-    // Let the plan open and offer its own gift button.
-    await WidgetsBinding.instance.endOfFrame;
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-    await QuickAdd.current?.onGift?.call();
-  }
-
   /// The big card at the top: the next thing to plan for.
   Widget _nextUpCard(_Upcoming item) {
     final days = _daysUntil(item.due);
@@ -64,12 +54,6 @@ extension _HomeDashboard on _HomePageState {
     final progress = item.progress;
     final ticked = _tickedOff(progress);
     final gifts = _giftStatus(progress);
-    final name = item.area == Area.people
-        ? item.title
-              .replaceFirst(RegExp(r"( turns \d+|'s birthday)$"), '')
-              .split(' ')
-              .first
-        : null;
     final open = _syncing
         ? null
         : () => _open(item.area, recordId: item.recordId);
@@ -127,6 +111,8 @@ extension _HomeDashboard on _HomePageState {
                         ],
                       ),
                     ),
+                    // The whole card opens the plan; the chevron says so.
+                    Icon(Icons.chevron_right_rounded, color: muted),
                   ],
                 ),
                 if (item.area == Area.admin && item.nextStep != null) ...[
@@ -157,52 +143,6 @@ extension _HomeDashboard on _HomePageState {
                     backgroundColor: track,
                   ),
                 ],
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 6,
-                      child: FilledButton(
-                        onPressed: open,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: FittedBox(
-                          child: Text(
-                            name != null
-                                ? 'Open $name’s page'
-                                : item.area == Area.admin
-                                ? 'What to do now'
-                                : 'Open plan',
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (item.area != Area.admin) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 5,
-                        child: OutlinedButton(
-                          onPressed: _syncing ? null : () => _addGiftTo(item),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(50),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            foregroundColor: ink,
-                            side: BorderSide(color: rule, width: 1.5),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: const FittedBox(child: Text('Add gift idea')),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
               ],
             ),
           ),
