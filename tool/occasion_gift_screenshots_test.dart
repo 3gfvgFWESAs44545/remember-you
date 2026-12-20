@@ -9,7 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remember_you/app/design.dart';
 import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/data/extra_tools.dart';
 import 'package:remember_you/features/home/home_page.dart';
+import 'package:remember_you/features/lists/optional_list_page.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 import 'package:remember_you/data/occasion_plans.dart';
 
@@ -158,6 +160,62 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('../build/occasion-gifts/home.png'),
+    );
+  });
+
+  testWidgets('tasks', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2280);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.saveRecord(RecordKind.occasions, {
+        'title': 'Christmas',
+        'date': '2026-12-25',
+        'recurrence': 'Yearly',
+      });
+      await database.saveRecord(RecordKind.tasks, {
+        'title': 'Thank Luke for recommending Book 1',
+        'date': '2026-12-19',
+      });
+      for (final (id, name) in [
+        (1, 'Martin'),
+        (2, 'Linda'),
+        (3, 'Paul'),
+        (4, 'Jason'),
+        (5, 'Max'),
+      ]) {
+        await database.saveRecord(RecordKind.tasks, {
+          'title': 'Arrange and buy a Christmas gift for $name',
+          'personId': '$id',
+          'person': name,
+          'occasion': 'Christmas',
+          'autoGift': '$id:christmas:2026-12-25',
+          'date': '2026-12-20',
+          if (name == 'Max') 'complete': 'yes',
+        });
+      }
+      await database.saveRecord(RecordKind.tasks, {
+        'title': 'Book the car in for its MOT',
+        'date': '2027-01-08',
+        'repeat': 'yearly',
+      });
+    });
+    await tester.pumpWidget(
+      _app(
+        OptionalListPage(
+          database: database,
+          list: AppList.tasks,
+          onChanged: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('../build/occasion-gifts/tasks.png'),
     );
   });
 }

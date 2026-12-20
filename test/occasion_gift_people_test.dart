@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/occasion_gift_people.dart';
+import 'package:remember_you/data/extra_tools.dart';
+import 'package:remember_you/features/lists/optional_list_page.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 
 HouseholdRecord _record(int id, Map<String, String> fields) =>
@@ -195,4 +197,61 @@ void main() {
       expect(find.text('1 of 2 bought · 1 to buy for'), findsOneWidget);
     },
   );
+
+  testWidgets('Tasks shows one row per occasion for its gift tasks', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 1400);
+    addTearDown(tester.view.reset);
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    const date = '2026-12-25';
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.saveRecord(RecordKind.occasions, {
+        'title': 'Christmas',
+        'date': date,
+        'recurrence': 'Yearly',
+      });
+      for (final (id, name) in [(1, 'Martin'), (2, 'Linda'), (3, 'Max')]) {
+        await database.saveRecord(RecordKind.tasks, {
+          'title': 'Arrange and buy a Christmas gift for $name',
+          'personId': '$id',
+          'person': name,
+          'occasion': 'Christmas',
+          'autoGift': '$id:christmas:$date',
+          'date': '2026-12-20',
+          'assignedTo': 'me',
+          if (name == 'Max') 'complete': 'yes',
+        });
+      }
+      await database.saveRecord(RecordKind.tasks, {
+        'title': 'Thank Luke for the book',
+        'date': '2026-12-19',
+        'assignedTo': 'sam',
+      });
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OptionalListPage(
+          database: database,
+          list: AppList.tasks,
+          onChanged: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Arrange and buy'), findsNothing);
+    expect(find.text('Christmas gifts'), findsOneWidget);
+    expect(find.textContaining('2 still to buy · Due'), findsOneWidget);
+    // Other tasks fit on one short line.
+    expect(find.textContaining('· @sam'), findsOneWidget);
+    expect(find.textContaining('Assigned to'), findsNothing);
+
+    await tester.tap(find.text('Christmas gifts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Occasion plan'), findsOneWidget);
+    expect(find.text('Christmas'), findsWidgets);
+  });
 }

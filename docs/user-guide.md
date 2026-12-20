@@ -24,7 +24,7 @@ Open the **People** tab, or choose **+ → Something else → Person**. On Peopl
 2. **When do you buy them presents?** Tick their birthday, Christmas, Valentine’s Day, Mother’s Day or Father’s Day.
 3. **Keep in touch?** Turn it on to get a nudge when it’s been a while. Choose how often (every week, 2 weeks, month or 3 months) and what counts: seeing them, calls, messages or video. You can also say when you last caught up.
 
-Every year, 4 weeks before each ticked occasion, a task appears: “Arrange and buy a Christmas gift for Emma”, due 5 days before. Delete one and it won’t come back that year. Change the timing, who it’s assigned to, and which occasions are ticked for new people in the **People** gear. The gear also has **Birthday reminders and ages**.
+Every year, 4 weeks before each ticked occasion, a task appears: “Arrange and buy a Christmas gift for Emma”, due 5 days before. In **Tasks** these show as one row per occasion, such as **Christmas gifts · 4 still to buy**, which opens the occasion’s plan. Delete one and it won’t come back that year. Change the timing, who it’s assigned to, and which occasions are ticked for new people in the **People** gear. The gear also has **Birthday reminders and ages**.
 
 People are listed by whose birthday is next, grouped by Family, Friends and so on, with **All**, **Family**, **Friends**, **Keep in touch** and **Gifts due** filters. Tap someone to see how old they’re turning, the occasions you buy for, and their **Gifts** and **Tasks**. Tap their birthday card to open the full **Birthday plan**. The **+** on their page asks gift or task, already set up for them. Use the pencil to edit them, or the menu to delete them.
 

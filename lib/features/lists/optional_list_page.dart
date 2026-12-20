@@ -7,9 +7,11 @@ import 'package:flutter/services.dart';
 import '../../app/design.dart';
 import '../../app/list_filter_button.dart';
 import '../../data/extra_tools.dart';
-import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
+import '../../data/occasion_gift_people.dart';
 import '../../data/task_repeat.dart';
+import '../occasions/occasion_art.dart';
+import '../occasions/planning_page.dart';
 import 'wish_settings_page.dart';
 import 'task_editor_page.dart';
 import 'task_settings_page.dart';
@@ -17,6 +19,9 @@ import '../../log_error.dart';
 
 typedef _ListData = ({
   List<HouseholdRecord> records,
+
+  /// Occasions, to open the one an automatic gift task belongs to.
+  List<HouseholdRecord> occasions,
   List<String> members,
   String login,
   TaskPreferences? tasks,
@@ -53,6 +58,9 @@ class _OptionalListPageState extends State<OptionalListPage> {
   bool _saving = false;
   bool _filtered = false;
   _TaskFilter _taskFilter = _TaskFilter.all;
+
+  /// Gift groups opened in place, for an occasion with no plan to open.
+  final _openGroups = <String>{};
   final _highlightKey = GlobalKey();
   late int? _highlighted = widget.highlightRecordId;
   Timer? _highlightTimer;
@@ -133,6 +141,9 @@ class _OptionalListPageState extends State<OptionalListPage> {
     }
     return (
       records: await db.loadRecords(_kind),
+      occasions: widget.list == AppList.tasks
+          ? await db.loadRecords(RecordKind.occasions)
+          : const <HouseholdRecord>[],
       members: members,
       login: login,
       tasks: widget.list == AppList.tasks
@@ -292,16 +303,22 @@ class _OptionalListPageState extends State<OptionalListPage> {
     final wish = widget.list == AppList.wishes;
     final mine = !wish || _mine(record, data);
     final repeat = task ? TaskRepeat.parse(fields['repeat']) : null;
-    final lines = [
+    final assignee = fields['assignedTo'] ?? '';
+    // One short line for a task: repeat, due date, who it's for, and who
+    // it's assigned to when that isn't you.
+    final taskLine = [
       if (repeat != null) '↻ ${repeat.label}',
       if (task && DateTime.tryParse(fields['date'] ?? '') != null)
         'Due ${_date(fields['date']!)}',
-      if (task && (fields['assignedTo'] ?? '').isNotEmpty)
-        'Assigned to @${fields['assignedTo']}',
       if (task && (fields['person'] ?? '').isNotEmpty)
-        (fields['autoGift'] ?? '').isNotEmpty
-            ? 'Added for ${fields['person']}’s ${fields['occasion'] ?? 'occasion'} · Auto'
-            : 'For ${fields['person']}',
+        'For ${fields['person']}',
+      if (task &&
+          assignee.isNotEmpty &&
+          assignee.toLowerCase() != data.login.toLowerCase())
+        '@$assignee',
+    ].join(' · ');
+    final lines = [
+      if (taskLine.isNotEmpty) taskLine,
       if (wish)
         mine
             ? (fields['visibility'] == 'Household'
@@ -388,6 +405,140 @@ class _OptionalListPageState extends State<OptionalListPage> {
     );
   }
 
+  /// One row for all of an occasion's automatic gift tasks, such as
+  /// "Christmas gifts · 4 still to buy". It opens the occasion's plan, where
+  /// the people still to buy for are listed.
+  Widget _giftGroup(_GiftGroup group, _ListData data) {
+    final open = group.tasks
+        .where((task) => task.fields['complete'] != 'yes')
+        .toList();
+    final first = group.tasks.first.fields;
+    final birthday = group.occasionKey == 'birthday';
+    final label = birthday
+        ? '${first['person'] ?? 'Someone'}’s birthday gift'
+        : '${first['occasion'] ?? 'Occasion'} gifts';
+    final dueDates = [
+      for (final task in open)
+        if (DateTime.tryParse(task.fields['date'] ?? '') != null)
+          task.fields['date']!,
+    ]..sort();
+    final summary = [
+      if (open.isEmpty)
+        'All sorted'
+      else if (birthday)
+        'Still to buy'
+      else
+        '${open.length} still to buy',
+      if (dueDates.isNotEmpty) 'Due ${_date(dueDates.first)}',
+    ].join(' · ');
+    final target = _giftGroupTarget(group, data);
+    final expanded = _openGroups.contains(group.key);
+    final highlighted = group.tasks.any((task) => task.id == _highlighted);
+    final art = birthday
+        ? OccasionArt.birthday
+        : OccasionArt.forTitle(first['occasion'] ?? '');
+    return Card(
+      key: highlighted ? _highlightKey : ValueKey('gift-group-${group.key}'),
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      shape: highlighted
+          ? RoundedRectangleBorder(
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.primary,
+                width: 2.5,
+              ),
+              borderRadius: cardRadius,
+            )
+          : null,
+      child: Column(
+        children: [
+          ListTile(
+            key: ValueKey('gift-group-tile-${group.key}'),
+            leading: OccasionArtwork(art: art, size: 40),
+            title: Text(
+              label,
+              style: open.isEmpty
+                  ? TextStyle(
+                      color: muted,
+                      decoration: TextDecoration.lineThrough,
+                    )
+                  : null,
+            ),
+            subtitle: Text(summary),
+            trailing: Icon(
+              target != null
+                  ? Icons.chevron_right_rounded
+                  : expanded
+                  ? Icons.expand_less_rounded
+                  : Icons.expand_more_rounded,
+            ),
+            onTap: _saving
+                ? null
+                : target != null
+                ? () => _openGiftPlan(target)
+                : () => setState(
+                    () => expanded
+                        ? _openGroups.remove(group.key)
+                        : _openGroups.add(group.key),
+                  ),
+          ),
+          if (expanded && target == null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+              child: Column(
+                children: [for (final task in group.tasks) _item(task, data)],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The plan a gift group opens: the birthday, or the occasion in
+  /// Occasions with this date. Null when there's no such occasion saved.
+  ({int? occasionId, int? birthdayId})? _giftGroupTarget(
+    _GiftGroup group,
+    _ListData data,
+  ) {
+    if (group.occasionKey == 'birthday') {
+      final id = int.tryParse(group.tasks.first.fields['personId'] ?? '');
+      return id == null ? null : (occasionId: null, birthdayId: id);
+    }
+    final matches = data.occasions
+        .where((occasion) => giftOccasionKey(occasion) == group.occasionKey)
+        .toList();
+    final occasion =
+        matches
+            .where((occasion) => occasion.fields['date'] == group.date)
+            .firstOrNull ??
+        matches.where((o) => o.fields['complete'] != 'yes').firstOrNull;
+    return occasion == null
+        ? null
+        : (occasionId: occasion.id, birthdayId: null);
+  }
+
+  Future<void> _openGiftPlan(
+    ({int? occasionId, int? birthdayId}) target,
+  ) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PlanningPage(
+          database: widget.database,
+          kind: target.birthdayId == null
+              ? RecordKind.occasions
+              : RecordKind.people,
+          title: 'Occasions',
+          icon: Icons.event_outlined,
+          tint: paper,
+          openOccasionId: target.occasionId,
+          openBirthdayId: target.birthdayId,
+          onRecordsChanged: widget.onChanged,
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
   Widget _section(String label) => Padding(
     padding: const EdgeInsets.only(top: 8, bottom: 8),
     child: Text(label, style: pageHeading.copyWith(fontSize: 22)),
@@ -460,6 +611,37 @@ class _OptionalListPageState extends State<OptionalListPage> {
         ? records.where((item) => !_mine(item, data)).toList()
         : <HouseholdRecord>[];
     final showFilter = filterLabel != null && data.records.isNotEmpty;
+    // Automatic gift tasks show as one row per occasion, where the first of
+    // them would be. A group counts as ticked off once every task in it is.
+    final groups = <String, _GiftGroup>{};
+    for (final record in records) {
+      if (_GiftGroup.keyOf(record) case final key?) {
+        (groups[key] ??= _GiftGroup.from(record)).tasks.add(record);
+      }
+    }
+    bool groupDone(_GiftGroup group) =>
+        group.tasks.every((task) => task.fields['complete'] == 'yes');
+    List<({HouseholdRecord? record, _GiftGroup? group})> entries(
+      Iterable<HouseholdRecord> items, {
+      required bool done,
+    }) {
+      final shown = <String>{};
+      return [
+        for (final record in items)
+          if (_GiftGroup.keyOf(record) case final key?)
+            if ((keepDone || groupDone(groups[key]!) == done) && shown.add(key))
+              (record: null, group: groups[key])
+            else
+              ...[]
+          else
+            (record: record, group: null),
+      ];
+    }
+
+    final activeEntries = task
+        ? entries(mine, done: false)
+        : [for (final record in mine) (record: record, group: null)];
+    final finishedEntries = entries(finished, done: true);
     return ListView(
       // Lay out every card so a reminder's item can be scrolled into view.
       scrollCacheExtent: widget.highlightRecordId == null
@@ -535,10 +717,16 @@ class _OptionalListPageState extends State<OptionalListPage> {
             records.isEmpty)
           const Text('No items match this filter.'),
         if (wish && mine.isNotEmpty && shared.isNotEmpty) _section('My ideas'),
-        for (final record in mine) _item(record, data),
-        if (finished.isNotEmpty) ...[
+        for (final entry in activeEntries)
+          entry.group == null
+              ? _item(entry.record!, data)
+              : _giftGroup(entry.group!, data),
+        if (finishedEntries.isNotEmpty) ...[
           _section('Ticked off'),
-          for (final record in finished) _item(record, data),
+          for (final entry in finishedEntries)
+            entry.group == null
+                ? _item(entry.record!, data)
+                : _giftGroup(entry.group!, data),
         ],
         if (shared.isNotEmpty) ...[
           _section('From your household'),
@@ -678,4 +866,32 @@ class _WishEditorState extends State<_WishEditor> {
       FilledButton(onPressed: _submit, child: const Text('Save')),
     ],
   );
+}
+
+/// An occasion's automatic gift tasks, one per person, shown as one row.
+class _GiftGroup {
+  _GiftGroup._(this.key, this.occasionKey, this.date);
+
+  /// What an automatic gift task's `autoGift` holds, `personId:key:date`,
+  /// without the person: tasks with the same occasion and date group
+  /// together. A birthday's stays with its person.
+  static String? keyOf(HouseholdRecord task) {
+    final parts = (task.fields['autoGift'] ?? '').split(':');
+    if (parts.length != 3) return null;
+    return parts[1] == 'birthday'
+        ? '${parts[0]}:${parts[1]}:${parts[2]}'
+        : '${parts[1]}:${parts[2]}';
+  }
+
+  factory _GiftGroup.from(HouseholdRecord task) {
+    final parts = task.fields['autoGift']!.split(':');
+    return _GiftGroup._(keyOf(task)!, parts[1], parts[2]);
+  }
+
+  final String key;
+
+  /// Such as `christmas`, `birthday` or `occasion-12`.
+  final String occasionKey;
+  final String date;
+  final tasks = <HouseholdRecord>[];
 }
