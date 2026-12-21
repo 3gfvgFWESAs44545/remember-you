@@ -27,15 +27,25 @@ The preview is available on port 8767 at localhost by default. The Windows launc
 | Path | What’s there |
 | --- | --- |
 | `lib/app` | Theme, assets and shared interface components |
-| `lib/features` | Setup, navigation, planning, shopping, optional lists, household settings and backups |
-| `lib/data` | Drift-backed storage, workspace boundaries and backup data |
+| `lib/features` | One folder per area of the app: `home`, `people`, `occasions`, `life_admin`, `lists`, `shopping`, `recommendations`, `reminders`, `household`, `backup`, `settings` and `onboarding` |
+| `lib/data` | Storage (`app_database.dart`), the fields each record kind keeps (`record_fields.dart`), date and plan rules, backup and household data |
 | `lib/sync` | GitHub access, repository validation and merge logic |
 | `android` | Android build configuration and platform integrations |
 | `web` | Browser shell, SQLite module and Drift worker |
 | `test`, `tool` | Flutter tests, preview scripts and Android smoke tests |
 | `docs` | Guides and screenshots |
 
+Large screens are split into `part` files of the same library. Each part extends the screen's private `State` class with methods for one area, and calls `_update` in place of `setState`. In `lib/features/occasions`, `planning_page.dart` is the list screen for Occasions, Gift ideas and Life Admin. Next to it are `planning_occasions.dart`, `planning_gifts.dart`, `planning_life_admin.dart` and `planning_record_editor.dart`. In `lib/features/home`, `home_page.dart` is the shell. Next to it are `home_dashboard.dart` for the Home cards, `home_navigation.dart` for sections, the + button and settings, `home_dock.dart` for the bottom bar and `home_widgets.dart` for small shared widgets.
+
 The SQLite module and Drift worker in `web` come from the same Drift release. Update them together. [Drift release assets](https://github.com/simolus3/drift/releases/tag/drift-2.35.4).
+
+## Records, settings and sync
+
+Everything except shopping items is kept in `household_records`: a kind, such as `occasions` or `renewals` (Life Admin), and its fields as JSON text. Settings have their own `settings` table, one row per key.
+
+`lib/data/record_fields.dart` lists, for each kind, the fields shared with a household and the fields that link to another record. Add a new field there when it should sync with a household; fields not listed stay on the phone and survive other members' edits. When you add one, bump the version in `shared_planning.dart` so existing households share it. Personal backups carry every setting except those listed in `personal_backup.dart` as belonging to the phone.
+
+Rules that don't draw anything, such as checklists, plan progress, birthdays and repeating dates, live in `lib/data` so screens and reminders share them without importing each other.
 
 ## Test and publish an Android build
 
@@ -44,8 +54,15 @@ The SQLite module and Drift worker in `web` come from the same Drift release. Up
 3. Check a clean install and an in-place update from the previous APK. The Android smoke workflow exercises the encrypted backup and restore flow on a disposable emulator.
 4. Attach the verified APK to a prerelease in the private source repository, tag the exact source revision, and record the user-visible changes in the release notes.
 
+The **Publish build** workflow on the `dev-combined` branch does steps 2 and 4 when `pubspec.yaml` gets a new version. It reads the notes from `docs/releases/<version>.md`.
+
+- A version such as `0.1.0-dev.28` becomes a GitHub prerelease. The workflow builds it with `--dart-define=REMEMBER_YOU_DEBUG_TOOLS=true`, so Settings shows **Debug tools**.
+- A version such as `1.0.0` becomes a full release and is marked as the latest. It has no debug tools, and its Dart code is obfuscated, with the symbols kept as a workflow artifact.
+
+Both kinds of build use the same signing key, so a release installs over a dev build. The Android build number must always go up.
+
 The **Keep recent dev builds** workflow runs when a prerelease is published. It keeps the three most recently published dev APK releases and removes older release entries and downloads. Git tags remain available for older source revisions.
 
 ## Sample data and screenshots
 
-Use an isolated app profile and fictional records when refreshing the guides. **More → Settings → Debug → Add dummy data** fills the personal workspace’s core sections. Optional lists can be populated through **More → Optional lists** and the normal add flows. The household screenshots use two fictional identities and a local GitHub API fixture. Keep live household records, account tokens and signing keys out of screenshots and commits.
+Use an isolated app profile and fictional records when refreshing the guides. **Settings → Debug tools → Add dummy data** fills the personal workspace’s core sections. Optional lists can be populated through **Lists** (tap the gear) and the normal add flows. The household screenshots use two fictional identities and a local GitHub API fixture. Keep live household records, account tokens and signing keys out of screenshots and commits.

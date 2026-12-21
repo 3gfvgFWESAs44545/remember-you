@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../../data/extra_tools.dart';
 import '../../app/design.dart';
 
@@ -11,34 +11,31 @@ enum DockDestination {
   occasions('Occasions', Icons.event_outlined),
   add('Quick add', Icons.add_rounded, requiredOnDock: true),
   shopping('Shopping', Icons.shopping_basket_outlined),
-  more('More', Icons.grid_view_rounded, requiredOnDock: true),
-  people('People', Icons.people_outline),
-  gifts('Gifts', Icons.card_giftcard_outlined),
+  more('More', Icons.more_horiz_rounded, requiredOnDock: true),
+  people('People', Icons.people_outline_rounded),
+  gifts('Gift ideas', Icons.card_giftcard_outlined),
   lifeAdmin('Life Admin', Icons.event_repeat_outlined),
   recommendations(
     'Recommendations',
     Icons.movie_outlined,
-    optionalList: OptionalList.recommendations,
+    list: AppList.recommendations,
   ),
-  tasks('Tasks', Icons.checklist_rounded, optionalList: OptionalList.tasks),
-  catchUp(
-    'Catch Up',
-    Icons.groups_outlined,
-    optionalList: OptionalList.catchUp,
-  ),
-  wishes('Wish List', Icons.redeem_outlined, optionalList: OptionalList.wishes);
+  tasks('Tasks', Icons.checklist_rounded, list: AppList.tasks),
+  wishes('Wish List', Icons.redeem_outlined, list: AppList.wishes);
 
   const DockDestination(
     this.label,
     this.icon, {
     this.requiredOnDock = false,
-    this.optionalList,
+    this.list,
   });
 
   final String label;
   final IconData icon;
   final bool requiredOnDock;
-  final OptionalList? optionalList;
+
+  /// The list this destination opens, when it can be switched off.
+  final AppList? list;
 }
 
 const dockSize = 5;
@@ -46,25 +43,26 @@ const defaultDock = [
   DockDestination.home,
   DockDestination.occasions,
   DockDestination.add,
-  DockDestination.shopping,
+  DockDestination.people,
   DockDestination.more,
 ];
 
-List<DockDestination> availableDockDestinations(
-  Set<OptionalList> optionalLists,
-) => [
+/// The restructure moved Birthdays and Lists onto the bar, so layouts saved
+/// before it are left behind under the old key.
+const dockSettingKey = 'navigationLayout';
+
+List<DockDestination> availableDockDestinations(Set<AppList> enabledLists) => [
   for (final destination in DockDestination.values)
-    if (destination.optionalList == null ||
-        optionalLists.contains(destination.optionalList))
+    if (destination.list == null || enabledLists.contains(destination.list))
       destination,
 ];
 
 Future<List<DockDestination>> loadDock(
-  ShoppingDatabase database, {
-  required Set<OptionalList> optionalLists,
+  AppDatabase database, {
+  required Set<AppList> enabledLists,
 }) async {
-  final saved = await database.readSetting('bottomNavigation');
-  final available = availableDockDestinations(optionalLists);
+  final saved = await database.readSetting(dockSettingKey);
+  final available = availableDockDestinations(enabledLists);
   List<String> names = const [];
   if (saved != null) {
     try {
@@ -76,9 +74,7 @@ Future<List<DockDestination>> loadDock(
   }
   final destinations = <DockDestination>{
     for (final name in names)
-      if (available.where((item) => item.name == name).firstOrNull
-          case final item?)
-        item,
+      ?available.where((item) => item.name == name).firstOrNull,
     ...defaultDock,
   };
   final ordered = destinations.toList();
@@ -93,38 +89,37 @@ Future<List<DockDestination>> loadDock(
   return ordered.take(dockSize).toList();
 }
 
-Future<void> saveDock(
-  ShoppingDatabase database,
-  List<DockDestination> layout,
-) => database.writeSetting(
-  'bottomNavigation',
-  jsonEncode(layout.map((destination) => destination.name).toList()),
-);
+Future<void> saveDock(AppDatabase database, List<DockDestination> layout) =>
+    database.writeSetting(
+      dockSettingKey,
+      jsonEncode(layout.map((destination) => destination.name).toList()),
+    );
 
 class DockEditorPage extends StatefulWidget {
   const DockEditorPage({
     super.key,
     required this.layout,
-    required this.optionalLists,
+    required this.enabledLists,
   });
 
   final List<DockDestination> layout;
-  final Set<OptionalList> optionalLists;
+  final Set<AppList> enabledLists;
 
   @override
   State<DockEditorPage> createState() => _DockEditorPageState();
 }
 
 class _DockEditorPageState extends State<DockEditorPage> {
-  late var _order = <DockDestination>{
+  late final _order = <DockDestination>{
     ...widget.layout,
-    ...availableDockDestinations(widget.optionalLists),
+    ...availableDockDestinations(widget.enabledLists),
   }.toList();
 
   void _move(int from, int to) {
     setState(() {
       final moved = _order.removeAt(from);
-      var destination = to > from ? to - 1 : to;
+      // [to] already counts the moved item as gone.
+      var destination = to;
       if (moved.requiredOnDock && destination >= dockSize) {
         destination = dockSize - 1;
       }
@@ -179,7 +174,7 @@ class _DockEditorPageState extends State<DockEditorPage> {
               ),
             ),
             itemCount: _order.length,
-            onReorder: _move,
+            onReorderItem: _move,
             itemBuilder: (context, index) {
               final item = _order[index];
               return Column(
@@ -197,7 +192,7 @@ class _DockEditorPageState extends State<DockEditorPage> {
                   Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
-                      leading: Icon(item.icon, color: sage),
+                      leading: Icon(item.icon, color: accent),
                       title: Text(item.label),
                       trailing: ReorderableDragStartListener(
                         index: index,

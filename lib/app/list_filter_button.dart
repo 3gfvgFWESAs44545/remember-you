@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
 
+/// A round Filter button for a page's header, beside its gear.
 class ListFilterButton<T> extends StatelessWidget {
   const ListFilterButton({
     super.key,
@@ -26,17 +27,20 @@ class ListFilterButton<T> extends StatelessWidget {
         offset: const Offset(0, 4),
         padding: EdgeInsets.zero,
         color: porcelain,
-        shape: const RoundedRectangleBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(16)),
           side: BorderSide(color: rule),
         ),
+        // Matches the header's round gear button, and fills in while a
+        // filter is on.
         style: IconButton.styleFrom(
-          backgroundColor: filtered ? sage : softSage,
-          foregroundColor: filtered ? warmWhite : pine,
-          fixedSize: const Size.square(40),
+          backgroundColor: filtered ? ink : porcelain,
+          foregroundColor: filtered ? warmWhite : ink,
+          fixedSize: const Size.square(44),
           shape: const CircleBorder(),
+          side: BorderSide(color: filtered ? ink : rule),
         ),
-        icon: const Icon(Icons.filter_list_rounded, size: 22),
+        icon: const Icon(Icons.filter_list_rounded, size: 20),
         itemBuilder: (_) => [
           for (final option in options.entries)
             CheckedPopupMenuItem(

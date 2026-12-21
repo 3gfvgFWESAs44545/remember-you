@@ -1,6 +1,8 @@
 package app.rememberyou.remember_you
 
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
@@ -50,6 +52,26 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "remember_you/app_icon")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "current" -> result.success(currentIcon())
+                    "set" -> {
+                        val key = call.arguments as? String
+                        if (key !in appIcons) {
+                            result.error("unknown_icon", "That app icon does not exist.", null)
+                        } else {
+                            try {
+                                setIcon(key!!)
+                                result.success(null)
+                            } catch (_: Exception) {
+                                result.error("icon_failed", "Could not change the app icon.", null)
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, backupChannel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "scheduleStatus" -> result.success(ScheduledBackupJob.scheduleStatus(this))
@@ -63,6 +85,40 @@ class MainActivity : FlutterActivity() {
                 "openFile", "saveFile", "schedule" -> openPicker(call, result)
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private val appIcons = listOf(
+        "highlighter", "ink", "night", "blush", "coral", "washi", "paper", "lavender",
+    )
+
+    private fun iconAlias(key: String) = ComponentName(
+        this,
+        "app.rememberyou.remember_you.Icon" + key.replaceFirstChar { it.uppercase() },
+    )
+
+    private fun currentIcon(): String = appIcons.firstOrNull { key ->
+        when (packageManager.getComponentEnabledSetting(iconAlias(key))) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> key == appIcons.first()
+            else -> false
+        }
+    } ?: appIcons.first()
+
+    /** Turns on the launcher entry for one colour first, then turns off the rest. */
+    private fun setIcon(key: String) {
+        packageManager.setComponentEnabledSetting(
+            iconAlias(key),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+        for (other in appIcons) {
+            if (other == key) continue
+            packageManager.setComponentEnabledSetting(
+                iconAlias(other),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
         }
     }
 

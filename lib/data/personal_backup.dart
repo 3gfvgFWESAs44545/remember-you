@@ -1,10 +1,37 @@
-part of 'shopping_database.dart';
+part of 'app_database.dart';
 
 class PersonalRestoreNotEmptyException implements Exception {
   const PersonalRestoreNotEmptyException();
 }
 
-extension PersonalBackup on ShoppingDatabase {
+/// Settings that describe this phone rather than your choices. They stay out
+/// of backups, and a restore leaves them alone.
+const _phoneOnlySettings = {
+  'mode',
+  'activeHousehold',
+  'shoppingActor',
+  'notifications',
+  // The launcher icon is switched by the phone itself.
+  'appIcon',
+  'shoppingTrip',
+  'lastPersonalBackupSavedAt',
+  'lastPersonalBackupDownloadAt',
+  'sharedFieldsBackfilled',
+  'sharedOccasionMetadataBackfilled',
+  lastHouseholdSyncKey,
+  householdLoginKey,
+  householdMembersKey,
+};
+const _phoneOnlySettingPrefixes = ['taskAssignmentNotice.'];
+
+bool _backsUpSetting(String key) =>
+    !_phoneOnlySettings.contains(key) &&
+    !_phoneOnlySettingPrefixes.any(key.startsWith);
+
+/// Holds automatic gift task keys, which start with a person's number.
+const _skippedGiftTasksSetting = 'peopleSkippedGiftTasks';
+
+extension PersonalBackup on AppDatabase {
   static const _recordKinds = [
     RecordKind.people,
     RecordKind.occasions,
@@ -17,10 +44,10 @@ extension PersonalBackup on ShoppingDatabase {
   ];
 
   Future<String> exportPersonalBackup() {
-    if (sharedShopping) throw StateError('Expected a personal workspace.');
+    if (isHousehold) throw StateError('Expected a personal workspace.');
     return transaction(() async {
       final tools = await readExtraTools();
-      final optional = await readOptionalLists();
+      final enabled = await readEnabledLists();
       return jsonEncode({
         'version': 1,
         'items': [
@@ -40,19 +67,24 @@ extension PersonalBackup on ShoppingDatabase {
                 {'id': record.id, 'fields': record.fields},
             ],
         },
+        'settings': {
+          for (final MapEntry(:key, :value) in (await readSettings()).entries)
+            if (_backsUpSetting(key)) key: value,
+        },
+        // Read by builds before 1.0.2, which ignore 'settings'.
         'aisleOrder': await readSetting('aisleOrder'),
         'listTools': {
           'shopping': tools.shopping,
           'lifeAdmin': tools.lifeAdmin,
-          for (final list in OptionalList.values)
-            list.name: optional.contains(list),
+          for (final list in AppList.optional)
+            list.name: enabled.contains(list),
         },
       });
     });
   }
 
   Future<void> restorePersonalBackup(String contents) async {
-    if (sharedShopping) throw StateError('Expected a personal workspace.');
+    if (isHousehold) throw StateError('Expected a personal workspace.');
     final decoded = jsonDecode(contents);
     if (decoded is! Map<String, dynamic> ||
         decoded['version'] != 1 ||
@@ -72,8 +104,8 @@ extension PersonalBackup on ShoppingDatabase {
       ),
       _ => throw const FormatException('Invalid list tool settings.'),
     };
-    final optional = <OptionalList, bool>{};
-    for (final list in OptionalList.values) {
+    final optional = <AppList, bool>{};
+    for (final list in AppList.optional) {
       final value = (toolSettings as Map?)?[list.name];
       if (value is bool) {
         optional[list] = value;
@@ -81,6 +113,16 @@ extension PersonalBackup on ShoppingDatabase {
         throw const FormatException('Invalid optional list setting.');
       }
     }
+    final savedSettings = switch (decoded['settings']) {
+      null => const <String, String>{},
+      final Map<String, dynamic> map
+          when map.values.every((value) => value is String) =>
+        {
+          for (final MapEntry(:key, :value) in map.entries)
+            if (_backsUpSetting(key)) key: value as String,
+        },
+      _ => throw const FormatException('Invalid saved settings.'),
+    };
     if (order != null) {
       final aisles = order is String ? jsonDecode(order) : null;
       if (aisles is! List || aisles.any((aisle) => aisle is! String)) {
@@ -96,8 +138,12 @@ extension PersonalBackup on ShoppingDatabase {
       if ((await loadItems()).isNotEmpty) {
         throw const PersonalRestoreNotEmptyException();
       }
-      final settings = await loadRecords(RecordKind.settings);
-      final offset = settings.isEmpty ? 0 : settings.last.id;
+      final highest = await customSelect(
+        'SELECT COALESCE(MAX(id), 0) AS id FROM household_records',
+      ).getSingle();
+      // Shift the IDs past any local records while keeping links intact.
+      final offset = highest.read<int>('id');
+      int renumber(int id) => id + offset;
       for (final kind in _recordKinds) {
         if (const {
               RecordKind.recommendations,
@@ -121,18 +167,18 @@ extension PersonalBackup on ShoppingDatabase {
               when id > 0 &&
                   fields['title'] is String &&
                   fields.values.every((value) => value is String)) {
-            // Shift the IDs past any local settings while keeping links intact.
             final restoredFields = {...fields};
-            for (final key in [
-              if (kind != RecordKind.people &&
-                  kind != RecordKind.recommendations)
-                'personId',
-              if (kind == RecordKind.gifts) 'occasionId',
-            ]) {
-              final linkedId = int.tryParse(fields[key] as String? ?? '');
+            for (final link in recordLinks) {
+              final linkedId = int.tryParse(
+                fields[link.field] as String? ?? '',
+              );
               if (linkedId != null) {
-                restoredFields[key] = '${linkedId + offset}';
+                restoredFields[link.field] = '${renumber(linkedId)}';
               }
+            }
+            if (fields['autoGift'] case final String key?) {
+              restoredFields['autoGift'] =
+                  renumberAutoGiftKey(key, renumber) ?? key;
             }
             await customInsert(
               'INSERT INTO household_records (id, kind, fields) VALUES (?, ?, ?)',
@@ -172,9 +218,118 @@ extension PersonalBackup on ShoppingDatabase {
       if (order is String) await writeSetting('aisleOrder', order);
       if (tools != null) await writeExtraTools(tools);
       for (final entry in optional.entries) {
-        await writeSetting(entry.key.setting, entry.value ? 'yes' : 'no');
+        await setListEnabled(entry.key, entry.value);
+      }
+      for (final MapEntry(:key, :value) in savedSettings.entries) {
+        await writeSetting(
+          key,
+          key == _skippedGiftTasksSetting
+              ? value
+                    .split('\n')
+                    .map((line) => renumberAutoGiftKey(line, renumber) ?? line)
+                    .join('\n')
+              : value,
+        );
       }
       await writeSetting('mode', 'personal');
+    });
+  }
+}
+
+extension TurnIntoHousehold on AppDatabase {
+  /// Copies this personal workspace's people, occasions, gifts, Life Admin,
+  /// tasks, wishes, shopping list and settings into a [household] workspace
+  /// that is still empty on this phone. Links between records are kept.
+  /// Shared records sync at the household's next sync. Gifts marked Private
+  /// surprise and anything else private stay on this phone, as usual.
+  /// Returns how many records and items were copied.
+  Future<int> copyPersonalInto(AppDatabase household) async {
+    if (isHousehold || !household.isHousehold) {
+      throw StateError('Expected a personal and a household workspace.');
+    }
+    const kinds = [
+      RecordKind.people,
+      RecordKind.occasions,
+      RecordKind.renewals,
+      RecordKind.recommendations,
+      RecordKind.gifts,
+      RecordKind.tasks,
+      RecordKind.wishes,
+    ];
+    final records = {for (final kind in kinds) kind: await loadRecords(kind)};
+    final items = [
+      for (final item in await loadItems())
+        if (!item.checked) item,
+    ];
+    final settings = {
+      for (final MapEntry(:key, :value) in (await readSettings()).entries)
+        if (_backsUpSetting(key) && key != 'mode') key: value,
+    };
+    final linkFields = {for (final link in recordLinks) link.field};
+    return household.transaction(() async {
+      for (final kind in kinds) {
+        if ((await household.loadRecords(kind)).isNotEmpty) {
+          throw const PersonalRestoreNotEmptyException();
+        }
+      }
+      if ((await household.loadItems()).isNotEmpty) {
+        throw const PersonalRestoreNotEmptyException();
+      }
+      // First every record without its links, so each one has its new number,
+      // then the links, renumbered.
+      final ids = <int, int>{};
+      final copied = <(RecordKind, int, Map<String, String>)>[];
+      for (final kind in kinds) {
+        for (final record in records[kind]!) {
+          final unlinked = {
+            for (final MapEntry(:key, :value) in record.fields.entries)
+              if (!linkFields.contains(key) && key != 'autoGift') key: value,
+          };
+          final id = await household._storeRecord(kind, unlinked);
+          ids[record.id] = id;
+          copied.add((kind, id, record.fields));
+        }
+      }
+      int renumber(int id) => ids[id] ?? id;
+      for (final (kind, id, fields) in copied) {
+        final linked = {...fields};
+        for (final link in recordLinks) {
+          final old = int.tryParse(fields[link.field] ?? '');
+          if (old == null) continue;
+          if (ids[old] case final int now) {
+            linked[link.field] = '$now';
+          } else {
+            linked.remove(link.field);
+          }
+        }
+        if (fields['autoGift'] case final String key) {
+          linked['autoGift'] = renumberAutoGiftKey(key, renumber) ?? key;
+        }
+        await household._storeRecord(kind, linked, id: id);
+        if (household._sharesPlanningKind(kind)) {
+          await household._journalPlanningRecord(kind, id, linked);
+        }
+      }
+      for (final item in items) {
+        await household.addItem(
+          item.name,
+          item.aisle,
+          item.quantity,
+          item.notes,
+        );
+      }
+      for (final MapEntry(:key, :value) in settings.entries) {
+        await household.writeSetting(
+          key,
+          key == _skippedGiftTasksSetting
+              ? value
+                    .split('\n')
+                    .map((line) => renumberAutoGiftKey(line, renumber) ?? line)
+                    .join('\n')
+              : value,
+        );
+      }
+      return copied.length + items.length;
     });
   }
 }

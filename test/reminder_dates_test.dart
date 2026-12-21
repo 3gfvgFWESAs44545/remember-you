@@ -3,11 +3,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/features/planning/planning_page.dart';
-import 'package:remember_you/features/planning/birthday_dates.dart';
-import 'package:remember_you/features/planning/reminder_notifications.dart';
-import 'package:remember_you/features/planning/reminder_rules.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/birthday_dates.dart';
+import 'package:remember_you/features/reminders/reminder_messages.dart';
+import 'package:remember_you/features/reminders/reminder_notifications.dart';
+import 'package:remember_you/features/reminders/reminder_rules.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
@@ -19,10 +19,10 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     AndroidFlutterLocalNotificationsPlugin.registerWith();
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final home = ShoppingDatabase.withExecutor(NativeDatabase.memory());
-    final household = ShoppingDatabase.withExecutor(
+    final home = AppDatabase.withExecutor(NativeDatabase.memory());
+    final household = AppDatabase.withExecutor(
       NativeDatabase.memory(),
-      sharedShopping: true,
+      isHousehold: true,
     );
     addTearDown(home.close);
     addTearDown(household.close);
@@ -69,21 +69,34 @@ void main() {
     );
     await reminders.refresh();
     expect(calls.where((c) => c.method == 'show'), isEmpty);
-    final visit = calls.singleWhere((c) => c.method == 'zonedSchedule');
-    expect(visit.arguments['title'], 'Time to catch up');
-    expect(visit.arguments['body'], contains('Robin'));
+    // The catch-up nudge, then three weekly follow-ups.
+    final visits = calls.where((c) => c.method == 'zonedSchedule').toList();
+    expect(visits, hasLength(4));
+    final visit = visits.first;
+    expect(visit.arguments['title'], contains('Robin'));
+    final visitLink = decodeReminderLink(visit.arguments['payload'] as String);
+    expect(visitLink?.kind, RecordKind.catchUp);
+    expect(visitLink?.workspace, 'personal');
     await household.writeSetting(householdLoginKey, 'jordan');
     calls.clear();
     await reminders.refresh();
+    final assigned = calls.singleWhere((c) => c.method == 'show');
+    expect(assigned.arguments['title'], '📌 New task for you');
+    expect(assigned.arguments['body'], contains('Buy paint'));
+    final assignedLink = decodeReminderLink(
+      assigned.arguments['payload'] as String,
+    );
+    expect(assignedLink?.kind, RecordKind.tasks);
+    expect(assignedLink?.workspace, 'owner/shared-data');
     expect(
-      calls.singleWhere((c) => c.method == 'show').arguments['body'],
-      'Buy paint',
+      (await household.loadRecords(RecordKind.tasks)).single.id,
+      assignedLink?.recordId,
     );
     expect(
       calls
           .where((c) => c.method == 'zonedSchedule')
           .map((c) => c.arguments['title']),
-      contains('Task due'),
+      contains('✅ Due today: Buy paint'),
     );
     calls.clear();
     await reminders.refresh();
@@ -95,9 +108,12 @@ void main() {
     }, id: task.id);
     calls.clear();
     await reminders.refresh();
+    // Only Robin's catch-up nudges are left.
     expect(
-      calls.singleWhere((c) => c.method == 'zonedSchedule').arguments['title'],
-      'Time to catch up',
+      calls
+          .where((c) => c.method == 'zonedSchedule')
+          .map((c) => c.arguments['title'] as String),
+      everyElement(contains('Robin')),
     );
   });
 
@@ -144,7 +160,7 @@ void main() {
   test(
     'reminder stages use an item override before its category defaults',
     () async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await database.initialize();
       await database.writeSetting('reminderStages.renewals', '14');
@@ -198,7 +214,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       AndroidFlutterLocalNotificationsPlugin.registerWith();
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await database.initialize();
       await database.saveRecord(RecordKind.renewals, {
@@ -245,7 +261,18 @@ void main() {
       final scheduled = calls.singleWhere(
         (call) => call.method == 'zonedSchedule',
       );
-      expect(scheduled.arguments['body'], 'Sample insurance');
+      expect(
+        scheduled.arguments['title'],
+        startsWith('📋 Sample insurance is due'),
+      );
+      final renewal = decodeReminderLink(
+        scheduled.arguments['payload'] as String,
+      );
+      expect(renewal?.kind, RecordKind.renewals);
+      expect(
+        renewal?.recordId,
+        (await database.loadRecords(RecordKind.renewals)).single.id,
+      );
       final reminderId = scheduled.arguments['id'] as int;
       active = [
         {'id': reminderId, 'channelId': 'remember_you_reminders'},
@@ -285,9 +312,9 @@ void main() {
       expect(calls.last.arguments['title'], 'Remember You test notification');
       expect(await notifications.enabled(), isFalse);
 
-      final household = ShoppingDatabase.withExecutor(
+      final household = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(household.close);
       await household.initialize();
@@ -300,12 +327,16 @@ void main() {
       final both = ReminderNotifications(household, settingsDatabase: database);
       calls.clear();
       expect(await both.setEnabled(true), isTrue);
-      final bodies = calls
+      final titles = calls
           .where((call) => call.method == 'zonedSchedule')
-          .map((call) => call.arguments['body']);
+          .map((call) => call.arguments['title']);
       expect(
-        bodies,
-        unorderedEquals(['Sample insurance', 'Shared dinner', 'Shared dinner']),
+        titles,
+        unorderedEquals([
+          '📋 Sample insurance is due in a week',
+          '🗓️ Shared dinner is in a week',
+          '🗓️ Shared dinner is in 2 days',
+        ]),
       );
       expect(await household.readSetting('notifications'), isNull);
     },

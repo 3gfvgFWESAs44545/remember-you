@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
+import '../../app/palette.dart';
+import '../../data/app_database.dart';
 import '../backup/backup_platform.dart'
     if (dart.library.js_interop) '../backup/backup_web.dart';
 import '../backup/backup_status.dart';
@@ -25,15 +26,17 @@ class SyncSettingsPage extends StatefulWidget {
     this.syncStatus,
     this.onSync,
     this.stopAutomaticSync,
+    this.forgetToken,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final Future<void> Function() backupNow;
   final Future<void> Function() openBackups;
   final String? repository;
   final ValueListenable<HouseholdSyncStatus>? syncStatus;
   final VoidCallback? onSync;
   final VoidCallback? stopAutomaticSync;
+  final VoidCallback? forgetToken;
 
   @override
   State<SyncSettingsPage> createState() => _SyncSettingsPageState();
@@ -125,6 +128,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage>
       note: [
         if (last != null) 'Last successful sync ${_when(last)}',
         status.automatic ? 'Automatic sync is on' : 'Automatic sync is off',
+        if (status.tokenSaved) 'GitHub token saved on this phone',
       ].join('\n'),
       actions: [
         FilledButton.icon(
@@ -136,6 +140,11 @@ class _SyncSettingsPageState extends State<SyncSettingsPage>
           TextButton(
             onPressed: status.syncing ? null : widget.stopAutomaticSync,
             child: const Text('Turn off automatic sync'),
+          ),
+        if (status.tokenSaved)
+          TextButton(
+            onPressed: status.syncing ? null : widget.forgetToken,
+            child: const Text('Forget saved token'),
           ),
       ],
     );
@@ -291,13 +300,13 @@ class _StatusCard extends StatelessWidget {
     final foreground = good
         ? pine
         : warning
-        ? const Color(0xff784514)
-        : plum;
+        ? inkFor(const Color(0xff784514))
+        : accent;
     final background = good
-        ? softSage
+        ? accentSoft
         : warning
-        ? const Color(0xfff9ebd7)
-        : const Color(0xfff0edf4);
+        ? washFor(const Color(0xfff9ebd7))
+        : washFor(const Color(0xfff0edf4));
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(

@@ -1,9 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/design.dart';
 import '../../app/list_filter_button.dart';
-import '../../data/shopping_database.dart';
+import '../../data/extra_tools.dart';
+import '../../data/app_database.dart';
+import '../../data/occasion_calendar.dart';
+import '../../log_error.dart';
 
 enum _Category {
   movie('Movie', Icons.movie_outlined, 'watched'),
@@ -33,7 +36,7 @@ class RecommendationsPage extends StatefulWidget {
     this.addOnOpen = false,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final bool addOnOpen;
 
   @override
@@ -71,7 +74,8 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     try {
       await change();
       return true;
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) _message('Could not save the change. Try again.');
       return false;
     } finally {
@@ -87,9 +91,16 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
   Future<void> _edit([HouseholdRecord? record]) async {
     final fields = await showDialog<Map<String, String>>(
       context: context,
-      builder: (_) => _RecommendationEditor(fields: record?.fields),
+      builder: (_) => _RecommendationEditor(
+        fields: record?.fields,
+        people: widget.database.loadRecords(RecordKind.people),
+      ),
     );
     if (fields == null || !mounted) return;
+    if (fields.containsKey('__delete') && record != null) {
+      await _delete(record);
+      return;
+    }
     await _save(
       () => widget.database.saveRecord(
         RecordKind.recommendations,
@@ -100,22 +111,81 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     );
   }
 
+  /// The note that goes with a thank-you, ready to copy and send.
+  String _thanks(Map<String, String> fields) =>
+      'Hi ${fields['recommendedBy']}, I ${_Category.fromFields(fields).verb} '
+      '${fields['title']}. Thanks for recommending it!';
+
+  /// Ticking a recommendation off turns it into a task to thank whoever
+  /// recommended it. Unticking it takes the task away again if it's not done.
   Future<void> _toggle(HouseholdRecord record, bool finished) async {
     final fields = record.fields;
-    final saved = await _save(
-      () => widget.database.saveRecord(
+    final friend = (fields['recommendedBy'] ?? '').trim();
+    var addedTask = false;
+    var tasksOn = false;
+    final saved = await _save(() async {
+      final next = {...fields, 'finished': finished ? 'yes' : 'no'};
+      final taskId = int.tryParse(fields['thankTaskId'] ?? '');
+      if (finished && friend.isNotEmpty && !fields.containsKey('thankTaskId')) {
+        tasksOn = (await widget.database.readEnabledLists()).contains(
+          AppList.tasks,
+        );
+        if (tasksOn) {
+          await widget.database.saveRecord(RecordKind.tasks, {
+            'title': 'Thank $friend for recommending ${fields['title']}',
+            'notes': _thanks(fields),
+            'date': dateValue(DateTime.now()),
+            'assignedTo': '',
+            'personId': fields['recommendedById'] ?? '',
+            'person': (fields['recommendedById'] ?? '').isEmpty ? '' : friend,
+            'repeat': '',
+            'fromRecommendation': '${record.id}',
+          });
+          final task = (await widget.database.loadRecords(RecordKind.tasks))
+              .where(
+                (task) => task.fields['fromRecommendation'] == '${record.id}',
+              )
+              .lastOrNull;
+          next['thankTaskId'] = '${task?.id ?? ''}';
+          addedTask = true;
+        }
+      } else if (!finished && taskId != null) {
+        final task = (await widget.database.loadRecords(
+          RecordKind.tasks,
+        )).where((task) => task.id == taskId).firstOrNull;
+        if (task != null && task.fields['complete'] != 'yes') {
+          await widget.database.deleteRecord(
+            RecordKind.tasks,
+            task.id,
+            expected: task.fields,
+          );
+        }
+        next.remove('thankTaskId');
+      }
+      await widget.database.saveRecord(
         RecordKind.recommendations,
-        {...fields, 'finished': finished ? 'yes' : 'no'},
+        next,
         id: record.id,
         expected: fields,
-      ),
-    );
-    final friend = fields['recommendedBy'] ?? '';
+      );
+    });
     if (!mounted || !saved || !finished || friend.isEmpty) return;
-
-    final title = fields['title']!;
-    final message =
-        'Hi $friend, I ${_Category.fromFields(fields).verb} $title. Thanks for recommending it!';
+    if (addedTask) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Added a task to thank $friend.'),
+            action: SnackBarAction(
+              label: 'Copy note',
+              onPressed: () => _copy(_thanks(fields)),
+            ),
+          ),
+        );
+      return;
+    }
+    if (tasksOn || fields.containsKey('thankTaskId')) return;
+    final message = _thanks(fields);
     final copy = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -134,11 +204,15 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
         ],
       ),
     );
-    if (copy != true || !mounted) return;
+    if (copy == true && mounted) await _copy(message);
+  }
+
+  Future<void> _copy(String message) async {
     try {
       await Clipboard.setData(ClipboardData(text: message));
       if (mounted) _message('Message copied.');
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) _message('Could not copy the message.');
     }
   }
@@ -177,75 +251,63 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     final friend = fields['recommendedBy'] ?? '';
     final added = DateTime.tryParse(fields['addedAt'] ?? '')?.toLocal();
     final dates = MaterialLocalizations.of(context);
+    // Laid out like a task: tick on the left, tap the row to edit it.
     return Card(
       key: ValueKey(record.id),
       margin: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: CheckboxListTile(
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: const EdgeInsets.only(left: 4, right: 8),
-              value: fields['finished'] == 'yes',
-              onChanged: _saving
-                  ? null
-                  : (value) => _toggle(record, value == true),
-              title: Text(
-                fields['title']!,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    friend.isEmpty
-                        ? category.label
-                        : '${category.label} · From $friend',
-                  ),
-                  if (added != null)
-                    Text('Added ${dates.formatMediumDate(added)}'),
-                ],
-              ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.only(left: 4, right: 16),
+        leading: Checkbox(
+          value: fields['finished'] == 'yes',
+          onChanged: _saving ? null : (value) => _toggle(record, value == true),
+        ),
+        title: Text(
+          fields['title']!,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              friend.isEmpty
+                  ? category.label
+                  : '${category.label} · From $friend',
             ),
-          ),
-          PopupMenuButton<String>(
-            enabled: !_saving,
-            tooltip: 'Options for ${fields['title']}',
-            icon: Icon(category.icon, color: sage, size: 21),
-            onSelected: (action) {
-              if (action == 'edit') {
-                _edit(record);
-              } else {
-                _delete(record);
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Edit')),
-              PopupMenuItem(value: 'delete', child: Text('Delete')),
-            ],
-          ),
-          const SizedBox(width: 4),
-        ],
+            if (fields['thankTaskId'] != null && friend.isNotEmpty)
+              Row(
+                children: [
+                  Icon(Icons.favorite_border_rounded, size: 14, color: accent),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      'Thank $friend is on your Task List',
+                      style: TextStyle(color: accent),
+                    ),
+                  ),
+                ],
+              )
+            else if (added != null)
+              Text('Added ${dates.formatMediumDate(added)}'),
+          ],
+        ),
+        onTap: _saving ? null : () => _edit(record),
       ),
     );
   }
 
-  Widget _categoryPicker() => Align(
-    alignment: AlignmentDirectional.centerEnd,
-    child: ListFilterButton<_Category?>(
-      value: _categoryFilter,
-      options: {
-        null: 'All categories',
-        for (final category in _Category.values) category: category.label,
-      },
-      onChanged: (category) => setState(() => _categoryFilter = category),
-    ),
+  Widget _categoryPicker() => ListFilterButton<_Category?>(
+    value: _categoryFilter,
+    options: {
+      null: 'All categories',
+      for (final category in _Category.values) category: category.label,
+    },
+    onChanged: (category) => setState(() => _categoryFilter = category),
   );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: DecoratedBox(
-      decoration: const BoxDecoration(gradient: blushWash),
+    body: ColoredBox(
+      color: paper,
       child: SafeArea(
         bottom: false,
         child: SizedBox.expand(
@@ -290,18 +352,16 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                       SectionBanner(
                         title: 'Recommendations',
                         subtitle: records.isEmpty
-                            ? 'Save what friends suggest watching, playing or reading.'
+                            ? 'What friends say to try'
                             : matching.isEmpty
                             ? ''
                             : pending.isEmpty
                             ? 'All caught up'
                             : '${pending.length} to try',
-                        art: SectionArtwork.recommendations,
+                        actions: [if (records.isNotEmpty) _categoryPicker()],
                       ),
                       const SizedBox(height: 12),
                       if (records.isNotEmpty) ...[
-                        _categoryPicker(),
-                        const SizedBox(height: 12),
                         if (matching.isEmpty)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 8),
@@ -309,12 +369,11 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                           ),
                       ],
                       if (records.isEmpty)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: FilledButton.icon(
-                            onPressed: _saving ? null : () => _edit(),
-                            icon: const Icon(Icons.add_rounded),
-                            label: const Text('Add a recommendation'),
+                        Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            'Tap + to save your first recommendation.',
+                            style: TextStyle(color: muted),
                           ),
                         ),
                       for (final record in pending.reversed) _item(record),
@@ -342,9 +401,12 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
 }
 
 class _RecommendationEditor extends StatefulWidget {
-  const _RecommendationEditor({this.fields});
+  const _RecommendationEditor({this.fields, required this.people});
 
   final Map<String, String>? fields;
+
+  /// People already in the app, offered as you type who recommended it.
+  final Future<List<HouseholdRecord>> people;
 
   @override
   State<_RecommendationEditor> createState() => _RecommendationEditorState();
@@ -356,9 +418,42 @@ class _RecommendationEditorState extends State<_RecommendationEditor> {
   late final _friend = TextEditingController(
     text: widget.fields?['recommendedBy'],
   );
+  late String? _friendId = widget.fields?['recommendedById'];
+  List<HouseholdRecord> _people = const [];
   late var _category = widget.fields == null
       ? _Category.movie
       : _Category.fromFields(widget.fields!);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.people.then((people) {
+      if (mounted) setState(() => _people = people);
+    }, onError: (_) {});
+    _friend.addListener(() {
+      final match = _people
+          .where((p) => p.fields['title']?.trim() == _friend.text.trim())
+          .firstOrNull;
+      final id = match == null ? null : '${match.id}';
+      if (id != _friendId) setState(() => _friendId = id);
+      setState(() {});
+    });
+  }
+
+  /// Up to five people whose names match what's typed so far.
+  List<HouseholdRecord> get _suggestions {
+    final typed = _friend.text.trim().toLowerCase();
+    return _people
+        .where((person) {
+          final name = (person.fields['title'] ?? '').toLowerCase();
+          if (name.isEmpty || name == typed) return false;
+          return typed.isEmpty ||
+              name.startsWith(typed) ||
+              name.contains(' $typed');
+        })
+        .take(5)
+        .toList();
+  }
 
   @override
   void dispose() {
@@ -374,6 +469,7 @@ class _RecommendationEditorState extends State<_RecommendationEditor> {
       'title': _title.text.trim(),
       'category': _category.name,
       'recommendedBy': _friend.text.trim(),
+      'recommendedById': _friendId ?? '',
       'addedAt':
           widget.fields?['addedAt'] ?? DateTime.now().toUtc().toIso8601String(),
     });
@@ -416,13 +512,55 @@ class _RecommendationEditorState extends State<_RecommendationEditor> {
             controller: _friend,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(labelText: 'Recommended by'),
+            decoration: InputDecoration(
+              labelText: 'Recommended by',
+              helperText: _people.isEmpty
+                  ? null
+                  : 'Pick someone below or type any name',
+              suffixIcon: _friendId == null
+                  ? null
+                  : Icon(Icons.person_rounded, color: accent),
+            ),
             onFieldSubmitted: (_) => _submit(),
           ),
+          if (_suggestions case final people when people.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final person in people)
+                    ActionChip(
+                      key: ValueKey('recommender-${person.id}'),
+                      avatar: Icon(
+                        Icons.person_outline_rounded,
+                        size: 16,
+                        color: accent,
+                      ),
+                      label: Text(person.fields['title'] ?? ''),
+                      onPressed: () {
+                        _friend.text = person.fields['title'] ?? '';
+                        _friend.selection = TextSelection.collapsed(
+                          offset: _friend.text.length,
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     ),
     actions: [
+      if (widget.fields != null)
+        TextButton(
+          onPressed: () => Navigator.pop(context, {'__delete': 'yes'}),
+          style: TextButton.styleFrom(foregroundColor: coral),
+          child: const Text('Delete'),
+        ),
       TextButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
