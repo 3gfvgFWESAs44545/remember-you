@@ -2,15 +2,19 @@ part of 'home_page.dart';
 
 /// A heading with a rule after it, between Home's time groups.
 class _SectionDivider extends StatelessWidget {
-  const _SectionDivider(this.label);
+  const _SectionDivider(this.label, {this.first = false});
 
   final String label;
+
+  /// The first group sits straight under its "Coming up" heading; later
+  /// ones get the same gap as any other section.
+  final bool first;
 
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      padding: EdgeInsets.fromLTRB(4, first ? 0 : 22, 4, 8),
       child: Row(
         children: [
           Text(
@@ -65,27 +69,42 @@ class _HomeHeading extends StatelessWidget {
   final String? action;
   final VoidCallback? onAction;
 
+  // Every heading is the same height, with or without its link, so the gap
+  // above each one matches. A 48dp row keeps the link a full tap target and
+  // puts about 22dp above the title and 12dp below it.
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 18, 0, 2),
-    child: Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+    padding: const EdgeInsets.fromLTRB(4, 10, 0, 0),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ),
-        ),
-        if (action case final label?)
-          TextButton(
-            onPressed: onAction,
-            style: TextButton.styleFrom(foregroundColor: muted),
-            child: Text(label),
-          ),
-      ],
+          if (action case final label?)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                foregroundColor: muted,
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(label),
+            ),
+        ],
+      ),
     ),
   );
 }

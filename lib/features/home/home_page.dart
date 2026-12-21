@@ -550,13 +550,12 @@ class _HomePageState extends State<HomePage> {
                     .putIfAbsent(homeSectionFor(item.due, today), () => [])
                     .add(item);
               }
-              for (final MapEntry(key: label, value: items)
-                  in sections.entries) {
+              for (final (index, MapEntry(key: label, value: items))
+                  in sections.entries.indexed) {
                 rows
-                  ..add(_SectionDivider(label))
+                  ..add(_SectionDivider(label, first: index == 0))
                   ..add(
                     Container(
-                      margin: const EdgeInsets.only(bottom: 4),
                       decoration: BoxDecoration(
                         color: porcelain,
                         borderRadius: BorderRadius.circular(18),

@@ -156,7 +156,6 @@ class _ListsPageState extends State<ListsPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
                   const SettingsLabel('Lists'),
                   if (snapshot.hasError)
                     OutlinedButton(
@@ -177,7 +176,7 @@ class _ListsPageState extends State<ListsPage> {
                         crossAxisSpacing: 12,
                         mainAxisExtent: MediaQuery.textScalerOf(
                           context,
-                        ).scale(140),
+                        ).scale(118),
                       ),
                       children: [
                         for (final list in AppList.values)

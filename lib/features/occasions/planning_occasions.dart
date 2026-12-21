@@ -205,7 +205,7 @@ extension _OccasionPlanning on _PlanningPageState {
     final art = entry.art;
     final showSummary = record.fields['complete'] != 'yes' && total > 0;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: OccasionArtwork(art: art, size: 40),
       title: Text(
         entry.personBirthday

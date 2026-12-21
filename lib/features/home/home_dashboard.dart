@@ -59,7 +59,6 @@ extension _HomeDashboard on _HomePageState {
         : () => _open(item.area, recordId: item.recordId);
     return Container(
       key: const ValueKey('home-next-up'),
-      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: porcelain,
         borderRadius: BorderRadius.circular(22),
@@ -78,7 +77,7 @@ extension _HomeDashboard on _HomePageState {
         child: InkWell(
           onTap: open,
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -123,7 +122,7 @@ extension _HomeDashboard on _HomePageState {
                   ),
                 ],
                 if (ticked != null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(
@@ -438,7 +437,7 @@ extension _HomeDashboard on _HomePageState {
         ? const Color(0xffffb59a)
         : const Color(0xff8a2f1c);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(top: 12),
       child: Material(
         color: palette.dark ? const Color(0xff3d2a20) : const Color(0xffFBE4DC),
         borderRadius: BorderRadius.circular(18),
@@ -482,7 +481,7 @@ extension _HomeDashboard on _HomePageState {
   }
 
   Widget _homeHeader() => Padding(
-    padding: const EdgeInsets.only(bottom: 18),
+    padding: const EdgeInsets.only(bottom: 16),
     child: PageHeader(
       subtitle: MaterialLocalizations.of(
         context,
