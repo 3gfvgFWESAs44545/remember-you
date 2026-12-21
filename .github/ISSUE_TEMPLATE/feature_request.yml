@@ -1,0 +1,52 @@
+name: 💡 Suggest an idea
+description: A new feature, a change to how something works, or a list you'd like to see.
+title: "Idea: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape Remember You. The most useful ideas explain what you're trying to get done, so there's room to find the best way to do it.
+
+        Check the [roadmap](https://github.com/3gfvgFWESAs44545/remember-you/blob/main/ROADMAP.md) and [open ideas](https://github.com/3gfvgFWESAs44545/remember-you/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement) first. If someone has already suggested it, add a 👍 and a comment there instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the app is it about?
+      options:
+        - Home
+        - Occasions and birthdays
+        - Gifts and wish lists
+        - Shopping
+        - Life Admin
+        - Tasks, Catch Up or Recommendations
+        - Reminders and notifications
+        - Household sharing and sync
+        - Backups
+        - Settings and look
+        - Something new
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Tell us about the situation, and what makes it hard today.
+      placeholder: I buy the same birthday card for three people each year and have to add it to each plan by hand.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Describe how you picture it working. Sketches and screenshots are welcome.
+      placeholder: Let me copy a gift to more than one person at once.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you do instead at the moment?
+      description: Workarounds, or other apps that do this well.
+    validations:
+      required: false

@@ -1,0 +1,25 @@
+name: ❓ Ask a question
+description: Not sure how to do something? Ask here.
+title: "Question: "
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [Quick start](https://github.com/3gfvgFWESAs44545/remember-you/blob/main/docs/quick-start.md), [User guide](https://github.com/3gfvgFWESAs44545/remember-you/blob/main/docs/user-guide.md) and [Household setup](https://github.com/3gfvgFWESAs44545/remember-you/blob/main/docs/household-guide.md) answer most questions. If yours isn't there, ask away. Unclear guides get fixed too.
+
+        **Issues are public.** Please leave out real names, GitHub access tokens and backup passwords.
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to know?
+      placeholder: How do I invite my partner to our household?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: Which screens or guide pages you looked at, if any.
+    validations:
+      required: false
