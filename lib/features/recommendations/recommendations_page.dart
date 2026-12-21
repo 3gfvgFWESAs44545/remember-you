@@ -352,7 +352,7 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                       SectionBanner(
                         title: 'Recommendations',
                         subtitle: records.isEmpty
-                            ? 'Save what friends suggest watching, playing or reading.'
+                            ? 'What friends say to try'
                             : matching.isEmpty
                             ? ''
                             : pending.isEmpty

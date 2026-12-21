@@ -73,7 +73,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('1 renewal due in the next 60 days.'), findsOneWidget);
+    expect(find.text('1 due in the next 60 days'), findsOneWidget);
     await tester.tap(find.byTooltip('Filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Due soon (1)'));

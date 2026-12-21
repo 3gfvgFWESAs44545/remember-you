@@ -114,10 +114,7 @@ void main() {
     ]);
     await tester.tap(find.text('Gift ideas'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Keep ideas, budgets and surprises in one place.'),
-      findsOneWidget,
-    );
+    expect(find.text('Ideas, budgets and surprises'), findsOneWidget);
   });
 
   testWidgets(
@@ -294,10 +291,7 @@ void main() {
 
     await tester.tap(find.text('Occasions'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Give yourself time to plan for the dates that matter.'),
-      findsOneWidget,
-    );
+    expect(find.text('Plan ahead for dates that matter'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();

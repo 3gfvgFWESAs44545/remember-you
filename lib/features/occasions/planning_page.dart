@@ -264,12 +264,10 @@ class _PlanningPageState extends State<PlanningPage> {
   };
 
   String get _introduction => switch (widget.kind) {
-    RecordKind.people => 'Everyone you celebrate, with their gift ideas.',
-    RecordKind.occasions =>
-      'Give yourself time to plan for the dates that matter.',
-    RecordKind.gifts => 'Keep ideas, budgets and surprises in one place.',
-    RecordKind.renewals =>
-      'See what is due and keep a record of past renewals.',
+    RecordKind.people => 'Everyone you celebrate',
+    RecordKind.occasions => 'Plan ahead for dates that matter',
+    RecordKind.gifts => 'Ideas, budgets and surprises',
+    RecordKind.renewals => 'Renewals and what’s due',
     RecordKind.recommendations ||
     RecordKind.tasks ||
     RecordKind.catchUp ||
@@ -847,10 +845,9 @@ class _PlanningPageState extends State<PlanningPage> {
                         : widget.kind == RecordKind.renewals &&
                               sorted.isNotEmpty
                         ? switch (upcoming.length) {
-                            0 => 'No renewals due in the next 60 days.',
-                            1 => '1 renewal due in the next 60 days.',
-                            final count =>
-                              '$count renewals due in the next 60 days.',
+                            0 => 'Nothing due in the next 60 days',
+                            1 => '1 due in the next 60 days',
+                            final count => '$count due in the next 60 days',
                           }
                         : widget.kind == RecordKind.people && sorted.isNotEmpty
                         ? '${sorted.length} ${sorted.length == 1 ? 'person' : 'people'} you celebrate'
