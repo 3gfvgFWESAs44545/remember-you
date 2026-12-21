@@ -80,9 +80,9 @@ Tap the gear on the Shopping list for **Shopping settings**:
 - **Ticked-off items**: hide them straight away, or keep them struck through until you tap **Finish the trip**.
 - **Tick sounds**: on or off.
 
-| Shopping by aisle | Frozen and fresh aisles |
+| Shopping by aisle | Aisles and your catalogue |
 | :---: | :---: |
-| <img src="screenshots/shopping.png" width="238" alt="Shopping items grouped into illustrated aisle cards"> | <img src="screenshots/shopping-frozen.png" width="238" alt="The Frozen aisle with fictional shopping items and its own artwork"> |
+| <img src="screenshots/shopping.png" width="238" alt="Shopping items grouped into aisle cards"> | <img src="screenshots/shopping-frozen.png" width="238" alt="The end of the shopping list with the Frozen aisle and the Collected catalogue"> |
 
 ## Life Admin
 
