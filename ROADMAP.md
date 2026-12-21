@@ -20,4 +20,3 @@ People who enjoy the app can leave a small donation through Ko-fi, with card pay
 
 - [ ] Turn on **Private vulnerability reporting** in the repository’s security settings, so the [security policy](SECURITY.md) works. [GitHub’s steps](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configuring-private-vulnerability-reporting-for-a-repository).
 - [ ] Add a short description, topics such as `android`, `flutter` and `organiser`, and the app icon as the social preview image.
-- [ ] Remove the “While the repository is private” note from the [Quick start](docs/quick-start.md).

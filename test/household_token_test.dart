@@ -32,7 +32,7 @@ const _repository = 'example/household-data';
     }
     final path = request.url.path;
     if (path == '/user') {
-      return http.Response(jsonEncode({'login': 'kayleigh'}), 200);
+      return http.Response(jsonEncode({'login': 'alex'}), 200);
     }
     if (path == '/repos/$_repository') {
       return http.Response(
@@ -237,11 +237,11 @@ void main() {
         memberName: name,
       );
     }
-    expect(await owner.readSetting(householdLoginKey), 'kayleigh');
+    expect(await owner.readSetting(householdLoginKey), 'alex');
     expect(await partner.readSetting(householdLoginKey), 'Sam');
     expect(
       jsonDecode((await partner.readSetting(householdMembersKey))!),
-      containsAll(['kayleigh', 'Sam']),
+      containsAll(['alex', 'Sam']),
     );
   });
 

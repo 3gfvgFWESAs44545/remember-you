@@ -4,7 +4,7 @@
 
 ## 1. Install on Android
 
-Open the [latest release](https://github.com/3gfvgFWESAs44545/remember-you/releases/latest) on your phone and tap the `.apk` file under **Assets**. If there are two, pick the one ending in `-arm64.apk`, and use the other only if Android says it can’t install it. Open the downloaded file. If Android asks, allow installation from the browser or file manager you used. While the repository is private, you’ll need to sign in to GitHub with an account that has access.
+Open the [latest release](https://github.com/3gfvgFWESAs44545/remember-you/releases/latest) on your phone and tap the `.apk` file under **Assets**. If there are two, pick the one ending in `-arm64.apk`, and use the other only if Android says it can’t install it. Open the downloaded file. If Android asks, allow installation from the browser or file manager you used.
 
 Updating an existing installation? Make a personal backup first, then open the APK over the installed app. A matching development signature lets Android update in place. If Android reports a signature mismatch, keep your installed app and backup until you’ve confirmed how you’ll restore your data. [Backup and restore](user-guide.md#back-up-and-restore).
 
@@ -33,6 +33,6 @@ After **Get started**, the app asks if you’re joining someone’s household.
 
 ## 4. Make it yours
 
-Open **Lists** and tap the gear to switch on Task List, Catch Up, Wish List or Recommendations. Tap the gear on Home for Settings: reminders, the bottom bar, the app’s look and backup. To explore with sample records, use **Settings → Debug tools → Add dummy data** in personal mode. This adds records to the current personal workspace.
+Open **Lists** and tap the gear to switch on Task List, Catch Up, Wish List or Recommendations. Tap the gear on Home for Settings: reminders, the bottom bar, the app’s look and backup.
 
 [Explore every section in the user guide](user-guide.md).
