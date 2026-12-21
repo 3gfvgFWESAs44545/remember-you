@@ -1,17 +1,17 @@
 import 'dart:convert';
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
-import 'package:remember_you/features/planning/planning_page.dart';
+import 'package:remember_you/features/occasions/planning_page.dart';
 
 void main() {
   testWidgets('a Home renewal shortcut opens that record’s detail screen', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -35,13 +35,13 @@ void main() {
     expect(find.text('Home insurance'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Here’s what’s coming up.'), findsOneWidget);
+    expect(find.text('Today’s page'), findsOneWidget);
   });
 
   testWidgets('Life Admin separates upcoming and overdue renewals', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -73,7 +73,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('1 renewal due in the next 60 days.'), findsOneWidget);
+    expect(find.text('1 due in the next 60 days'), findsOneWidget);
     await tester.tap(find.byTooltip('Filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Due soon (1)'));
@@ -100,7 +100,7 @@ void main() {
   testWidgets(
     'overdue custom renewal keeps its draft and requires a future date',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       final today = DateUtils.dateOnly(DateTime.now());
       await tester.runAsync(() async {
@@ -149,7 +149,7 @@ void main() {
   testWidgets(
     'an overdue renewal keeps both sets of terms and schedules a future date',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       final today = DateTime.now();
       final oldDue = dateValue(DateTime(today.year - 2, today.month, 1));

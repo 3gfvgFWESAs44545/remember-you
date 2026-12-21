@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/extra_tools.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/workspace_setup.dart';
 import 'package:remember_you/features/onboarding/setup_page.dart';
 
@@ -24,7 +24,9 @@ void main() {
     );
     for (final label in [
       'Get started',
-      'Just for me',
+      'No, set up on my own',
+      'Next',
+      'Next',
       'Next',
       'Next',
       'Go to my home',
@@ -46,10 +48,63 @@ void main() {
     }
     expect(finished, isTrue);
   });
+  testWidgets('personal setup suggests occasions by country and can skip', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    WorkspaceSetup? finished;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SetupPage(
+          onFinish: (setup, _, _) async => finished = setup,
+          onJoinHousehold: (_) async {},
+        ),
+      ),
+    );
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Get started'));
+    await tap(find.text('No, set up on my own'));
+    expect(find.text('Which occasions should\nwe remind you about?'), findsOne);
+    expect(find.text('Mother’s Day'), findsOne);
+    await tap(find.text('US'));
+    expect(find.text('Thanksgiving'), findsOne);
+    expect(find.text('Mother’s Day (US)'), findsOne);
+    await tap(find.text('Next'));
+
+    await tester.enterText(find.byType(TextField), 'Mum');
+    await tap(find.text('Next'));
+
+    expect(find.text('Car insurance'), findsOne);
+    expect(find.text('MOT'), findsNothing);
+    await tap(find.byKey(const ValueKey('skip-step')));
+
+    expect(find.text('Shopping list'), findsOne);
+    await tap(find.text('Next'));
+    expect(find.byKey(const ValueKey('household-nudge')), findsOne);
+    await tap(find.text('Go to my home'));
+
+    expect(finished!.people.single.name, 'Mum');
+    expect(finished!.presets, SetupRegion.us.recommended.toSet());
+    expect(finished!.lifeAdmin, isEmpty);
+  });
+
+  test('US Mother’s Day is the second Sunday of May', () {
+    expect(OccasionPreset.usMothersDay.inYear(2026), DateTime(2026, 5, 10));
+    expect(OccasionPreset.usMothersDay.inYear(2027), DateTime(2027, 5, 9));
+    expect(OccasionPreset.usMothersDay.inYear(2033), DateTime(2033, 5, 8));
+  });
+
   test('household setup seeds a shareable plan only once', () async {
-    final household = ShoppingDatabase.withExecutor(
+    final household = AppDatabase.withExecutor(
       NativeDatabase.memory(),
-      sharedShopping: true,
+      isHousehold: true,
     );
     addTearDown(household.close);
     await household.initialize();
@@ -58,6 +113,7 @@ void main() {
       presets: {OccasionPreset.christmas},
       anniversary: DateTime(2027, 8, 9),
       tools: (shopping: true, lifeAdmin: false),
+      lifeAdmin: {'Passport expiry': DateTime(2030, 3, 1)},
     );
 
     await finishWorkspaceSetup(household, setup);
@@ -70,6 +126,13 @@ void main() {
       shared.map((entry) => entry.fields?['title']),
       unorderedEquals(['Avery', 'Christmas', 'Our Anniversary']),
     );
+    // Life Admin stays private until someone shares it.
+    final passport = (await household.loadRecords(
+      RecordKind.renewals,
+    )).single.fields;
+    expect(passport['title'], 'Passport expiry');
+    expect(passport['date'], '2030-03-01');
+    expect(passport['recurrence'], 'One-off');
     expect(
       shared.singleWhere((entry) => entry.kind == 'people').fields?['date'],
       '1993-04-19',
@@ -79,9 +142,9 @@ void main() {
   test(
     'household setup preserves planning records already on the device',
     () async {
-      final household = ShoppingDatabase.withExecutor(
+      final household = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(household.close);
       await household.initialize();
@@ -93,6 +156,7 @@ void main() {
         presets: {OccasionPreset.christmas},
         anniversary: null,
         tools: allExtraTools,
+        lifeAdmin: const {},
       ));
 
       expect(

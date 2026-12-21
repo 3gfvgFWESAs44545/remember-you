@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../sync/household_sync.dart';
 
 class HouseholdMembersPage extends StatefulWidget {
@@ -89,10 +90,10 @@ class _HouseholdMembersPageState extends State<HouseholdMembersPage> {
                   32 + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 37,
-                    backgroundColor: Color(0xfff0e0f6),
-                    foregroundColor: plum,
+                    backgroundColor: washFor(const Color(0xfff0e0f6)),
+                    foregroundColor: accent,
                     child: Icon(Icons.groups_outlined, size: 38),
                   ),
                   const SizedBox(height: 14),
@@ -118,8 +119,8 @@ class _HouseholdMembersPageState extends State<HouseholdMembersPage> {
                     Card(
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: const Color(0xfff0e0f6),
-                          foregroundColor: plum,
+                          backgroundColor: washFor(const Color(0xfff0e0f6)),
+                          foregroundColor: accent,
                           child: Text(
                             member.login.characters.first.toUpperCase(),
                           ),

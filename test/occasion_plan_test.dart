@@ -1,106 +1,107 @@
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
-import 'package:remember_you/features/planning/occasion_plan_page.dart';
-import 'package:remember_you/features/planning/planning_page.dart';
+import 'package:remember_you/data/occasion_plans.dart';
+import 'package:remember_you/features/occasions/planning_page.dart';
+
+import 'support/quick_add.dart';
 
 void main() {
-  testWidgets('Occasions filters both birthday sources and opens their plans', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
-    addTearDown(tester.view.reset);
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
-    addTearDown(database.close);
-    final today = DateTime.now();
-    final birthday = DateUtils.addDaysToDate(today, 5);
-    await tester.runAsync(() async {
-      await database.initialize();
-      await database.saveRecord(RecordKind.people, {
-        'title': 'Avery',
-        'date': dateValue(DateTime(1994, birthday.month, birthday.day)),
-        'birthdayTaskYear': '${birthday.year}',
-        'birthdayTasks': writeOccasionTasks(const [
-          (title: 'Choose a card', done: true),
-          (title: 'Bake the cake', done: false),
-        ]),
-      });
-      await database.saveRecord(RecordKind.people, {'title': 'James'});
-      for (final (name, art, days) in [
-        ('Leo turns 30', 'birthday', 22),
-        ('Spooky night', 'halloween', 12),
-        ('Our anniversary', 'anniversary', 16),
-        ('Family dinner', 'custom', 18),
-      ]) {
-        await database.saveRecord(RecordKind.occasions, {
-          'title': name,
-          'occasionArt': art,
-          'date': dateValue(DateUtils.addDaysToDate(today, days)),
-          'recurrence': 'Yearly',
+  testWidgets(
+    'People holds birthdays and Occasions keeps birthdays saved as occasions',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
+      addTearDown(database.close);
+      final today = DateTime.now();
+      final birthday = DateUtils.addDaysToDate(today, 5);
+      await tester.runAsync(() async {
+        await database.initialize();
+        await database.saveRecord(RecordKind.people, {
+          'title': 'Avery',
+          'date': dateValue(DateTime(1994, birthday.month, birthday.day)),
+          'birthdayTaskYear': '${birthday.year}',
+          'birthdayTasks': writeOccasionTasks(const [
+            (title: 'Choose a card', done: true),
+            (title: 'Bake the cake', done: false),
+          ]),
         });
+        await database.saveRecord(RecordKind.people, {'title': 'James'});
+        for (final (name, art, days) in [
+          ('Leo turns 30', 'birthday', 22),
+          ('Spooky night', 'halloween', 12),
+          ('Our anniversary', 'anniversary', 16),
+          ('Family dinner', 'custom', 18),
+        ]) {
+          await database.saveRecord(RecordKind.occasions, {
+            'title': name,
+            'occasionArt': art,
+            'date': dateValue(DateUtils.addDaysToDate(today, days)),
+            'recurrence': 'Yearly',
+          });
+        }
+      });
+      await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+      await tester.pumpAndSettle();
+
+      // People holds everyone's birthdays.
+      await tester.tap(find.text('People'));
+      await tester.pumpAndSettle();
+      expect(find.text('Avery'), findsOneWidget);
+      expect(find.textContaining('Turns 32'), findsOneWidget);
+      expect(find.text('James'), findsOneWidget);
+      expect(find.text('Leo turns 30'), findsNothing);
+      // Tapping someone opens their page, and their birthday card opens
+      // the full birthday plan.
+      await tester.tap(find.text('Avery'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('person-birthday-plan')));
+      await tester.pumpAndSettle();
+      expect(find.text('Birthday plan'), findsOneWidget);
+      expect(find.text('Bake the cake'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Birthdays saved as occasions stay with Occasions.
+      await tester.tap(find.text('Occasions'));
+      await tester.pumpAndSettle();
+      expect(find.text("Avery's birthday"), findsNothing);
+      final birthdayOccasion = find.text('Leo turns 30');
+      await tester.scrollUntilVisible(birthdayOccasion, 200);
+      await tester.tap(birthdayOccasion);
+      await tester.pumpAndSettle();
+      expect(find.text('Occasion plan'), findsOneWidget);
+      expect(find.text('Add birthday starter checklist'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byTooltip('Filter'), -200);
+
+      for (final (filter, title) in [
+        ('Holidays', 'Spooky night'),
+        ('Anniversaries', 'Our anniversary'),
+        ('Other', 'Family dinner'),
+        ('All', 'Spooky night'),
+      ]) {
+        await tester.tap(find.byTooltip('Filter'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(filter));
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
       }
-    });
-    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Occasions'));
-    await tester.pumpAndSettle();
-
-    final birthdayFromPeople = find.text("Avery's birthday");
-    final birthdayOccasion = find.text('Leo turns 30');
-    await tester.tap(find.byTooltip('Filter'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Birthdays'));
-    await tester.pumpAndSettle();
-    expect(birthdayFromPeople, findsOneWidget);
-    expect(birthdayOccasion, findsOneWidget);
-    expect(find.text("James's birthday"), findsNothing);
-    expect(find.text('1 thing left to do'), findsOneWidget);
-    expect(find.text('Spooky night'), findsNothing);
-
-    await tester.tap(birthdayFromPeople);
-    await tester.pumpAndSettle();
-    expect(find.text('Birthday plan'), findsOneWidget);
-    expect(find.text('Bake the cake'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.text('Spooky night'), findsNothing);
-    await tester.tap(birthdayOccasion);
-    await tester.pumpAndSettle();
-    expect(find.text('Occasion plan'), findsOneWidget);
-    expect(find.text('Add birthday starter checklist'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    for (final (filter, title) in [
-      ('Holidays', 'Spooky night'),
-      ('Anniversaries', 'Our anniversary'),
-      ('Other', 'Family dinner'),
-      ('All', "Avery's birthday"),
-    ]) {
-      await tester.tap(find.byTooltip('Filter'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(filter));
-      await tester.pumpAndSettle();
-      expect(find.text(title), findsOneWidget);
-      expect(
-        birthdayFromPeople,
-        filter == 'All' ? findsOneWidget : findsNothing,
-      );
-    }
-    expect(find.text('Spooky night'), findsOneWidget);
-    expect(
-      tester.getTopLeft(birthdayFromPeople).dy,
-      lessThan(tester.getTopLeft(find.text('Spooky night')).dy),
-    );
-  });
+      expect(find.text('1 thing left to do'), findsNothing);
+    },
+  );
 
   testWidgets(
     'yearly rollover moves old gifts to history and counts new gifts',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
@@ -139,14 +140,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 thing left to do'), findsNothing);
       expect(find.text('Last year’s cookbook'), findsNothing);
-      await tester.tap(find.text('Gift history'));
+      await tester.tap(find.byTooltip('History'));
       await tester.pumpAndSettle();
       expect(find.text('Last year’s cookbook'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       expect(
         find.widgetWithText(CheckboxListTile, 'Last year’s cookbook'),
         findsNothing,
       );
-      await tester.tap(find.text('Add gift'));
+      await quickAdd(tester, 'gift');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'New gift');
       await tester.pump();
@@ -165,9 +168,9 @@ void main() {
   testWidgets(
     'making a shared gift private explains the sync and history effects',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(
+      final database = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(database.close);
       await tester.runAsync(() async {
@@ -189,10 +192,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // Tapping a gift opens its editor, like a shopping item.
       await tester.tap(find.text('Book tokens'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit'));
-      await tester.pumpAndSettle();
+      expect(find.text('Delete'), findsOneWidget);
       expect(find.text('Included in the next household sync.'), findsOneWidget);
       final household = find.descendant(
         of: find.byType(AlertDialog),
@@ -214,7 +217,7 @@ void main() {
   testWidgets('an upcoming occasion on Home opens its plan directly', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -228,17 +231,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Family dinner'));
     await tester.pumpAndSettle();
-    expect(find.text('What’s left to do'), findsOneWidget);
+    expect(find.text('Tasks'), findsWidgets);
     expect(find.textContaining('starter checklist'), findsNothing);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Here’s what’s coming up.'), findsOneWidget);
+    expect(find.text('Today’s page'), findsOneWidget);
   });
 
   testWidgets('Home reflects checklist changes and counts this year’s gifts', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -268,8 +271,8 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    expect(find.text('1 of 2 gifts purchased'), findsOneWidget);
-    expect(find.text('2 things left to do'), findsOneWidget);
+    expect(find.text('1 of 2 gifts bought'), findsOneWidget);
+    expect(find.text('1 of 3 ticked off'), findsOneWidget);
     expect(
       tester
           .widget<LinearProgressIndicator>(
@@ -292,8 +295,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('1 of 2 gifts purchased'), findsOneWidget);
-    expect(find.text('1 thing left to do'), findsOneWidget);
+    expect(find.text('1 of 2 gifts bought'), findsOneWidget);
+    expect(find.text('2 of 3 ticked off'), findsOneWidget);
     expect(
       tester
           .widget<LinearProgressIndicator>(
@@ -311,7 +314,7 @@ void main() {
   testWidgets(
     'Home opens this year’s birthday checklist and counts its gifts',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
@@ -353,25 +356,32 @@ void main() {
       expect(find.text('Our Anniversary'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('A later occasion'), 220);
       expect(find.text('A later occasion'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text("Emma's birthday"), -220);
+      await tester.scrollUntilVisible(find.textContaining('Emma turns'), -220);
       await tester.pumpAndSettle();
-      await tester.tap(find.text("Emma's birthday"));
+      await tester.tap(find.textContaining('Emma turns'));
       await tester.pumpAndSettle();
       expect(find.text('Birthday plan'), findsOneWidget);
-      expect(find.text('What’s left to do'), findsOneWidget);
+      expect(find.text('Tasks'), findsWidgets);
       expect(find.text('Unassigned gift idea'), findsNothing);
-      await tester.tap(find.text('Gift history'));
+      await tester.tap(find.byTooltip('History'));
       await tester.pumpAndSettle();
       expect(find.text('Last year’s flowers'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Add task'));
+      await quickAdd(tester, 'task');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Post a card');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(find.text('Post a card'), findsOneWidget);
 
-      await tester.tap(find.text('Add gift'));
+      // Emma's saved idea is offered first.
+      await quickAdd(tester, 'gift');
+      await tester.pumpAndSettle();
+      expect(find.text('Ideas for Emma'), findsOneWidget);
+      expect(find.text('Unassigned gift idea'), findsOneWidget);
+      await tester.tap(find.text('A new gift idea'));
       await tester.pumpAndSettle();
       expect(find.text('Private surprise'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).first, 'Garden gloves');
@@ -385,25 +395,28 @@ void main() {
 
       await tester.tap(find.byTooltip('Person details'));
       await tester.pumpAndSettle();
-      expect(find.text('Person details'), findsOneWidget);
+      // The person button opens their page in People.
       expect(find.text('Interests: Gardening'), findsOneWidget);
       expect(find.text('James'), findsNothing);
-      await tester.tap(find.text('Gift ideas'));
+      await tester.scrollUntilVisible(find.text('Garden gloves'), 200);
+      await tester.ensureVisible(find.text('Garden gloves'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Garden gloves'));
       await tester.pumpAndSettle();
       expect(find.text('Gifts for Emma'), findsOneWidget);
       for (var i = 0; i < 3; i++) {
         await tester.pageBack();
         await tester.pumpAndSettle();
       }
-      expect(find.textContaining('1 of 1 gift purchased'), findsOneWidget);
-      expect(find.text('1 thing left to do'), findsOneWidget);
+      expect(find.text('Gift bought'), findsOneWidget);
+      expect(find.text('1 of 2 ticked off'), findsOneWidget);
     },
   );
 
   testWidgets(
     'Christmas opens a checklist with linked gifts and saves progress',
     (tester) async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await tester.runAsync(() async {
         await database.initialize();
@@ -437,7 +450,7 @@ void main() {
       expect(find.text('1 thing left to do'), findsOneWidget);
       await tester.tap(find.text('Christmas'));
       await tester.pumpAndSettle();
-      expect(find.text('What’s left to do'), findsOneWidget);
+      expect(find.text('Tasks'), findsWidgets);
       expect(find.text('Cookbook'), findsOneWidget);
       await tester.tap(find.text('Add Christmas starter checklist'));
       await tester.pumpAndSettle();
@@ -465,9 +478,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('8 things left to do'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Add gift'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add gift'));
+      await quickAdd(tester, 'gift');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Book tokens');
       await tester.pump();
@@ -486,7 +497,11 @@ void main() {
       expect(gift.fields['occasion'], 'Christmas');
       expect(gift.fields['visibility'], 'Private surprise');
       final giftTile = find.widgetWithText(CheckboxListTile, 'Book tokens');
-      await tester.ensureVisible(giftTile);
+      await tester.scrollUntilVisible(
+        giftTile,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.pumpAndSettle();
       await tester.tap(giftTile);
       await tester.pumpAndSettle();
@@ -502,47 +517,50 @@ void main() {
     },
   );
 
-  testWidgets('a renamed Halloween preset adds only missing starter tasks', (
+  testWidgets('the starter checklist is only offered with no tasks', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
-    const existingTasks = [
-      (title: 'get sweets for trick-or-treaters', done: true),
-      (title: 'Ask neighbours about the street party', done: false),
-    ];
-    const title = 'Our spooky party';
     await tester.runAsync(() async {
       await database.initialize();
       await database.saveRecord(RecordKind.occasions, {
-        'title': title,
+        'title': 'Our spooky party',
         'occasionArt': 'halloween',
         'date': dateValue(DateTime.now()),
         'recurrence': 'Yearly',
-        'tasks': writeOccasionTasks(existingTasks),
+        'tasks': writeOccasionTasks(const [
+          (title: 'Ask neighbours about the street party', done: false),
+        ]),
+      });
+      await database.saveRecord(RecordKind.occasions, {
+        'title': 'Pumpkin night',
+        'occasionArt': 'halloween',
+        'date': dateValue(DateTime.now()),
+        'recurrence': 'Yearly',
       });
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(title));
+    await tester.tap(find.text('Our spooky party'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('starter checklist'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pumpkin night'));
     await tester.pumpAndSettle();
     final starter = find.text('Add Halloween starter checklist');
     await tester.tap(starter);
     await tester.pumpAndSettle();
-
     expect(starter, findsNothing);
-    expect(find.text('5 things left to do'), findsOneWidget);
     expect(find.text('Get a pumpkin for carving'), findsOneWidget);
-    final plan = (await database.loadRecords(RecordKind.occasions)).single;
-    final tasks = readOccasionTasks(plan.fields['tasks']);
-    expect(tasks, hasLength(6));
-    expect(tasks.take(2), existingTasks);
   });
 
   testWidgets('a person’s birthday starter applies to the upcoming birthday', (
     tester,
   ) async {
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     final today = DateTime.now();
     final birthday = DateUtils.addDaysToDate(today, 18);
@@ -559,7 +577,7 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("Avery's birthday"));
+    await tester.tap(find.textContaining('Avery turns'));
     await tester.pumpAndSettle();
     final starter = find.text('Add birthday starter checklist');
     await tester.tap(starter);

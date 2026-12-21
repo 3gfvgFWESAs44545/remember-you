@@ -1,12 +1,12 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 
 void main() {
   test(
     'debug data adds linked examples and preserves existing items',
     () async {
-      final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await database.initialize();
       await database.writeSetting('mode', 'personal');
@@ -44,9 +44,7 @@ void main() {
 
       await database.clearDebugSections(DebugSection.values.toSet());
       expect(await database.loadItems(), isEmpty);
-      for (final kind in RecordKind.values.where(
-        (kind) => kind != RecordKind.settings,
-      )) {
+      for (final kind in RecordKind.values) {
         expect(await database.loadRecords(kind), isEmpty);
       }
       expect(await database.readSetting('mode'), 'personal');
@@ -54,9 +52,9 @@ void main() {
   );
 
   test('debug operations do not modify a household workspace', () async {
-    final database = ShoppingDatabase.withExecutor(
+    final database = AppDatabase.withExecutor(
       NativeDatabase.memory(),
-      sharedShopping: true,
+      isHousehold: true,
     );
     addTearDown(database.close);
     await database.initialize();

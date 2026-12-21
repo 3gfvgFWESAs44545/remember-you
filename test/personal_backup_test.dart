@@ -2,16 +2,16 @@ import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/extra_tools.dart';
 
 void main() {
   test(
     'personal restore keeps links, private records and shopping details',
     () async {
-      final source = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final source = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(source.close);
-      final target = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final target = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(target.close);
       await source.initialize();
       await target.initialize();
@@ -50,7 +50,7 @@ void main() {
       await source.writeSetting('aisleOrder', '["bakery"]');
       await source.writeSetting('notifications', 'enabled');
       await source.writeExtraTools((shopping: false, lifeAdmin: true));
-      await source.setRecommendationsEnabled(true);
+      await source.writeSetting('showRecommendations', 'yes');
       const recommendation = {
         'title': 'The Iron Giant',
         'recommendedBy': 'Avery',
@@ -60,10 +60,9 @@ void main() {
       };
       await source.saveRecord(RecordKind.recommendations, recommendation);
       await source.writeOptionalLists({
-        OptionalList.recommendations,
-        OptionalList.tasks,
-        OptionalList.catchUp,
-        OptionalList.wishes,
+        AppList.recommendations,
+        AppList.tasks,
+        AppList.wishes,
       });
       await source.saveRecord(RecordKind.tasks, {
         'title': 'Buy paint',
@@ -108,8 +107,7 @@ void main() {
       expect(await target.readSetting('aisleOrder'), '["bakery"]');
       expect(await target.readSetting('notifications'), isNull);
       expect(await target.readExtraTools(), (shopping: false, lifeAdmin: true));
-      expect(await target.recommendationsEnabled(), isTrue);
-      expect(await target.readOptionalLists(), OptionalList.values.toSet());
+      expect(await target.readEnabledLists(), containsAll(AppList.optional));
       expect(
         (await target.loadRecords(RecordKind.tasks)).single.fields['date'],
         '2027-02-05',
@@ -133,7 +131,7 @@ void main() {
   );
 
   test('a malformed backup rolls back earlier inserts', () async {
-    final target = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final target = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(target.close);
     await target.initialize();
     final backup = jsonEncode({

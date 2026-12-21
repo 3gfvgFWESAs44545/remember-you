@@ -5,8 +5,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:remember_you/data/shopping_database.dart';
-import 'package:remember_you/features/planning/occasion_plan_page.dart';
+import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/sync/household_sync.dart';
 
 SharedEntry item(
@@ -42,13 +42,13 @@ void main() {
   test(
     'tasks and shared wishes sync in a separate file and retain the assignee',
     () async {
-      final first = ShoppingDatabase.withExecutor(
+      final first = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
-      final second = ShoppingDatabase.withExecutor(
+      final second = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(first.close);
       addTearDown(second.close);
@@ -129,7 +129,15 @@ void main() {
         (await second.loadRecords(RecordKind.wishes)).single.fields['title'],
         'Shared headphones',
       );
-      expect(files, hasLength(2));
+      // Household data, the shared lists and the member list.
+      expect(files, hasLength(3));
+      final members = files.entries.singleWhere(
+        (file) => file.key.endsWith('/remember-you-members.json'),
+      );
+      expect(jsonDecode(utf8.decode(base64Decode(members.value)))['members'], [
+        'Avery',
+        'Jordan',
+      ]);
       final core = files.entries.singleWhere(
         (file) => file.key.endsWith('/remember-you-household.json'),
       );
@@ -148,54 +156,11 @@ void main() {
   );
 
   test(
-    'household setup creates a private repository with an initial commit',
-    () async {
-      final client = MockClient((request) async {
-        expect(request.method, 'POST');
-        expect(request.url, Uri.https('api.github.com', '/user/repos'));
-        expect(request.headers['authorization'], 'Bearer fake');
-        expect(jsonDecode(request.body), containsPair('private', true));
-        expect(jsonDecode(request.body), containsPair('auto_init', true));
-        return http.Response(
-          '{"private":true,"full_name":"Avery/household-data"}',
-          201,
-        );
-      });
-      addTearDown(client.close);
-      final service = GitHubHouseholdSync(client: client);
-      expect(
-        await service.createPrivateRepository(
-          name: 'household-data',
-          token: 'fake',
-        ),
-        'avery/household-data',
-      );
-      await expectLater(
-        service.createPrivateRepository(name: 'remember-you', token: 'fake'),
-        throwsA(isA<HouseholdSyncException>()),
-      );
-    },
-  );
-
-  test(
-    'a failed repository creation does not attach an existing repository',
-    () async {
-      final client = MockClient((request) async => http.Response('{}', 422));
-      addTearDown(client.close);
-      await expectLater(
-        GitHubHouseholdSync(
-          client: client,
-        ).createPrivateRepository(name: 'taken', token: 'fake'),
-        throwsA(isA<HouseholdSyncException>()),
-      );
-    },
-  );
-  test(
     'an older journal recovers the gift date still saved on device',
     () async {
-      final database = ShoppingDatabase.withExecutor(
+      final database = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(database.close);
       await database.initialize();
@@ -216,7 +181,7 @@ void main() {
           entry.id,
         ],
       );
-      await database.writeSetting('sharedOccasionMetadataBackfilled', '');
+      await database.writeSetting('sharedFieldsBackfilled', '');
 
       await database.initialize();
       final repaired = (await database.loadSharedHousehold()).single;
@@ -379,35 +344,6 @@ void main() {
     );
   });
 
-  test(
-    'household invitations request write access on a private repository',
-    () async {
-      final service = GitHubHouseholdSync(
-        client: MockClient((request) async {
-          if (request.method == 'GET') {
-            expect(request.url.path, '/repos/owner/household-data');
-            return http.Response('{"private":true}', 200);
-          }
-          expect(request.method, 'PUT');
-          expect(
-            request.url.path,
-            '/repos/owner/household-data/collaborators/avery',
-          );
-          expect(jsonDecode(request.body), {'permission': 'push'});
-          return http.Response('{}', 201);
-        }),
-      );
-      expect(
-        await service.inviteMember(
-          repository: 'owner/household-data',
-          token: 'fixture-token',
-          username: 'avery',
-        ),
-        isTrue,
-      );
-    },
-  );
-
   test('household setup accepts GitHub repository and invitation links', () {
     for (final input in [
       ' Avery/Family-Data ',
@@ -474,13 +410,13 @@ void main() {
   test(
     'two offline workspaces converge through the repository sync path',
     () async {
-      final first = ShoppingDatabase.withExecutor(
+      final first = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
-      final second = ShoppingDatabase.withExecutor(
+      final second = AppDatabase.withExecutor(
         NativeDatabase.memory(),
-        sharedShopping: true,
+        isHousehold: true,
       );
       addTearDown(first.close);
       addTearDown(second.close);
@@ -528,7 +464,7 @@ void main() {
       });
       addTearDown(client.close);
       final service = GitHubHouseholdSync(client: client);
-      Future<void> sync(ShoppingDatabase database) => database.syncHousehold(
+      Future<void> sync(AppDatabase database) => database.syncHousehold(
         service: service,
         repository: 'owner/household-data',
         token: 'fixture-token',

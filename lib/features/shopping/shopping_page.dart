@@ -1,11 +1,13 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../app/list_filter_button.dart';
-import '../../data/shopping_database.dart';
+import '../../app/palette.dart';
+import '../../data/app_database.dart';
+import 'shopping_aisles.dart';
+import 'shopping_settings_page.dart';
+import '../../log_error.dart';
 import 'shopping_sound_platform.dart'
     if (dart.library.js_interop) 'shopping_sound_web.dart';
 
@@ -16,128 +18,6 @@ typedef _ShoppingDraft = ({
   String notes,
 });
 typedef _ShoppingChoice = ({_ShoppingDraft? draft, int? restoreId});
-
-enum _AislePreset {
-  fresh(
-    'Fruit & Veg',
-    Icons.eco_outlined,
-    Color(0xffdef0e1),
-    Color(0xff235440),
-    'fresh',
-  ),
-  meat(
-    'Meat & Fish',
-    Icons.set_meal_outlined,
-    Color(0xfff9e0e2),
-    Color(0xff803941),
-    'meat',
-  ),
-  dairy(
-    'Dairy',
-    Icons.egg_alt_outlined,
-    Color(0xffffefcf),
-    Color(0xff6e5224),
-    'dairy',
-  ),
-  worldFood(
-    'World Food',
-    Icons.public_rounded,
-    Color(0xffe4e8fa),
-    Color(0xff454c83),
-    'world-food',
-  ),
-  cupboard(
-    'Food Cupboard',
-    Icons.inventory_2_outlined,
-    Color(0xfff6e6d6),
-    Color(0xff70462b),
-    'cupboard',
-  ),
-  bakery(
-    'Bakery',
-    Icons.bakery_dining_outlined,
-    Color(0xffffead7),
-    Color(0xff76482c),
-    'bakery',
-  ),
-  snacks(
-    'Treats & Snacks',
-    Icons.cookie_outlined,
-    Color(0xfff9e4d7),
-    Color(0xff85492f),
-    'snacks',
-  ),
-  drinks(
-    'Drinks',
-    Icons.local_drink_outlined,
-    Color(0xffeee3f8),
-    Color(0xff674582),
-    'drinks',
-  ),
-  alcohol(
-    'Beer, Wine & Spirits',
-    Icons.wine_bar_outlined,
-    Color(0xfff3e2eb),
-    Color(0xff723c5a),
-    'alcohol',
-  ),
-  household(
-    'Household',
-    Icons.cleaning_services_outlined,
-    Color(0xffdbf0ec),
-    Color(0xff2f5d55),
-    'household',
-  ),
-  beauty(
-    'Health & Beauty',
-    Icons.spa_outlined,
-    Color(0xfff8e2ec),
-    Color(0xff794766),
-    'beauty',
-  ),
-  baby(
-    'Baby & Toddler',
-    Icons.child_care_rounded,
-    Color(0xffffefda),
-    Color(0xff82562d),
-    'baby',
-  ),
-  pets(
-    'Pets',
-    Icons.pets_outlined,
-    Color(0xffe6edda),
-    Color(0xff4f6337),
-    'pets',
-  ),
-  frozen(
-    'Frozen',
-    Icons.ac_unit_rounded,
-    Color(0xffdceefa),
-    Color(0xff244f72),
-    'frozen',
-  );
-
-  const _AislePreset(this.label, this.icon, this.tint, this.ink, this.art);
-
-  final String label;
-  final IconData icon;
-  final Color tint;
-  final Color ink;
-  final String art;
-
-  static _AislePreset? forName(String name) =>
-      switch (name.trim().toLowerCase()) {
-        'fresh' || 'fresh & chilled' || 'produce' => fresh,
-        'pantry' => cupboard,
-        'toiletries' => beauty,
-        'freezer' => frozen,
-        'beverages' => drinks,
-        final normalized =>
-          values
-              .where((aisle) => aisle.label.toLowerCase() == normalized)
-              .firstOrNull,
-      };
-}
 
 class ShoppingPage extends StatefulWidget {
   const ShoppingPage({
@@ -150,7 +30,7 @@ class ShoppingPage extends StatefulWidget {
     this.showAppBar = true,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final String title;
   final Future<void> Function()? onSync;
   final bool addOnOpen;
@@ -164,8 +44,8 @@ class ShoppingPage extends StatefulWidget {
 class _ShoppingPageState extends State<ShoppingPage> {
   late var _shopping = _loadShopping();
   bool _saving = false;
-  bool _byAisle = true;
   bool _catalogueExpanded = false;
+  bool _sounds = true;
   final _catalogueSearch = TextEditingController();
   StreamSubscription<void>? _sharedChanges;
 
@@ -189,14 +69,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
     super.dispose();
   }
 
-  Future<({List<ShoppingItem> items, List<String> order})>
+  Future<({List<ShoppingItem> items, ShoppingPreferences preferences})>
   _loadShopping() async {
     final items = await widget.database.loadItems();
-    final stored = await widget.database.readSetting('aisleOrder');
-    final order = stored == null
-        ? <String>[]
-        : List<String>.from(jsonDecode(stored) as List);
-    return (items: items, order: order);
+    final preferences = await loadShoppingPreferences(
+      widget.database,
+      items: items,
+    );
+    _sounds = preferences.sounds;
+    return (items: items, preferences: preferences);
   }
 
   void _reload() {
@@ -205,76 +86,36 @@ class _ShoppingPageState extends State<ShoppingPage> {
     });
   }
 
-  Future<void> _reorder(Map<String, String> names) async {
-    final list = names.keys.toList();
-    final result = await showDialog<List<String>>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
-          title: const Text('Aisle order'),
-          content: SizedBox(
-            width: 420,
-            height: 260,
-            child: ReorderableListView.builder(
-              itemCount: list.length,
-              buildDefaultDragHandles: false,
-              onReorderItem: (oldIndex, newIndex) => refresh(() {
-                list.insert(newIndex, list.removeAt(oldIndex));
-              }),
-              itemBuilder: (context, index) => ListTile(
-                key: ValueKey(list[index]),
-                title: Text(names[list[index]]!),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Move ${names[list[index]]!} up',
-                      onPressed: index == 0
-                          ? null
-                          : () => refresh(() {
-                              list.insert(index - 1, list.removeAt(index));
-                            }),
-                      icon: const Icon(Icons.keyboard_arrow_up),
-                    ),
-                    ReorderableDragStartListener(
-                      index: index,
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Icon(Icons.drag_handle),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, list),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ShoppingSettingsPage(database: widget.database),
       ),
     );
-    if (result == null || !mounted) return;
-    await _save(
-      () => widget.database.writeSetting('aisleOrder', jsonEncode(result)),
-    );
+    if (mounted) _reload();
   }
+
+  Future<Set<int>> _trip() async {
+    try {
+      return (await _shopping).preferences.tickedThisTrip;
+    } catch (error, stack) {
+      logError(error, stack);
+      return {};
+    }
+  }
+
+  Future<void> _finishTrip() =>
+      _save(() => saveTickedThisTrip(widget.database, {}));
 
   Future<void> _save(Future<void> Function() change, {String? sound}) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
       await change();
-      if (sound != null) unawaited(playShoppingSound(sound));
+      if (sound != null && _sounds) unawaited(playShoppingSound(sound));
       if (mounted) _reload();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not save the shopping list.')),
@@ -289,13 +130,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
     List<ShoppingItem> catalogue;
     try {
       catalogue = (await _shopping).items;
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       catalogue = [];
     }
     if (!mounted) return;
     final item = await showDialog<_ShoppingChoice>(
       context: context,
-      builder: (_) => _ShoppingItemDialog(catalogue: catalogue),
+      builder: (_) =>
+          _ShoppingItemDialog(catalogue: catalogue, database: widget.database),
     );
     if (item == null || !mounted) return;
     if (item.restoreId case final int id) {
@@ -313,8 +156,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
     }
   }
 
-  Future<void> _restoreItem(int id) =>
-      _save(() => widget.database.setChecked(id, false), sound: 'add');
+  Future<void> _restoreItem(int id) => _save(() async {
+    await widget.database.setChecked(id, false);
+    final trip = await _trip();
+    if (trip.remove(id)) await saveTickedThisTrip(widget.database, trip);
+  }, sound: 'add');
 
   Future<void> _editItem(ShoppingItem item) async {
     final result = await showDialog<_ShoppingChoice>(
@@ -322,6 +168,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
       barrierDismissible: false,
       builder: (_) => _ShoppingItemDialog(
         item: item,
+        database: widget.database,
         onSave: (draft) => widget.database.editItem(
           item,
           name: draft.name,
@@ -346,7 +193,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
       builder: (context) => AlertDialog(
         title: Text('Delete ${item.name}?'),
         content: Text(
-          widget.database.sharedShopping
+          widget.database.isHousehold
               ? 'This removes the item from your household catalogue when you sync.'
               : 'This removes the item from Collected and from shopping suggestions.',
         ),
@@ -373,6 +220,8 @@ class _ShoppingPageState extends State<ShoppingPage> {
     var saved = false;
     await _save(() async {
       await widget.database.setChecked(item.id, true);
+      final trip = await _trip();
+      if (trip.add(item.id)) await saveTickedThisTrip(widget.database, trip);
       saved = true;
     }, sound: 'collect');
     if (!mounted || !saved) return;
@@ -389,7 +238,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
             duration: undoDuration,
             child: Text(
               '${item.name} collected',
-              style: const TextStyle(color: warmWhite),
+              style: TextStyle(color: warmWhite),
             ),
             builder: (context, remaining, label) => Column(
               mainAxisSize: MainAxisSize.min,
@@ -424,14 +273,13 @@ class _ShoppingPageState extends State<ShoppingPage> {
           action: SnackBarAction(
             label: 'Undo',
             textColor: warmWhite,
-            onPressed: () =>
-                _save(() => widget.database.setChecked(item.id, false)),
+            onPressed: () => _restoreItem(item.id),
           ),
         ),
       );
   }
 
-  Widget _activeItem(ShoppingItem item) => Row(
+  Widget _activeItem(ShoppingItem item, {required bool byAisle}) => Row(
     key: ValueKey(item.id),
     children: [
       Expanded(
@@ -441,8 +289,14 @@ class _ShoppingPageState extends State<ShoppingPage> {
             item.quantity.isEmpty
                 ? item.name
                 : '${item.name} × ${item.quantity}',
+            style: item.checked
+                ? TextStyle(
+                    color: muted,
+                    decoration: TextDecoration.lineThrough,
+                  )
+                : null,
           ),
-          subtitle: !_byAisle
+          subtitle: !byAisle
               ? Text(
                   [
                     item.aisle,
@@ -452,8 +306,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
               : item.notes.isEmpty
               ? null
               : Text(item.notes),
-          value: false,
-          onChanged: _saving ? null : (_) => _collect(item),
+          value: item.checked,
+          onChanged: _saving
+              ? null
+              : (_) => item.checked ? _restoreItem(item.id) : _collect(item),
         ),
       ),
       _editItemButton(item),
@@ -466,10 +322,14 @@ class _ShoppingPageState extends State<ShoppingPage> {
     clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
-        if (aisle != null) _AisleHeader(name: aisle, count: items.length),
+        if (aisle != null)
+          _AisleHeader(
+            name: aisle,
+            count: items.where((item) => !item.checked).length,
+          ),
         for (var index = 0; index < items.length; index++) ...[
           if (index > 0) const Divider(height: 1, indent: 18, endIndent: 18),
-          _activeItem(items[index]),
+          _activeItem(items[index], byAisle: aisle != null),
         ],
       ],
     ),
@@ -485,9 +345,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
       collapsedShape: const Border(),
       tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      leading: const CircleAvatar(
-        backgroundColor: Color(0xffe9e1f3),
-        foregroundColor: plum,
+      leading: CircleAvatar(
+        backgroundColor: washFor(const Color(0xffe9e1f3)),
+        foregroundColor: accent,
         child: Icon(Icons.inventory_2_outlined, size: 20),
       ),
       title: Text(
@@ -619,36 +479,54 @@ class _ShoppingPageState extends State<ShoppingPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final items = shopping.items;
+          final preferences = shopping.preferences;
+          final byAisle = preferences.byAisle;
+          final keep = preferences.ticked == ShoppingTicked.keep;
+          final trip = preferences.tickedThisTrip;
           final known = {
             for (final item in items) item.aisle.toLowerCase(): item.aisle,
           };
           final ordered = {
-            for (final aisle in shopping.order)
-              if (known.containsKey(aisle)) aisle: known[aisle]!,
+            for (final aisle in preferences.aisles)
+              if (known.containsKey(aisle.name.toLowerCase()))
+                aisle.name.toLowerCase(): known[aisle.name.toLowerCase()]!,
             ...known,
           };
           final aisles = <String, List<ShoppingItem>>{};
           final catalogue = <ShoppingItem>[];
+          final onList = <ShoppingItem>[];
           for (final item in items) {
-            if (item.checked) {
+            final kept = keep && item.checked && trip.contains(item.id);
+            if (item.checked && !kept) {
               catalogue.add(item);
             } else {
+              onList.add(item);
               aisles.putIfAbsent(item.aisle.toLowerCase(), () => []).add(item);
             }
           }
+          for (final group in aisles.values) {
+            group.sort(
+              (a, b) => a.checked == b.checked
+                  ? 0
+                  : a.checked
+                  ? 1
+                  : -1,
+            );
+          }
 
           final active = items.where((item) => !item.checked).toList();
+          final ticked = onList.where((item) => item.checked).length;
           final count = active.length;
           final aisleCount = aisles.length;
           final summary = switch (count) {
-            0 when catalogue.isNotEmpty => 'All checked off',
+            0 when ticked > 0 || catalogue.isNotEmpty => 'All ticked off',
             0 => 'No items to get yet',
             _ =>
-              '$count ${count == 1 ? 'item' : 'items'} to get · '
+              '$count to get · '
                   '$aisleCount ${aisleCount == 1 ? 'aisle' : 'aisles'}',
           };
-          return DecoratedBox(
-            decoration: const BoxDecoration(gradient: blushWash),
+          return ColoredBox(
+            color: paper,
             child: SizedBox.expand(
               child: Align(
                 alignment: Alignment.topCenter,
@@ -668,7 +546,13 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       SectionBanner(
                         title: widget.title,
                         subtitle: summary,
-                        art: SectionArtwork.shopping,
+                        actions: [
+                          CircleIconButton(
+                            icon: Icons.settings_outlined,
+                            tooltip: 'Shopping settings: aisles, view, sounds',
+                            onPressed: _saving ? null : _openSettings,
+                          ),
+                        ],
                       ),
                       if (!widget.showAppBar && widget.onSync != null)
                         Align(
@@ -681,37 +565,27 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             label: const Text('Sync household shopping'),
                           ),
                         ),
-                      if (active.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            if (_byAisle && ordered.length > 1)
-                              TextButton.icon(
-                                onPressed: _saving
-                                    ? null
-                                    : () => _reorder(ordered),
-                                icon: const Icon(Icons.sort),
-                                label: const Text('Aisle order'),
-                              ),
-                            const Spacer(),
-                            ListFilterButton(
-                              value: _byAisle,
-                              options: const {
-                                true: 'By aisle',
-                                false: 'All items',
-                              },
-                              onChanged: (byAisle) =>
-                                  setState(() => _byAisle = byAisle),
-                            ),
-                          ],
-                        ),
+                      if (onList.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        if (_byAisle) ...[
+                        if (byAisle) ...[
                           for (final entry in ordered.entries)
                             if (aisles[entry.key] case final items?)
                               _itemsCard(items, aisle: entry.value),
                         ] else
-                          _itemsCard(active),
+                          _itemsCard(onList),
+                      ],
+                      if (keep && ticked > 0) ...[
+                        const SizedBox(height: 4),
+                        FilledButton.icon(
+                          onPressed: _saving ? null : _finishTrip,
+                          icon: const Icon(Icons.done_all_rounded),
+                          label: Text(
+                            count == 0
+                                ? 'Finish the trip'
+                                : 'Clear $ticked ticked off',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                       ],
                       if (catalogue.isNotEmpty) ...[
                         SizedBox(height: active.isEmpty ? 12 : 4),
@@ -737,59 +611,21 @@ class _AisleHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final preset = _AislePreset.forName(name);
-    final tint = preset?.tint ?? const Color(0xffe4eee5);
-    final foreground = preset?.ink ?? pine;
-    return ColoredBox(
-      color: tint,
-      child: Stack(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Row(
         children: [
-          if (preset?.art case final art?) ...[
-            Positioned.fill(
-              child: Image.asset(
-                'assets/art/aisle-$art.jpg',
-                fit: BoxFit.cover,
-                alignment: const Alignment(1, 0),
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      tint,
-                      tint.withValues(alpha: .93),
-                      tint.withValues(alpha: 0),
-                    ],
-                    stops: const [0, .46, .93],
-                  ),
-                ),
-              ),
-            ),
-          ],
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-            minTileHeight: 57,
-            dense: true,
-            leading: CircleAvatar(
-              radius: 17,
-              backgroundColor: Colors.white.withValues(alpha: .66),
-              foregroundColor: foreground,
-              child: Icon(preset?.icon ?? Icons.local_offer_outlined, size: 19),
-            ),
-            title: Text(
+          AisleTile(name, size: 30),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
               name,
-              style: TextStyle(fontWeight: FontWeight.w800, color: foreground),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
-            subtitle: Text(
-              '$count ${count == 1 ? 'item' : 'items'}',
-              style: TextStyle(color: foreground),
-            ),
+          ),
+          Text(
+            '$count ${count == 1 ? 'item' : 'items'}',
+            style: TextStyle(fontSize: 13, color: muted),
           ),
         ],
       ),
@@ -799,11 +635,13 @@ class _AisleHeader extends StatelessWidget {
 
 class _ShoppingItemDialog extends StatefulWidget {
   const _ShoppingItemDialog({
+    required this.database,
     this.catalogue = const [],
     this.item,
     this.onSave,
   });
 
+  final AppDatabase database;
   final List<ShoppingItem> catalogue;
   final ShoppingItem? item;
   final Future<void> Function(_ShoppingDraft)? onSave;
@@ -890,8 +728,22 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
 
   Future<void> _pickAisle() async {
     FocusScope.of(context).unfocus();
-    final selected = _AislePreset.forName(_aisle.text);
-    final aisle = await showModalBottomSheet<_AislePreset>(
+    List<ShoppingAisle> aisles;
+    try {
+      aisles = (await loadShoppingAisles(
+        widget.database,
+      )).where((aisle) => !aisle.hidden).toList();
+    } catch (error, stack) {
+      logError(error, stack);
+      aisles = [
+        for (final preset in AislePreset.values)
+          (name: preset.label, hidden: false),
+      ];
+    }
+    if (!mounted) return;
+    final current = _aisle.text.trim().toLowerCase();
+    const newAisle = '\u0000new';
+    final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -901,31 +753,32 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
                 child: Text(
                   'Choose an aisle',
-                  style: Theme.of(context).textTheme.headlineSmall,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: [
-                    for (final preset in _AislePreset.values)
+                    for (final aisle in aisles)
                       ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: preset.tint,
-                          foregroundColor: preset.ink,
-                          child: Icon(preset.icon, size: 20),
-                        ),
-                        title: Text(preset.label),
-                        selected: selected == preset,
-                        trailing: selected == preset
+                        leading: _aisleIcon(aisle.name),
+                        title: Text(aisle.name),
+                        selected: aisle.name.toLowerCase() == current,
+                        trailing: aisle.name.toLowerCase() == current
                             ? const Icon(Icons.check_rounded)
                             : null,
-                        onTap: () => Navigator.pop(context, preset),
+                        onTap: () => Navigator.pop(context, aisle.name),
                       ),
+                    ListTile(
+                      leading: const Icon(Icons.add_rounded),
+                      title: const Text('New aisle…'),
+                      onTap: () => Navigator.pop(context, newAisle),
+                    ),
                   ],
                 ),
               ),
@@ -934,8 +787,16 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
         ),
       ),
     );
-    if (mounted && aisle != null) _aisle.text = aisle.label;
+    if (!mounted || choice == null) return;
+    if (choice == newAisle) {
+      final name = await addShoppingAisle(context, widget.database);
+      if (mounted && name != null) setState(() => _aisle.text = name);
+      return;
+    }
+    setState(() => _aisle.text = choice);
   }
+
+  Widget _aisleIcon(String name) => AisleTile(name);
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -964,10 +825,11 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
                   onFieldSubmitted: _showDetails
                       ? null
                       : (_) {
-                          if (_matches.isEmpty)
+                          if (_matches.isEmpty) {
                             _continue();
-                          else
+                          } else {
                             FocusScope.of(context).unfocus();
+                          }
                         },
                   decoration: InputDecoration(
                     labelText: 'Item',
@@ -1009,24 +871,27 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
                   ),
               if (_showDetails) ...[
                 const SizedBox(height: 10),
-                MergeSemantics(
+                // A read-only field isn't announced as a text box, so give it
+                // a label and make it a button that opens the aisle picker.
+                Semantics(
+                  button: true,
+                  label: 'Aisle',
+                  value: _aisle.text.isEmpty ? 'Choose an aisle' : _aisle.text,
+                  excludeSemantics: true,
+                  onTap: _saving ? null : _pickAisle,
                   child: TextFormField(
                     controller: _aisle,
-                    textCapitalization: TextCapitalization.sentences,
+                    readOnly: true,
                     enabled: !_saving,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Aisle'),
+                    onTap: _pickAisle,
+                    decoration: const InputDecoration(
+                      labelText: 'Aisle',
+                      hintText: 'Choose an aisle',
+                      suffixIcon: Icon(Icons.expand_more_rounded),
+                    ),
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Enter an aisle'
+                        ? 'Pick an aisle for this item'
                         : null,
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _saving ? null : _pickAisle,
-                    icon: const Icon(Icons.grid_view_rounded),
-                    label: const Text('Choose an aisle'),
                   ),
                 ),
                 const SizedBox(height: 10),

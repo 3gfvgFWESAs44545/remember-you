@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
-import '../household/household_shopping_page.dart';
+import '../../data/app_database.dart';
+import '../household/household_workspace.dart';
 import 'backup_status.dart';
 import 'backup_platform.dart' if (dart.library.js_interop) 'backup_web.dart';
+import '../../log_error.dart';
 
 export 'backup_platform.dart'
     if (dart.library.js_interop) 'backup_web.dart'
@@ -21,7 +22,7 @@ class BackupPage extends StatefulWidget {
     this.onRestoreHousehold,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final bool restoreOnly;
   final bool startBackup;
   final Future<void> Function(String repository)? onRestoreHousehold;
@@ -74,7 +75,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
           _scheduleFailed = status?.failed ?? false;
         });
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       _message('Could not read the backup schedule.');
     }
   }
@@ -120,7 +122,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
         });
         _message('Encrypted backups scheduled.');
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       _message('Could not schedule backups. Check access to the folder.');
     } finally {
       if (mounted) setState(() => _working = false);
@@ -158,7 +161,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
     try {
       await restore(repository);
       if (mounted) Navigator.pop(context);
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       _message('Could not open the household. Try again.');
     } finally {
       if (mounted) setState(() => _working = false);
@@ -205,7 +209,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
               'Restore needs an empty personal workspace. Your current data is safe.',
         );
       }
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (restore && mounted) {
         setState(
           () => _restoreError =
@@ -265,7 +270,8 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
         downloadStarted ? lastBackupDownloadKey : lastBackupSavedKey,
         DateTime.now().toUtc().toIso8601String(),
       );
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       message = '$message The backup time could not be recorded.';
     }
     _message(message);
@@ -343,15 +349,12 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                     ),
                   if (widget.restoreOnly)
                     Card(
-                      shape: const RoundedRectangleBorder(
+                      shape: RoundedRectangleBorder(
                         side: BorderSide(color: coral),
                         borderRadius: BorderRadius.all(Radius.circular(22)),
                       ),
                       child: ListTile(
-                        leading: const Icon(
-                          Icons.cloud_sync_outlined,
-                          color: coral,
-                        ),
+                        leading: Icon(Icons.cloud_sync_outlined, color: coral),
                         title: const Text(
                           'Restore from GitHub',
                           style: TextStyle(fontWeight: FontWeight.w700),
@@ -366,10 +369,7 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   if (!widget.restoreOnly)
                     Card(
                       child: ListTile(
-                        leading: const Icon(
-                          Icons.download_rounded,
-                          color: plum,
-                        ),
+                        leading: Icon(Icons.download_rounded, color: accent),
                         title: const Text('On this device'),
                         subtitle: Text(
                           scheduledBackupAvailable
@@ -385,7 +385,7 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   if (!widget.restoreOnly && backupLocationAvailable)
                     Card(
                       child: ListTile(
-                        leading: const Icon(Icons.folder_outlined, color: plum),
+                        leading: Icon(Icons.folder_outlined, color: accent),
                         title: const Text('Choose another location'),
                         subtitle: const Text('Save to a folder you choose'),
                         trailing: const Icon(Icons.chevron_right_rounded),
@@ -397,9 +397,9 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   if (backupAvailable)
                     Card(
                       child: ListTile(
-                        leading: const Icon(
+                        leading: Icon(
                           Icons.description_outlined,
-                          color: plum,
+                          color: accent,
                         ),
                         title: const Text(
                           'Restore from a backup',
@@ -419,10 +419,7 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   if (!widget.restoreOnly && scheduledBackupAvailable)
                     Card(
                       child: ListTile(
-                        leading: const Icon(
-                          Icons.schedule_rounded,
-                          color: plum,
-                        ),
+                        leading: Icon(Icons.schedule_rounded, color: accent),
                         title: const Text('Scheduled backups'),
                         subtitle: Text(_scheduleSummary(context)),
                         trailing: const Icon(Icons.chevron_right_rounded),
@@ -442,7 +439,7 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
                   ],
                   if (backupAvailable && !widget.restoreOnly) ...[
                     const SizedBox(height: 16),
-                    const ListTile(
+                    ListTile(
                       leading: Icon(Icons.lock_outline_rounded, color: coral),
                       title: Text(
                         'Keep your backup password somewhere safe. You’ll need it to restore your data.',
@@ -496,8 +493,9 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
             decoration: const InputDecoration(labelText: 'Backup password'),
             validator: (value) {
               if (value == null || value.isEmpty) return 'Enter the password';
-              if (!widget.restore && value.trim().length < 12)
+              if (!widget.restore && value.trim().length < 12) {
                 return 'Use at least 12 characters';
+              }
               return null;
             },
           ),
@@ -522,8 +520,9 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
       ),
       FilledButton(
         onPressed: () {
-          if (_form.currentState!.validate())
+          if (_form.currentState!.validate()) {
             Navigator.pop(context, _password.text);
+          }
         },
         child: Text(switch (widget.action) {
           _BackupAction.download =>

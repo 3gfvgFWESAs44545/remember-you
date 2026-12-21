@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import 'household_invite_page.dart';
 import 'household_members_page.dart';
 
@@ -10,6 +11,12 @@ typedef HouseholdSyncStatus = ({
   bool automatic,
   bool syncing,
   bool failed,
+
+  /// The GitHub token is saved on this phone, so sync doesn't ask for it.
+  bool tokenSaved,
+
+  /// Why the last sync failed, in words for the person.
+  String? problem,
 });
 
 class HouseholdSettingsPage extends StatelessWidget {
@@ -19,12 +26,14 @@ class HouseholdSettingsPage extends StatelessWidget {
     required this.status,
     required this.onSync,
     required this.onStopAutomaticSync,
+    this.onForgetToken,
   });
 
   final String repository;
   final ValueListenable<HouseholdSyncStatus> status;
   final VoidCallback onSync;
   final VoidCallback onStopAutomaticSync;
+  final VoidCallback? onForgetToken;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -48,11 +57,7 @@ class HouseholdSettingsPage extends StatelessWidget {
                     36 + MediaQuery.paddingOf(context).bottom,
                   ),
                   children: [
-                    SectionBanner(
-                      title: 'Our Household',
-                      subtitle: repository,
-                      art: SectionArtwork.household,
-                    ),
+                    SectionBanner(title: 'Our Household', subtitle: repository),
                     const SizedBox(height: 12),
                     Card(
                       margin: EdgeInsets.zero,
@@ -138,14 +143,29 @@ class HouseholdSettingsPage extends StatelessWidget {
                                   )
                                 : null,
                           ),
+                          if (sync.tokenSaved) ...[
+                            const Divider(height: 1, indent: 68, endIndent: 14),
+                            ListTile(
+                              leading: const _HouseholdIcon(Icons.key_rounded),
+                              title: const Text('GitHub token saved'),
+                              subtitle: const Text(
+                                'Kept encrypted on this phone, so sync '
+                                'doesn’t ask for it',
+                              ),
+                              trailing: TextButton(
+                                onPressed: onForgetToken,
+                                child: const Text('Forget'),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                     const SizedBox(height: 18),
-                    const ListTile(
-                      leading: Icon(Icons.lock_outline_rounded, color: plum),
+                    ListTile(
+                      leading: Icon(Icons.lock_outline_rounded, color: accent),
                       title: Text('Private surprises stay on this device.'),
-                      titleTextStyle: TextStyle(color: plum, fontSize: 14),
+                      titleTextStyle: TextStyle(color: accent, fontSize: 14),
                     ),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -176,8 +196,8 @@ class _HouseholdIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CircleAvatar(
     radius: 19,
-    backgroundColor: const Color(0xfff1e4f5),
-    foregroundColor: plum,
+    backgroundColor: washFor(const Color(0xfff1e4f5)),
+    foregroundColor: accent,
     child: Icon(icon, size: 20),
   );
 }
