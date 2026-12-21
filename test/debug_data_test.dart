@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/data/extra_tools.dart';
 
 void main() {
   test(
@@ -18,6 +19,13 @@ void main() {
       expect(people, hasLength(6));
       expect(gifts, hasLength(9));
       expect(await database.loadItems(), hasLength(26));
+      expect(await database.loadRecords(RecordKind.tasks), hasLength(6));
+      expect(await database.loadRecords(RecordKind.wishes), hasLength(4));
+      expect(
+        await database.loadRecords(RecordKind.recommendations),
+        hasLength(5),
+      );
+      expect(await database.readEnabledLists(), containsAll(AppList.values));
       expect(
         (await database.loadItems())
             .firstWhere((item) => item.name == 'Apples')
