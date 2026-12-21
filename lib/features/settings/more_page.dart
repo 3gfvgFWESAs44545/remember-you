@@ -140,7 +140,7 @@ class _ListsPageState extends State<ListsPage> {
               final enabled = snapshot.data?.$1;
               final lines = snapshot.data?.$2 ?? const {};
               return ListView(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 105),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 105),
                 children: [
                   PageHeader(
                     title: 'More',

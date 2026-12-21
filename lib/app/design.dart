@@ -336,15 +336,19 @@ class PageHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (subtitle.isNotEmpty)
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: muted,
-                ),
+            // One line on every screen, so titles sit at the same height
+            // when switching tabs.
+            // A blank subtitle keeps its line for the same reason.
+            Text(
+              subtitle.isEmpty ? ' ' : subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: muted,
               ),
+            ),
             const SizedBox(height: 2),
             Highlighted(title),
           ],
