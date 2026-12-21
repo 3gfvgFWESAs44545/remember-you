@@ -10,27 +10,45 @@ An offline-first Android organiser for birthdays, occasions, gifts, shopping and
 
 ### [⬇️ Download for Android](https://github.com/3gfvgFWESAs44545/remember-you/releases/latest)
 
-[Quick start](docs/quick-start.md) · [User guide](docs/user-guide.md) · [Household setup](docs/household-guide.md) · [Report a bug](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=bug_report.yml) · [Suggest an idea](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=feature_request.yml)
+[Quick start](docs/quick-start.md) · [User guide](docs/user-guide.md) · [Household guide](docs/household-guide.md) · [Report a bug](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=bug_report.yml) · [Suggest an idea](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=feature_request.yml)
 
 </div>
 
 ## Take a look
 
-| Home | Occasions | Occasion plan |
+| Home | Occasion plan | People |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" width="238" alt="Upcoming birthdays, family occasions and renewals on Home"> | <img src="docs/screenshots/occasions.png" width="238" alt="Occasions list with progress for each birthday and holiday"> | <img src="docs/screenshots/occasion-plan.png" width="238" alt="A family dinner plan with things left to do and done"> |
-| **Gifts** | **Shopping by aisle** | **Life Admin** |
-| <img src="docs/screenshots/gift-details.png" width="238" alt="Gift list with prices, shops and private surprises"> | <img src="docs/screenshots/shopping.png" width="238" alt="Shopping list with illustrated aisle cards"> | <img src="docs/screenshots/life-admin.png" width="238" alt="Car, boiler and pet insurance renewals with due dates and costs"> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/home.png"><img src="docs/screenshots/home.png" width="238" alt="Today’s page with the next occasion, a renewal heads-up, people to keep in touch with and what’s coming up"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/occasion-plan.png"><img src="docs/screenshots/occasion-plan.png" width="238" alt="A family dinner plan with tasks, gifts and notes"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/people.png"><img src="docs/screenshots/people.png" width="238" alt="Keep in touch nudges and everyone’s next birthday"></picture> |
+| **Gift ideas** | **Shopping by aisle** | **Life Admin** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/gift-idea.png"><img src="docs/screenshots/gift-idea.png" width="238" alt="Gift ideas with who they’re for, prices and private surprises"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/shopping.png"><img src="docs/screenshots/shopping.png" width="238" alt="Shopping list grouped into illustrated aisles"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/dark/life-admin.png"><img src="docs/screenshots/life-admin.png" width="238" alt="Car insurance, boiler service and pet insurance renewals with costs and next steps"></picture> |
 
-The screenshots show the app with fictional people, plans and household accounts.
+The screenshots follow your GitHub theme, so you’ll see dark mode if your GitHub is set to dark. In the app, choose light or dark in **Settings → Look**.
+
+<details>
+<summary><b>🌗 Compare light and dark mode</b></summary>
+
+| Screen | ☀️ Light | 🌙 Dark |
+| --- | :---: | :---: |
+| **Home** | <img src="docs/screenshots/home.png" width="200" alt="Today’s page with the next occasion, a renewal heads-up, people to keep in touch with and what’s coming up, light mode"> | <img src="docs/screenshots/dark/home.png" width="200" alt="Today’s page with the next occasion, a renewal heads-up, people to keep in touch with and what’s coming up, dark mode"> |
+| **Occasions** | <img src="docs/screenshots/occasions.png" width="200" alt="Upcoming occasions and milestones with progress bars, light mode"> | <img src="docs/screenshots/dark/occasions.png" width="200" alt="Upcoming occasions and milestones with progress bars, dark mode"> |
+| **Occasion plan** | <img src="docs/screenshots/occasion-plan.png" width="200" alt="A family dinner plan with tasks, gifts and notes, light mode"> | <img src="docs/screenshots/dark/occasion-plan.png" width="200" alt="A family dinner plan with tasks, gifts and notes, dark mode"> |
+| **People** | <img src="docs/screenshots/people.png" width="200" alt="Keep in touch nudges and everyone’s next birthday, light mode"> | <img src="docs/screenshots/dark/people.png" width="200" alt="Keep in touch nudges and everyone’s next birthday, dark mode"> |
+| **Gift ideas** | <img src="docs/screenshots/gift-idea.png" width="200" alt="Gift ideas with who they’re for, prices and private surprises, light mode"> | <img src="docs/screenshots/dark/gift-idea.png" width="200" alt="Gift ideas with who they’re for, prices and private surprises, dark mode"> |
+| **Shopping by aisle** | <img src="docs/screenshots/shopping.png" width="200" alt="Shopping list grouped into illustrated aisles, light mode"> | <img src="docs/screenshots/dark/shopping.png" width="200" alt="Shopping list grouped into illustrated aisles, dark mode"> |
+| **Life Admin** | <img src="docs/screenshots/life-admin.png" width="200" alt="Car insurance, boiler service and pet insurance renewals with costs and next steps, light mode"> | <img src="docs/screenshots/dark/life-admin.png" width="200" alt="Car insurance, boiler service and pet insurance renewals with costs and next steps, dark mode"> |
+</details>
+
+The screenshots show the app with fictional people and plans.
 
 ## What you can do
 
-- **Plan for occasions.** Open a birthday or holiday from Home to see what’s left to do and which gifts you’ve bought.
-- **Save gift ideas and surprises.** Add ideas one question at a time. Keep surprises on your own device while sharing other gifts with the household.
-- **Shop by aisle.** Collect items as you go and reuse your own catalogue on the next trip.
-- **Keep up with renewals.** Track due dates, providers and costs for insurance, servicing and other Life Admin.
-- **Add the lists you want.** Keep friends’ recommendations, track tasks and catch-ups, or share your own wish list. Drag your favourite lists onto the bottom bar.
+- **Never miss a birthday.** Add the people you care about once. Home shows whose birthday is next and what’s left to sort.
+- **Plan occasions.** Christmas, anniversaries, a family dinner: each gets a checklist, its gifts and notes, and a progress bar.
+- **Keep in touch.** Get a gentle nudge when it’s been a while since you saw or called someone.
+- **Save gift ideas and surprises.** Note an idea the moment you think of it. Surprises stay on your phone, even in a shared household.
+- **Shop by aisle.** Items sort into the aisles you walk round, and your past items come back as suggestions.
+- **Stay on top of renewals.** Car insurance, MOT, passport: see what’s due, what it cost and the next step.
+- **Add the lists you want.** Tasks that repeat, a wish list, and films or books friends recommend.
 
 ## Install it
 
@@ -44,11 +62,26 @@ A new version installs over the old one and keeps your data. New to the app? Sta
 
 **Want to try new features early?** [Test builds](https://github.com/3gfvgFWESAs44545/remember-you/releases) are marked **Pre-release**. They have the newest changes and may have rough edges. Only the three newest are kept, so update when a new one appears.
 
-## Choose how you use it
+## Set it up
 
-**Just for me** works offline with no account. Back up the personal workspace to a password-protected file.
+When you first open the app, tap **Get started**. It asks whether you’re joining someone’s household.
 
-**With my household** shares plans and lists across devices through a separate private GitHub data repository that the household owns. Each phone keeps a local copy for offline work. [See what syncs and how access works](docs/household-guide.md).
+**Just for me.** Tap **No, set up on my own**. A few quick steps follow, and you can skip any of them:
+
+1. **Occasions.** Choose **UK** or **US** and the usual dates are ticked for you. Untick any you don’t mark.
+2. **People.** Add the family and friends you buy for, and their birthdays.
+3. **Life Admin.** Tap things like car insurance or a passport to add the date. You’ll be reminded a month before.
+4. **Lists.** Shopping is on already. Switch others on whenever you like.
+
+Everything stays on your phone, with no account. Back it up to a password-protected file from **Settings → Sync & backup**. The [Quick start](docs/quick-start.md) walks through your first plan.
+
+**With my household.** Share occasions, gifts and the shopping list with a partner or family. Each phone keeps its own copy, so it works offline too.
+
+- **One person starts the household.** They need a free GitHub account, where the shared data is kept in a private space only your household can open. The app takes them through it one screen at a time, and it takes about five minutes.
+- **Everyone else joins with a code.** Scan the QR code on the other person’s phone, or paste the household code they send you. No GitHub account needed.
+- **Surprises stay secret.** Gifts marked **Private surprise** never leave your phone.
+
+Already using it on your own? Turn it into a household from **Settings → Personal mode → Open household** and bring everything with you. The [Household guide](docs/household-guide.md) has every step, what’s shared, and what to do if something goes wrong.
 
 ## Get help or share an idea
 
@@ -57,6 +90,7 @@ A new version installs over the old one and keeps your data. New to the app? Sta
 | Find out how to do something | Read the [Quick start](docs/quick-start.md) and [User guide](docs/user-guide.md). Still stuck? [Ask a question](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=question.yml). |
 | Tell you something is broken | [Report a bug](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=bug_report.yml). The form asks for everything needed to fix it. |
 | Suggest a feature or change | [Share an idea](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=feature_request.yml). Say what you’re trying to do, not only the button you’d like. |
+| Chat, share tips or float an idea | Join the [Discussions](https://github.com/3gfvgFWESAs44545/remember-you/discussions). |
 | See what’s already reported | Browse [open issues](https://github.com/3gfvgFWESAs44545/remember-you/issues) and add a 👍 to the ones you care about. |
 | Report a security problem | Please don’t open a public issue. Follow the [security policy](SECURITY.md). |
 
