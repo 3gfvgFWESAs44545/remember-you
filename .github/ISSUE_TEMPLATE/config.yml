@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 Read the guides
+    url: https://github.com/3gfvgFWESAs44545/remember-you/blob/main/docs/user-guide.md
+    about: Step-by-step help for every part of the app.
+  - name: ⬇️ Download the latest version
+    url: https://github.com/3gfvgFWESAs44545/remember-you/releases/latest
+    about: The problem might already be fixed. Check you have the newest APK.
+  - name: 🔒 Report a security problem
+    url: https://github.com/3gfvgFWESAs44545/remember-you/blob/main/SECURITY.md
+    about: Please report security problems privately, not in a public issue.

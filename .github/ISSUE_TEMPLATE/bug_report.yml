@@ -1,0 +1,89 @@
+name: 🐞 Report a bug
+description: Something in Remember You is broken, wrong or confusing.
+title: "Bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. A few short answers make it much quicker to fix.
+
+        **Issues are public.** Please leave out real names, addresses, phone numbers, GitHub access tokens and backup passwords. Blur them in screenshots too.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe what went wrong in a sentence or two.
+      placeholder: When I tick off a shopping item, it comes back after I close the app.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it happen?
+      description: List the taps that lead to the problem, starting from Home.
+      placeholder: |
+        1. Open Shopping
+        2. Tick "Milk"
+        3. Close the app and open it again
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+      placeholder: The item stays ticked.
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: "Find it in Android **Settings → Apps → Remember You**, near the bottom of the page. Or give the name of the APK file you installed."
+      placeholder: 1.0.1
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      description: "Find the Android version in **Settings → About phone**."
+      placeholder: Pixel 8, Android 15
+    validations:
+      required: true
+  - type: dropdown
+    id: workspace
+    attributes:
+      label: How do you use the app?
+      options:
+        - Just for me
+        - With my household (shared through GitHub)
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - It happened once
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or screen recording
+      description: Drag images or a short video here if they help. Hide any personal details first.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the [open issues](https://github.com/3gfvgFWESAs44545/remember-you/issues) and this hasn't been reported yet.
+          required: true
+        - label: I've removed personal details, tokens and passwords from this report.
+          required: true
