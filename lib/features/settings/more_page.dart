@@ -530,7 +530,7 @@ class AppSettingsPage extends StatelessWidget {
                 icon: Icons.info_outline_rounded,
                 colour: AreaColour.ink,
                 title: 'About',
-                subtitle: 'Version and what Remember You is for',
+                subtitle: 'Version, feedback and how to get involved',
                 onTap: open,
               ),
             if (openDebug case final open?)
