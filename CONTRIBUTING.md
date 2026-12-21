@@ -41,6 +41,8 @@ A few house rules:
 - **Write like the app talks.** Keep wording short, friendly and plain. Name buttons and screens exactly as they appear, in bold.
 - **Keep it offline-first.** Every feature has to work without a connection in personal mode.
 
+By sending a change, you agree it can be shared under the project’s [licence](LICENSE.md).
+
 ## Be kind
 
 Be patient and respectful with everyone here. Remember You is a small project looked after in spare time, so replies can take a few days.

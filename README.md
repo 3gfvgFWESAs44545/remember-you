@@ -101,3 +101,9 @@ You’ll need a free GitHub account to open an issue. Please leave out real name
 Bug fixes, clearer wording and better guides are all welcome. The [contributing guide](CONTRIBUTING.md) explains how to get started, and the [roadmap](ROADMAP.md) shows what’s planned.
 
 Remember You is built with Flutter, SQLite and Drift. Android is the main target, with a browser preview for interface testing. [Run it locally, test a build or find the source layout](docs/development.md).
+
+## Licence
+
+Remember You is free to use, change and share for anything non-commercial, as long as you give credit. Keep the **Required Notice** line and the licence with any copy you share, including your own version. You can’t sell it or use it commercially.
+
+The full terms are the [PolyForm Noncommercial License 1.0.0](LICENSE.md). The fonts and other libraries the app uses keep their own licences, which are listed in the app under **Settings → About → Open-source licences**.
