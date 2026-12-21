@@ -16,7 +16,7 @@ Use the [idea form](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?
 
 ## Ask a question
 
-Check the [Quick start](docs/quick-start.md) and [User guide](docs/user-guide.md) first. If the answer isn’t there, [ask a question](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=question.yml). A question often shows where a guide needs to be clearer.
+Check the [Quick start](docs/quick-start.md) and [User guide](docs/user-guide.md) first. If the answer isn’t there, [ask a question](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=question.yml). A question often shows where a guide needs to be clearer. For tips and general chat, join the [Discussions](https://github.com/3gfvgFWESAs44545/remember-you/discussions).
 
 ## Report a security problem
 

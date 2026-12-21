@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: 💬 Chat in Discussions
+    url: https://github.com/3gfvgFWESAs44545/remember-you/discussions
+    about: Share tips, talk through an idea or ask the community.
   - name: 📖 Read the guides
     url: https://github.com/3gfvgFWESAs44545/remember-you/blob/main/docs/user-guide.md
     about: Step-by-step help for every part of the app.
