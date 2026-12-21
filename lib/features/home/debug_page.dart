@@ -1,8 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../data/shopping_database.dart';
-import '../planning/reminder_notifications.dart';
+import '../../data/app_database.dart';
+import '../reminders/reminder_notifications.dart';
+import '../../log_error.dart';
+
+/// Debug tools (sample data, notification tests) only appear in debug runs
+/// and in builds made with --dart-define=REMEMBER_YOU_DEBUG_TOOLS=true.
+/// Release builds leave them out entirely.
+const debugToolsEnabled =
+    kDebugMode || bool.fromEnvironment('REMEMBER_YOU_DEBUG_TOOLS');
 
 class DebugPage extends StatefulWidget {
   const DebugPage({
@@ -12,7 +20,7 @@ class DebugPage extends StatefulWidget {
     required this.onDataChanged,
   });
 
-  final ShoppingDatabase database;
+  final AppDatabase database;
   final ReminderNotifications notifications;
   final VoidCallback onDataChanged;
 
@@ -29,7 +37,8 @@ class _DebugPageState extends State<DebugPage> {
     String message;
     try {
       message = await action();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       message = 'The debug action could not finish. Try again.';
     }
     if (!mounted) return;
@@ -86,8 +95,8 @@ class _DebugPageState extends State<DebugPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Debug')),
-    body: DecoratedBox(
-      decoration: const BoxDecoration(gradient: blushWash),
+    body: ColoredBox(
+      color: paper,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 580),
@@ -101,7 +110,7 @@ class _DebugPageState extends State<DebugPage> {
             children: [
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.playlist_add_rounded, color: plum),
+                  leading: Icon(Icons.playlist_add_rounded, color: accent),
                   title: const Text('Add dummy data'),
                   subtitle: const Text(
                     'Sample people, birthdays, gifts, shopping and renewals.',
@@ -111,9 +120,9 @@ class _DebugPageState extends State<DebugPage> {
               ),
               Card(
                 child: ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.notifications_active_outlined,
-                    color: plum,
+                    color: accent,
                   ),
                   title: const Text('Test notification'),
                   subtitle: Text(

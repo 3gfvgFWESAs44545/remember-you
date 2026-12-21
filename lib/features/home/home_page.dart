@@ -1,43 +1,71 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../settings/about_page.dart';
 import 'debug_page.dart';
+import 'home_sections.dart';
+import '../../app/ry_icons.dart';
+import '../../app/quick_add.dart';
+import '../lists/task_editor_page.dart';
+import '../people/add_chooser.dart';
+import '../people/people_gifts.dart';
+import '../people/people_page.dart';
+import '../people/keep_in_touch_widgets.dart';
+import '../../data/milestones.dart';
+import '../../data/keep_in_touch.dart';
+import '../people/person_setup_page.dart' show unknownBirthYear;
+import '../people/birthday_settings_page.dart' show birthdaysShowAgeKey;
 
 import '../../app/design.dart';
+import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
-import '../../data/shopping_database.dart';
+import '../../data/app_database.dart';
 import '../backup/backup_page.dart';
-import '../household/household_shopping_page.dart';
+import '../household/household_workspace.dart';
 import '../household/household_settings_page.dart';
 import '../lists/optional_list_page.dart';
-import '../planning/planning_page.dart';
-import '../planning/occasion_plan_page.dart';
-import '../planning/occasion_art.dart';
-import '../planning/life_admin_artwork.dart';
-import '../planning/reminder_notifications.dart';
-import '../planning/notification_settings_page.dart';
+import '../occasions/planning_page.dart';
+import '../occasions/occasion_art.dart';
+import '../life_admin/life_admin_artwork.dart';
+import '../life_admin/life_admin_settings_page.dart';
+import '../occasions/occasion_settings_page.dart';
+import '../settings/look_settings_page.dart';
+import '../life_admin/life_admin_steps.dart';
+import '../reminders/reminder_notifications.dart';
+import '../reminders/notification_settings_page.dart';
 import '../recommendations/recommendations_page.dart';
 import '../settings/dock_editor_page.dart';
 import '../settings/more_page.dart';
+import '../lists/wish_settings_page.dart';
+import '../lists/task_settings_page.dart';
+import '../shopping/shopping_settings_page.dart';
 import '../settings/sync_settings_page.dart';
 import '../shopping/shopping_page.dart';
+import '../../log_error.dart';
+import '../../data/occasion_gift_people.dart';
+import '../../data/occasion_plans.dart';
+
+part 'home_navigation.dart';
+part 'home_dashboard.dart';
+part 'home_widgets.dart';
+part 'home_dock.dart';
 
 enum Area {
   people(
     'People',
-    'Keep the people you plan for together.',
-    Icons.people_outline,
+    'Everyone you buy for and celebrate, with their birthdays.',
+    Icons.people_outline_rounded,
     Color(0xffffead6),
   ),
   occasions(
     'Occasions',
-    'Birthdays, anniversaries and dates to remember.',
+    'Holidays, anniversaries and your own dates.',
     Icons.cake_outlined,
     Color(0xfff8e1e4),
   ),
   gifts(
-    'Gifts',
+    'Gift ideas',
     'Save gift ideas and keep surprises private.',
     Icons.card_giftcard,
     Color(0xffeae2f5),
@@ -47,63 +75,55 @@ enum Area {
     'Shop by aisle and re-add your usual items.',
     Icons.shopping_basket_outlined,
     Color(0xffdeece1),
+    list: AppList.shopping,
   ),
   admin(
     'Life Admin',
     'Track renewals, reminders and what you paid.',
     Icons.event_repeat,
     Color(0xffe3edf5),
+    list: AppList.lifeAdmin,
   ),
   recommendations(
     'Recommendations',
     'Save suggestions from friends.',
     Icons.movie_outlined,
     Color(0xffe6eee7),
-    optionalList: OptionalList.recommendations,
+    list: AppList.recommendations,
   ),
   tasks(
     'Task List',
     'To-dos with due dates and assignments.',
     Icons.checklist_rounded,
     Color(0xffe6eee7),
-    optionalList: OptionalList.tasks,
-  ),
-  catchUp(
-    'Catch Up',
-    'Visit history and reminders.',
-    Icons.groups_outlined,
-    Color(0xffe6eee7),
-    optionalList: OptionalList.catchUp,
+    list: AppList.tasks,
   ),
   wishes(
     'Wish List',
     'Gift ideas for yourself.',
     Icons.redeem_outlined,
     Color(0xffe6eee7),
-    optionalList: OptionalList.wishes,
+    list: AppList.wishes,
   ),
   more(
     'More',
-    'Open your other areas and lists.',
-    Icons.grid_view_rounded,
+    'People, your lists, and anything not on the bottom bar.',
+    Icons.more_horiz_rounded,
     Color(0xffe6eee7),
   );
 
-  const Area(
-    this.title,
-    this.description,
-    this.icon,
-    this.tint, {
-    this.optionalList,
-  });
+  const Area(this.title, this.description, this.icon, this._tint, {this.list});
   final String title;
   final String description;
   final IconData icon;
-  final Color tint;
-  final OptionalList? optionalList;
+  final Color _tint;
+  Color get tint => washFor(_tint);
 
-  static Area forList(OptionalList list) =>
-      values.firstWhere((area) => area.optionalList == list);
+  /// The list this area shows, if it is one of the Lists.
+  final AppList? list;
+
+  static Area forAppList(AppList list) =>
+      values.firstWhere((area) => area.list == list);
 }
 
 typedef _Upcoming = ({
@@ -113,6 +133,7 @@ typedef _Upcoming = ({
   int recordId,
   OccasionArt art,
   OccasionProgress? progress,
+  String? nextStep,
 });
 
 class HomePage extends StatefulWidget {
@@ -124,25 +145,39 @@ class HomePage extends StatefulWidget {
     this.onSync,
     this.syncStatus,
     this.onStopAutomaticSync,
+    this.onForgetToken,
     this.onLeaveHousehold,
     this.onOpenHousehold,
   });
 
-  final ShoppingDatabase database;
-  final ShoppingDatabase? notificationSettingsDatabase;
+  final AppDatabase database;
+  final AppDatabase? notificationSettingsDatabase;
   final String? householdRepository;
   final Future<void> Function()? onSync;
   final ValueListenable<HouseholdSyncStatus>? syncStatus;
   final VoidCallback? onStopAutomaticSync;
+  final VoidCallback? onForgetToken;
   final Future<void> Function()? onLeaveHousehold;
-  final Future<void> Function(String repository)? onOpenHousehold;
+  final Future<void> Function(String repository, {bool copyPersonal})?
+  onOpenHousehold;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
+/// What's left on the lists Home can show: shopping still to get, and tasks
+/// not ticked off, with how many are due today or earlier.
+typedef _ListsToDo = ({int? shopping, int? tasks, int tasksDue});
+
 class _HomePageState extends State<HomePage> {
+  /// setState for the parts of this screen kept in other files.
+  void _update(VoidCallback change) => setState(change);
+
   late var _upcoming = _loadUpcoming();
+  _ListsToDo _listsToDo = (shopping: null, tasks: null, tasksDue: 0);
+
+  /// People due a catch-up within a week, most overdue first.
+  List<({HouseholdRecord person, KeepInTouch keep})> _catchUps = const [];
   late final _notifications = ReminderNotifications(
     widget.database,
     settingsDatabase: widget.notificationSettingsDatabase,
@@ -156,6 +191,7 @@ class _HomePageState extends State<HomePage> {
   final _homeChanges = ValueNotifier(0);
   bool get _household => widget.householdRepository != null;
   StreamSubscription<void>? _sharedChanges;
+  StreamSubscription<ReminderLink>? _reminderTaps;
 
   @override
   void initState() {
@@ -169,17 +205,36 @@ class _HomePageState extends State<HomePage> {
       });
     }
     unawaited(_refreshNotifications());
+    _reminderTaps = ReminderNotifications.taps.listen(_openReminder);
+    unawaited(_openLaunchReminder());
+    unawaited(_addGiftTasks());
+  }
+
+  /// Adds this year's "Arrange and buy a gift" tasks once they are due.
+  Future<void> _addGiftTasks() async {
+    try {
+      if (await addDueGiftTasks(widget.database) > 0 && mounted) {
+        await _refreshNotifications();
+      }
+    } catch (error, stack) {
+      logError(error, stack);
+      // Gift tasks are added again next time Home opens.
+    }
   }
 
   @override
   void dispose() {
+    _reminderTaps?.cancel();
     _sharedChanges?.cancel();
     _homeChanges.dispose();
     super.dispose();
   }
 
   void _refreshHome(VoidCallback change) {
-    setState(change);
+    // A block body, so a change that assigns a Future doesn't return it.
+    setState(() {
+      change();
+    });
     _homeChanges.value++;
   }
 
@@ -201,7 +256,8 @@ class _HomePageState extends State<HomePage> {
   Future<void> _refreshNotifications() async {
     try {
       await _notifications.refresh();
-    } catch (_) {
+    } catch (error, stack) {
+      logError(error, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -214,36 +270,132 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _notificationSettings() {
-    _sectionNavigator.currentState!.push<void>(
-      MaterialPageRoute(
-        builder: (_) => NotificationSettingsPage(
-          database: _notifications.settingsDatabase,
-          notifications: _notifications,
+  Future<void> _openLaunchReminder() async {
+    final link = await _notifications.launchLink();
+    if (link != null && mounted) _openReminder(link);
+  }
+
+  /// Opens the birthday, occasion, renewal, task or catch-up a reminder is about.
+  void _openReminder(ReminderLink link) {
+    if (!mounted) return;
+    final here = widget.householdRepository ?? 'personal';
+    if (link.workspace != here) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            link.workspace == 'personal'
+                ? 'That reminder is from your personal lists, not this household.'
+                : 'That reminder is from a household. Open the household to see it.',
+          ),
         ),
-      ),
-    );
+      );
+      return;
+    }
+    final area = switch (link.kind) {
+      RecordKind.people => Area.people,
+      RecordKind.occasions => Area.occasions,
+      RecordKind.renewals => Area.admin,
+      RecordKind.tasks => Area.tasks,
+      RecordKind.catchUp => Area.people,
+      _ => null,
+    };
+    final navigator = _sectionNavigator.currentState;
+    if (area == null) return;
+    if (navigator == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openReminder(link));
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    navigator.popUntil((route) => route.isFirst);
+    if (link.kind == RecordKind.catchUp) {
+      // A nudge about one person opens them; a round-up opens People.
+      if (link.recordId > 0) {
+        unawaited(_openPerson(link.recordId));
+      } else {
+        unawaited(_open(Area.people));
+      }
+      return;
+    }
+    unawaited(_open(area, recordId: link.recordId));
+  }
+
+  Future<_ListsToDo> _loadListsToDo(DateTime today) async {
+    try {
+      final enabled = await widget.database.readEnabledLists();
+      int? shopping;
+      if (enabled.contains(AppList.shopping)) {
+        shopping = (await widget.database.loadItems())
+            .where((item) => !item.checked)
+            .length;
+      }
+      int? tasks;
+      var due = 0;
+      if (enabled.contains(AppList.tasks)) {
+        final open = (await widget.database.loadRecords(
+          RecordKind.tasks,
+        )).where((task) => task.fields['complete'] != 'yes').toList();
+        tasks = open.length;
+        due = open.where((task) {
+          final date = DateTime.tryParse(task.fields['date'] ?? '');
+          return date != null && !DateUtils.dateOnly(date).isAfter(today);
+        }).length;
+      }
+      return (shopping: shopping, tasks: tasks, tasksDue: due);
+    } catch (error, stack) {
+      logError(error, stack);
+      return (shopping: null, tasks: null, tasksDue: 0);
+    }
   }
 
   Future<List<_Upcoming>> _loadUpcoming() async {
+    try {
+      await moveMilestonesOn(widget.database);
+    } catch (error, stack) {
+      logError(error, stack);
+    }
     final records = await Future.wait([
       widget.database.loadRecords(RecordKind.occasions),
       widget.database.loadRecords(RecordKind.renewals),
       widget.database.loadRecords(RecordKind.people),
       widget.database.loadRecords(RecordKind.gifts),
+      widget.database.loadRecords(RecordKind.tasks),
     ]);
     final upcoming = <_Upcoming>[];
     final today = DateUtils.dateOnly(DateTime.now());
+    final showLifeAdmin =
+        (await widget.database.readEnabledLists()).contains(
+          AppList.lifeAdmin,
+        ) &&
+        await widget.database.readSetting(lifeAdminOnHomeKey) != 'no';
+    _listsToDo = await _loadListsToDo(today);
+    try {
+      final keep = await widget.database.loadKeepInTouch();
+      final people = {for (final person in records[2]) person.id: person};
+      _catchUps = [
+        for (final entry in byDue(keep, today))
+          if (people[entry.key] case final person?)
+            if ((entry.value.daysLeft(today) ?? 99) <= 7)
+              (person: person, keep: entry.value),
+      ];
+    } catch (error, stack) {
+      logError(error, stack);
+      _catchUps = const [];
+    }
+    final showAges =
+        await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
     for (final person in records[2]) {
       final due = birthdayPlanDate(person, today);
       if (due == null) continue;
+      final born = DateTime.tryParse(person.fields['date'] ?? '')?.year;
       final gifts = records[3].where(
         (gift) => plannedBirthdayGiftYear(gift, person.id) == due.year,
       );
       upcoming.add((
         area: Area.people,
         recordId: person.id,
-        title: "${person.fields['title']}'s birthday",
+        title: showAges && born != null && born > unknownBirthYear
+            ? '${person.fields['title']} turns ${due.year - born}'
+            : "${person.fields['title']}'s birthday",
         due: due,
         art: OccasionArt.birthday,
         progress: occasionProgress(
@@ -251,6 +403,7 @@ class _HomePageState extends State<HomePage> {
           gifts: gifts.length,
           bought: gifts.where((gift) => !isGiftOutstanding(gift)).length,
         ),
+        nextStep: null,
       ));
     }
     for (var index = 0; index < 2; index++) {
@@ -260,25 +413,28 @@ class _HomePageState extends State<HomePage> {
         if (due == null || fields['complete'] == 'yes') {
           continue;
         }
-        final gifts = index == 0
-            ? records[3]
-                  .where((gift) => isCurrentOccasionGift(gift, record))
-                  .toList()
-            : const <HouseholdRecord>[];
+        if (index == 1 && !showLifeAdmin) continue;
         upcoming.add((
           area: index == 0 ? Area.occasions : Area.admin,
           recordId: record.id,
-          title: fields['title']!,
+          title: index == 0 && isMilestone(fields)
+              ? milestoneHeadline(fields, due)
+              : fields['title']!,
           due: due,
           art: OccasionArt.forRecord(fields),
           progress: index == 0
-              ? occasionProgress(
-                  readOccasionTasks(fields['tasks']),
-                  gifts: gifts.length,
-                  bought: gifts
-                      .where((gift) => !isGiftOutstanding(gift))
-                      .length,
+              ? occasionPlanProgress(
+                  record,
+                  people: records[2],
+                  gifts: records[3],
+                  tasks: records[4],
                 )
+              : null,
+          nextStep: index == 1
+              ? lifeAdminStepPlan(
+                  await lifeAdminStepsFor(widget.database, fields),
+                  fields,
+                ).now
               : null,
         ));
       }
@@ -287,553 +443,10 @@ class _HomePageState extends State<HomePage> {
     return upcoming;
   }
 
-  Future<void> _open(
-    Area area, {
-    int? recordId,
-    bool add = false,
-    bool replaceStack = false,
-  }) async {
-    final navigator = _sectionNavigator.currentState!;
-    final settings = RouteSettings(arguments: recordId == null ? area : null);
-    setState(() => _activeArea = area);
-    Widget buildArea(BuildContext context) => switch (area) {
-      Area.shopping => ShoppingPage(
-        database: widget.database,
-        title: _household ? 'Household shopping' : 'Shopping List',
-        onSync: _household ? _syncHousehold : null,
-        addOnOpen: add,
-        showAddButton: false,
-        showAppBar: false,
-      ),
-      Area.recommendations => RecommendationsPage(
-        database: widget.database,
-        addOnOpen: add,
-      ),
-      Area.tasks || Area.catchUp || Area.wishes => OptionalListPage(
-        database: widget.database,
-        list: area.optionalList!,
-        addOnOpen: add,
-        onChanged: _refreshNotifications,
-      ),
-      Area.more => MorePage(
-        database: widget.database,
-        openPeople: () => _open(Area.people),
-        openGifts: () => _open(Area.gifts),
-        openLifeAdmin: () => _open(Area.admin),
-        openList: (list) => _open(Area.forList(list)),
-        editOptionalLists: _showOptionalLists,
-        openSettings: _showAppSettings,
-      ),
-      _ => PlanningPage(
-        database: widget.database,
-        kind: switch (area) {
-          Area.people => RecordKind.people,
-          Area.occasions => RecordKind.occasions,
-          Area.gifts => RecordKind.gifts,
-          Area.admin => RecordKind.renewals,
-          Area.shopping ||
-          Area.recommendations ||
-          Area.tasks ||
-          Area.catchUp ||
-          Area.wishes ||
-          Area.more => throw StateError('This area opens its own page'),
-        },
-        title: area.title,
-        icon: area.icon,
-        tint: area.tint,
-        addOnOpen: add,
-        showAddButton: false,
-        showAppBar: recordId != null,
-        openOccasionId: area == Area.occasions ? recordId : null,
-        openRenewalId: area == Area.admin ? recordId : null,
-        openBirthdayId: area == Area.people ? recordId : null,
-        onRecordsChanged: _refreshNotifications,
-        reminderPreferences: _notifications.settingsDatabase,
-      ),
-    };
-    final route = replaceStack
-        ? navigator.pushAndRemoveUntil<void>(
-            PageRouteBuilder<void>(
-              settings: settings,
-              pageBuilder: (context, _, _) => buildArea(context),
-              transitionDuration: Duration.zero,
-              reverseTransitionDuration: Duration.zero,
-            ),
-            (route) => route.isFirst,
-          )
-        : navigator.push<void>(
-            MaterialPageRoute(builder: buildArea, settings: settings),
-          );
-    await route;
-    if (mounted) {
-      _refreshHome(() {
-        if (!navigator.canPop()) _activeArea = null;
-        _upcoming = _loadUpcoming();
-      });
-    }
-  }
-
-  void _select(Area? area) {
-    if (area == null) {
-      _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
-    } else {
-      unawaited(_open(area, replaceStack: true));
-    }
-  }
-
-  Future<void> _refreshDock() async {
-    try {
-      final layout = await loadDock(
-        widget.database,
-        optionalLists: await widget.database.readOptionalLists(),
-      );
-      if (mounted) setState(() => _dock = layout);
-    } catch (_) {
-      // Keep the available dock when local preference storage is unavailable.
-    }
-  }
-
-  Future<void> _editDock() async {
-    try {
-      final enabled = await widget.database.readOptionalLists();
-      if (!mounted) return;
-      final layout = await _sectionNavigator.currentState!
-          .push<List<DockDestination>>(
-            MaterialPageRoute(
-              builder: (_) =>
-                  DockEditorPage(layout: _dock, optionalLists: enabled),
-            ),
-          );
-      if (!mounted || layout == null) return;
-      await saveDock(widget.database, layout);
-      if (mounted) setState(() => _dock = layout);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not change bottom navigation.')),
-        );
-      }
-    }
-  }
-
-  DockDestination get _dockSelection {
-    final active = switch (_activeArea) {
-      null => DockDestination.home,
-      Area.occasions => DockDestination.occasions,
-      Area.shopping => DockDestination.shopping,
-      Area.more => DockDestination.more,
-      Area.people => DockDestination.people,
-      Area.gifts => DockDestination.gifts,
-      Area.admin => DockDestination.lifeAdmin,
-      Area.recommendations => DockDestination.recommendations,
-      Area.tasks => DockDestination.tasks,
-      Area.catchUp => DockDestination.catchUp,
-      Area.wishes => DockDestination.wishes,
-    };
-    return _dock.contains(active) ? active : DockDestination.more;
-  }
-
-  void _selectDock(DockDestination destination) {
-    if (destination == DockDestination.add) {
-      unawaited(_showQuickAdd());
-      return;
-    }
-    _select(switch (destination) {
-      DockDestination.home => null,
-      DockDestination.occasions => Area.occasions,
-      DockDestination.shopping => Area.shopping,
-      DockDestination.more => Area.more,
-      DockDestination.people => Area.people,
-      DockDestination.gifts => Area.gifts,
-      DockDestination.lifeAdmin => Area.admin,
-      DockDestination.recommendations => Area.recommendations,
-      DockDestination.tasks => Area.tasks,
-      DockDestination.catchUp => Area.catchUp,
-      DockDestination.wishes => Area.wishes,
-      DockDestination.add => throw StateError('Quick add opens a menu'),
-    });
-  }
-
-  Future<void> _showQuickAdd() async {
-    ScaffoldMessenger.of(context).clearSnackBars();
-    Set<OptionalList> enabled = {};
-    try {
-      enabled = await widget.database.readOptionalLists();
-    } catch (_) {
-      // Core destinations remain available if the setting cannot load.
-    }
-    if (!mounted) return;
-    final options = [
-      (Area.shopping, 'Shopping list item'),
-      (Area.gifts, 'Gift idea'),
-      (Area.people, 'Person'),
-      (Area.occasions, 'Occasion'),
-      (Area.admin, 'Life Admin reminder'),
-      if (enabled.contains(OptionalList.recommendations))
-        (Area.recommendations, 'Recommendation'),
-      if (enabled.contains(OptionalList.tasks)) (Area.tasks, 'Task'),
-      if (enabled.contains(OptionalList.catchUp))
-        (Area.catchUp, 'Track a visit'),
-      if (enabled.contains(OptionalList.wishes)) (Area.wishes, 'Wish'),
-    ];
-    final suggested = options
-        .where((option) => option.$1 == _sectionObserver.area)
-        .firstOrNull;
-    final area = await showModalBottomSheet<Area>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        Widget optionTile((Area, String) option) => ListTile(
-          leading: _AreaIcon(area: option.$1),
-          title: Text(option.$2),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => Navigator.pop(sheetContext, option.$1),
-        );
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text(
-                    'Quick add',
-                    style: pageHeading.copyWith(fontSize: 24),
-                  ),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        for (final option in options)
-                          if (option != suggested) optionTile(option),
-                      ],
-                    ),
-                  ),
-                ),
-                if (suggested != null) ...[
-                  const Divider(height: 20),
-                  Material(
-                    color: softSage,
-                    borderRadius: BorderRadius.circular(16),
-                    clipBehavior: Clip.antiAlias,
-                    child: optionTile(suggested),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    if (area != null && mounted) {
-      _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
-      await _open(area, add: true);
-    }
-  }
-
-  Future<void> _showOptionalLists(Set<OptionalList> enabled) async {
-    final selected = {...enabled};
-    final selection = await showDialog<Set<OptionalList>>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Optional lists'),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final list in OptionalList.values)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(list.label),
-                  subtitle: Text(list.description),
-                  value: selected.contains(list),
-                  onChanged: (value) => setDialogState(() {
-                    if (value) {
-                      selected.add(list);
-                    } else {
-                      selected.remove(list);
-                    }
-                  }),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, selected),
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (selection == null || setEquals(selection, enabled) || !mounted) return;
-    try {
-      await widget.database.writeOptionalLists(selection);
-      await _refreshDock();
-      if (mounted) unawaited(_refreshNotifications());
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not update optional lists.')),
-        );
-      }
-    }
-  }
-
-  Future<void> _showBackups({bool startBackup = false}) async {
-    final restored = await _sectionNavigator.currentState!.push<bool>(
-      MaterialPageRoute(
-        builder: (_) =>
-            BackupPage(database: widget.database, startBackup: startBackup),
-      ),
-    );
-    if (restored == true && mounted) {
-      _refreshHome(() {
-        _upcoming = _loadUpcoming();
-      });
-    }
-  }
-
-  void _showDebug() {
-    final navigator = _sectionNavigator.currentState!;
-    navigator.push<void>(
-      MaterialPageRoute(
-        builder: (_) => DebugPage(
-          database: widget.database,
-          notifications: _notifications,
-          onDataChanged: () {
-            if (!mounted) return;
-            _refreshHome(() => _upcoming = _loadUpcoming());
-            unawaited(_refreshNotifications());
-          },
-        ),
-      ),
-    );
-  }
-
-  void _showAppSettings() => _sectionNavigator.currentState!.push<void>(
-    MaterialPageRoute(
-      builder: (_) => AppSettingsPage(
-        household: _household,
-        openSync: _showSyncSettings,
-        openWorkspace: _showWorkspaceSettings,
-        openNotifications: _notificationSettings,
-        editDock: _editDock,
-        openDebug: _household ? null : _showDebug,
-      ),
-    ),
-  );
-
-  void _showSyncSettings() => _sectionNavigator.currentState!.push<void>(
-    MaterialPageRoute(
-      builder: (_) => SyncSettingsPage(
-        database: widget.database,
-        backupNow: () => _showBackups(startBackup: true),
-        openBackups: _showBackups,
-        repository: widget.householdRepository,
-        syncStatus: widget.syncStatus,
-        onSync: _household ? _syncHousehold : null,
-        stopAutomaticSync: widget.onStopAutomaticSync,
-      ),
-    ),
-  );
-
-  Future<void> _showWorkspaceSettings() async {
-    if (_household) {
-      final leave = await _sectionNavigator.currentState!.push<bool>(
-        MaterialPageRoute(
-          builder: (_) => HouseholdSettingsPage(
-            repository: widget.householdRepository!,
-            status: widget.syncStatus!,
-            onSync: _syncHousehold,
-            onStopAutomaticSync: widget.onStopAutomaticSync!,
-          ),
-        ),
-      );
-      if (leave != true || !mounted) return;
-      if (widget.onLeaveHousehold case final onLeave?) {
-        try {
-          await onLeave();
-        } catch (_) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Could not leave. Try again.')),
-            );
-          }
-        }
-      } else {
-        Navigator.pop(context);
-      }
-      return;
-    }
-    await _showModes(context, open: widget.onOpenHousehold);
-  }
-
-  Widget _upcomingCard(_Upcoming item) {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final days = DateTime.utc(
-      item.due.year,
-      item.due.month,
-      item.due.day,
-    ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
-    final timing = switch (days) {
-      < 0 => '${-days} ${days == -1 ? 'day' : 'days'} overdue',
-      0 => 'Today',
-      1 => 'Tomorrow',
-      _ => '$days days to go',
-    };
-    final art = item.art;
-    final progress = item.progress;
-    final hasProgress = progress != null && progress.total > 0;
-    final remaining = hasProgress
-        ? progress.left == 0
-              ? 'All caught up'
-              : occasionRemainingLabel(progress.left)
-        : null;
-    final giftCount = progress != null && progress.gifts > 0
-        ? '${progress.bought} of ${progress.gifts} ${progress.gifts == 1 ? 'gift' : 'gifts'}'
-        : null;
-    final open = _syncing
-        ? null
-        : () => _open(item.area, recordId: item.recordId);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      child: item.area != Area.admin
-          ? InkWell(
-              onTap: open,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      Positioned.fill(child: OccasionArtwork(art: art)),
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                art.color,
-                                art.color.withValues(alpha: .86),
-                                art.color.withValues(alpha: 0),
-                              ],
-                              stops: const [0, .39, .96],
-                            ),
-                          ),
-                        ),
-                      ),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 138),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-                          child: FractionallySizedBox(
-                            widthFactor: .69,
-                            alignment: Alignment.centerLeft,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  art.icon,
-                                  color: const Color(0xffffdee4),
-                                  size: 22,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.title,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.12,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  timing,
-                                  style: const TextStyle(color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 11, 14, 11),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                giftCount == null
-                                    ? remaining ?? 'Open ${item.title} plan'
-                                    : '$giftCount purchased',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              if (giftCount != null && remaining != null) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  remaining,
-                                  style: const TextStyle(color: pine),
-                                ),
-                              ],
-                              if (hasProgress) ...[
-                                const SizedBox(height: 8),
-                                LinearProgressIndicator(
-                                  value: progress.completedFraction,
-                                  semanticsLabel:
-                                      'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
-                                  borderRadius: BorderRadius.circular(8),
-                                  minHeight: 7,
-                                  backgroundColor: const Color(0xffeadbdc),
-                                  color: const Color(0xff568459),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right_rounded),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : ListTile(
-              leading: LifeAdminArtwork(title: item.title, size: 44),
-              title: Text(
-                item.title,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(timing),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: open,
-            ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_syncing,
     child: Scaffold(
-      extendBody: true,
       body: NavigatorPopHandler(
         onPopWithResult: (result) =>
             _sectionNavigator.currentState!.pop(result),
@@ -892,10 +505,10 @@ class _HomePageState extends State<HomePage> {
                       )
                     else if (upcoming == null)
                       const LinearProgressIndicator()
-                    else
+                    else ...[
                       Card(
                         child: ListTile(
-                          leading: const Icon(
+                          leading: Icon(
                             Icons.event_available_outlined,
                             color: coral,
                           ),
@@ -909,14 +522,61 @@ class _HomePageState extends State<HomePage> {
                               : () => _open(Area.occasions, add: true),
                         ),
                       ),
+                      ?_keepInTouch(DateUtils.dateOnly(DateTime.now())),
+                      ?_yourLists(),
+                    ],
                   ],
                 );
               }
+              final today = DateUtils.dateOnly(DateTime.now());
+              final nextUp = upcoming.first;
+              final rest = upcoming.skip(1).toList();
+              final headsUp = _headsUp(upcoming, except: nextUp);
+              final lists = _yourLists();
+              final rows = <Widget>[
+                header,
+                _nextUpCard(nextUp),
+                ?headsUp,
+                ?_keepInTouch(today),
+                // Lists with things to do sit above the dates, so they're in view
+                // without scrolling past every birthday.
+                ?lists,
+                if (rest.isNotEmpty) const _HomeHeading('Coming up'),
+              ];
+              // Grouped by Up next, Next week, Next month and so on.
+              final sections = <String, List<_Upcoming>>{};
+              for (final item in rest) {
+                sections
+                    .putIfAbsent(homeSectionFor(item.due, today), () => [])
+                    .add(item);
+              }
+              for (final (index, MapEntry(key: label, value: items))
+                  in sections.entries.indexed) {
+                rows
+                  ..add(_SectionDivider(label, first: index == 0))
+                  ..add(
+                    Container(
+                      decoration: BoxDecoration(
+                        color: porcelain,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: rule),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          for (final (index, item) in items.indexed) ...[
+                            if (index > 0) Divider(height: 1, color: rule),
+                            _comingUpRow(item),
+                          ],
+                        ],
+                      ),
+                    ),
+                  );
+              }
               return ListView.builder(
                 padding: padding,
-                itemCount: upcoming.length + 1,
-                itemBuilder: (context, index) =>
-                    index == 0 ? header : _upcomingCard(upcoming[index - 1]),
+                itemCount: rows.length,
+                itemBuilder: (context, index) => rows[index],
               );
             },
           ),
@@ -924,219 +584,11 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
   );
-
-  Widget _homeHeader() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        _household
-            ? 'Our Household'
-            : switch (DateTime.now().hour) {
-                < 12 => 'Good morning!',
-                < 18 => 'Good afternoon!',
-                _ => 'Good evening!',
-              },
-        style: pageHeading,
-      ),
-      const SizedBox(height: 7),
-      Text(widget.householdRepository ?? 'Here’s what’s coming up.'),
-      const SizedBox(height: 18),
-    ],
-  );
-}
-
-class _SectionObserver extends NavigatorObserver {
-  Area? area;
-
-  @override
-  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
-    final destination = topRoute.settings.arguments;
-    area = destination is Area ? destination : null;
-  }
-}
-
-class _BottomDock extends StatelessWidget {
-  const _BottomDock({
-    required this.layout,
-    required this.current,
-    required this.enabled,
-    required this.onSelect,
-  });
-
-  final List<DockDestination> layout;
-  final DockDestination current;
-  final bool enabled;
-  final ValueChanged<DockDestination> onSelect;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    minimum: const EdgeInsets.fromLTRB(10, 5, 10, 8),
-    child: Center(
-      heightFactor: 1,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Material(
-          color: porcelain,
-          elevation: 6,
-          shadowColor: const Color(0x4883546e),
-          shape: const StadiumBorder(side: BorderSide(color: rule)),
-          child: SizedBox(
-            height: 64,
-            child: Row(
-              children: [
-                for (final destination in layout)
-                  if (destination == DockDestination.add)
-                    Expanded(
-                      child: Center(
-                        child: IconButton.filled(
-                          tooltip: destination.label,
-                          onPressed: enabled
-                              ? () => onSelect(destination)
-                              : null,
-                          style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xff7043ad),
-                            foregroundColor: Colors.white,
-                            fixedSize: const Size.square(46),
-                          ),
-                          icon: Icon(destination.icon, size: 30),
-                        ),
-                      ),
-                    )
-                  else
-                    _destination(
-                      destination.label,
-                      destination.icon,
-                      destination == current,
-                      () => onSelect(destination),
-                    ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-
-  Widget _destination(
-    String label,
-    IconData icon,
-    bool selected,
-    VoidCallback tap,
-  ) {
-    final color = selected ? const Color(0xff6a389d) : const Color(0xff5d5264);
-    return Expanded(
-      child: Semantics(
-        selected: selected,
-        button: true,
-        child: InkWell(
-          onTap: enabled ? tap : null,
-          customBorder: const StadiumBorder(),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: selected
-                      ? const Color(0xfff0e2fa)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 3,
-                  ),
-                  child: Icon(icon, color: color, size: 21),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeBackdrop extends StatelessWidget {
-  const _HomeBackdrop({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(gradient: blushWash),
-    child: Stack(
-      children: [
-        Positioned(
-          top: -44,
-          left: 0,
-          right: 0,
-          height: 238,
-          child: IgnorePointer(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 820),
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (bounds) => const RadialGradient(
-                    center: Alignment(0.25, 0.1),
-                    radius: 0.64,
-                    colors: [
-                      Color(0xe8ffffff),
-                      Color(0xd8ffffff),
-                      Colors.transparent,
-                    ],
-                    stops: [0, 0.44, 1],
-                  ).createShader(bounds),
-                  child: Image.asset(
-                    'assets/art/home-sky.png',
-                    height: double.infinity,
-                    width: double.infinity,
-                    fit: BoxFit.fill,
-                    excludeFromSemantics: true,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        child,
-      ],
-    ),
-  );
-}
-
-class _AreaIcon extends StatelessWidget {
-  const _AreaIcon({required this.area});
-  final Area area;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 44,
-    height: 44,
-    decoration: BoxDecoration(
-      color: area.tint,
-      borderRadius: BorderRadius.circular(13),
-    ),
-    child: Icon(area.icon, size: 23, color: ink),
-  );
 }
 
 Future<void> _showModes(
   BuildContext context, {
-  Future<void> Function(String repository)? open,
+  Future<void> Function(String repository, {bool copyPersonal})? open,
 }) async {
   final shouldOpenHousehold = await showDialog<bool>(
     context: context,
@@ -1176,9 +628,34 @@ Future<void> _showModes(
   }
   final repository = await requestHouseholdRepository(context);
   if (repository == null || !context.mounted) return;
+  final copyPersonal = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      title: const Text('Bring your things with you?'),
+      content: const Text(
+        'Copy your people, occasions, gifts, Life Admin, tasks and shopping '
+        'list into the household. Everyone in it will see them, except gifts '
+        'marked Private surprise and anything else you’ve kept private. '
+        'Your personal copy stays as it is.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Start empty'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Copy them in'),
+        ),
+      ],
+    ),
+  );
+  if (copyPersonal == null || !context.mounted) return;
   try {
-    await open(repository);
-  } catch (_) {
+    await open(repository, copyPersonal: copyPersonal);
+  } catch (error, stack) {
+    logError(error, stack);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

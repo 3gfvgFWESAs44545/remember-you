@@ -1,9 +1,9 @@
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:remember_you/data/shopping_database.dart';
+import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/backup/backup_page.dart';
 import 'package:remember_you/features/backup/backup_platform.dart';
 
@@ -17,7 +17,7 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     late final String payload;
     await tester.runAsync(() async {
-      final source = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+      final source = AppDatabase.withExecutor(NativeDatabase.memory());
       try {
         await source.initialize();
         await source.addItem('Test bread', 'Bakery', '2', '');
@@ -26,7 +26,7 @@ void main() {
         await source.close();
       }
     });
-    final target = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final target = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(target.close);
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -108,7 +108,7 @@ void main() {
         _ => null,
       };
     });
-    final database = ShoppingDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
     addTearDown(database.close);
     await tester.pumpWidget(MaterialApp(home: BackupPage(database: database)));
     await tester.pumpAndSettle();

@@ -50,6 +50,7 @@ jobs:
           printf '%s' "$ANDROID_DEV_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_DEV_KEYSTORE_PATH"
           unset ANDROID_DEV_KEYSTORE_BASE64
           flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
           flutter test --no-pub
           flutter build apk --release --no-pub
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-signers.txt"

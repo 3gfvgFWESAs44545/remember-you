@@ -1,15 +1,20 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import 'app/app_look.dart';
+import 'app/date_style.dart';
 import 'app/design.dart';
-import 'data/shopping_database.dart';
+import 'app/palette.dart';
+import 'data/app_database.dart';
 import 'data/workspace_setup.dart';
 import 'features/backup/backup_page.dart';
 import 'features/home/home_page.dart';
-import 'features/household/household_shopping_page.dart';
+import 'features/household/household_workspace.dart';
 import 'features/onboarding/setup_page.dart';
 import 'sync/household_sync.dart';
+import 'log_error.dart';
 
 typedef _Startup = ({
   bool personal,
@@ -20,6 +25,16 @@ typedef _Startup = ({
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    for (final (font, file) in [
+      ('Plus Jakarta Sans', 'PlusJakartaSans-OFL.txt'),
+      ('Instrument Serif', 'InstrumentSerif-OFL.txt'),
+    ]) {
+      yield LicenseEntryWithLineBreaks([
+        font,
+      ], await rootBundle.loadString('assets/fonts/$file'));
+    }
+  });
   runApp(const RememberYouApp());
 }
 
@@ -29,14 +44,15 @@ Future<void> runScheduledBackup() async {
   const channel = MethodChannel('remember_you/backup');
   String? payload;
   try {
-    final database = ShoppingDatabase();
+    final database = AppDatabase();
     try {
       await database.initialize();
       payload = await database.exportPersonalBackup();
     } finally {
       await database.close();
     }
-  } catch (_) {
+  } catch (error, stack) {
+    logError(error, stack);
     payload = null;
   }
   await channel.invokeMethod<void>('scheduledPayload', payload);
@@ -49,13 +65,69 @@ class RememberYouApp extends StatefulWidget {
   State<RememberYouApp> createState() => _RememberYouAppState();
 }
 
-class _RememberYouAppState extends State<RememberYouApp> {
-  final _database = ShoppingDatabase();
+class _RememberYouAppState extends State<RememberYouApp>
+    with WidgetsBindingObserver {
+  final _database = AppDatabase();
   late Future<_Startup> _startup = _loadOnboarding();
+  late final _look = Listenable.merge([appLook, appTheme, wallpaperColours]);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _look.addListener(_refreshPalette);
+    palette = _paletteNow();
+    loadWallpaperColours();
+  }
+
+  @override
+  void dispose() {
+    _look.removeListener(_refreshPalette);
+    WidgetsBinding.instance.removeObserver(this);
+    _database.close();
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _refreshPalette();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The wallpaper may have changed while the app was in the background.
+    if (state == AppLifecycleState.resumed) loadWallpaperColours();
+  }
+
+  /// Works out the palette from Settings → Theme, the accent and the phone,
+  /// and repaints every screen when it changes. Screens read colours from
+  /// the palette directly, so all of them are rebuilt, not just the ones
+  /// that look up the theme.
+  Palette _paletteNow() => paletteFor(
+    appTheme.value,
+    appLook.value.effectiveAccent,
+    WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    wallpaper: wallpaperColours.value,
+  );
+
+  void _refreshPalette() {
+    final next = _paletteNow();
+    if (next == palette) return;
+    palette = next;
+    if (!mounted) return;
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    (context as Element).visitChildren(rebuild);
+    setState(() {});
+  }
 
   Future<_Startup> _loadOnboarding() async {
     try {
       await _database.initialize();
+      appLook.value = await loadAppLook(_database);
+      appTheme.value = await loadThemeChoice(_database);
+      americanDates.value = await loadAmericanDates(_database);
       final household = await _database.readSetting('activeHousehold');
       return (
         personal: await _database.readSetting('mode') == 'personal',
@@ -88,7 +160,7 @@ class _RememberYouAppState extends State<RememberYouApp> {
       }
       return;
     }
-    final database = ShoppingDatabase.household(household);
+    final database = AppDatabase.household(household);
     DateTime? firstSyncedAt;
     try {
       await database.initialize();
@@ -105,7 +177,8 @@ class _RememberYouAppState extends State<RememberYouApp> {
             refreshMembership: true,
           );
           firstSyncedAt = DateTime.now();
-        } catch (_) {
+        } catch (error, stack) {
+          logError(error, stack);
           // The local setup is complete. Offer a manual sync in the workspace.
         } finally {
           client.close();
@@ -125,7 +198,20 @@ class _RememberYouAppState extends State<RememberYouApp> {
     String house, {
     bool syncOnOpen = false,
     DateTime? firstSyncedAt,
+    bool copyPersonal = false,
   }) async {
+    if (copyPersonal) {
+      final household = AppDatabase.household(house);
+      try {
+        await household.initialize();
+        await _database.copyPersonalInto(household);
+      } on PersonalRestoreNotEmptyException {
+        // This phone already has this household's records, so nothing is
+        // copied twice.
+      } finally {
+        await household.close();
+      }
+    }
     await _database.writeSetting('activeHousehold', house);
     if (mounted) {
       setState(() {
@@ -144,13 +230,11 @@ class _RememberYouAppState extends State<RememberYouApp> {
 
   Future<void> _leaveHousehold() async {
     await _database.writeSetting('activeHousehold', '');
-    if (mounted) setState(() => _startup = _loadOnboarding());
-  }
-
-  @override
-  void dispose() {
-    _database.close();
-    super.dispose();
+    if (mounted) {
+      setState(() {
+        _startup = _loadOnboarding();
+      });
+    }
   }
 
   Future<void> _restorePersonal(BuildContext context) async {
@@ -164,22 +248,28 @@ class _RememberYouAppState extends State<RememberYouApp> {
       ),
     );
     if (restored == true && mounted) {
+      // Reload, so the restored look, theme and date style take effect.
       setState(() {
-        _startup = Future.value((
-          personal: true,
-          household: null,
-          syncOnOpen: false,
-          firstSyncedAt: null,
-        ));
+        _startup = _loadOnboarding();
       });
     }
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: americanDates,
+    builder: (context, _) => _app(context),
+  );
+
+  Widget _app(BuildContext context) => MaterialApp(
     title: 'Remember You',
     debugShowCheckedModeBanner: false,
-    theme: rememberYouTheme(),
+    // British dates ("Thu 24 Dec") unless American dates are chosen in
+    // Settings → Look.
+    locale: dateLocale,
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: const [Locale('en', 'GB'), Locale('en', 'US')],
+    theme: rememberYouThemeFor(palette),
     home: FutureBuilder<_Startup>(
       future: _startup,
       builder: (_, snapshot) {

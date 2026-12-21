@@ -6,6 +6,11 @@ enum OccasionPreset {
   christmas('Christmas', '25 December · yearly', 'Yearly'),
   easter('Easter', 'Western Easter Sunday · date varies', easterRecurrence),
   mothersDay('Mother’s Day', 'UK · Fourth Sunday of Lent', 'UK Mother’s Day'),
+  usMothersDay(
+    'Mother’s Day (US)',
+    'US · Second Sunday of May',
+    'US Mother’s Day',
+  ),
   fathersDay('Father’s Day', 'UK · Third Sunday of June', 'UK Father’s Day'),
   newYear('New Year’s Day', '1 January · yearly', 'Yearly'),
   valentines('Valentine’s Day', '14 February · yearly', 'Yearly'),
@@ -34,6 +39,11 @@ enum OccasionPreset {
     christmas => DateTime(year, 12, 25),
     easter => gregorianEaster(year),
     mothersDay => _motheringSunday(year),
+    usMothersDay => DateTime(
+      year,
+      5,
+      8 + (7 - DateTime(year, 5, 1).weekday) % 7,
+    ),
     fathersDay => DateTime(
       year,
       6,
@@ -86,4 +96,24 @@ DateTime gregorianEaster(int year) {
   final month = 3 + (offset + 40) ~/ 44;
   final day = offset + 28 - 31 * (month ~/ 4);
   return DateTime(year, month, day);
+}
+
+/// The next due date [periods] times after [due], for a repeating date.
+DateTime advanceDate(DateTime due, String recurrence, {int periods = 1}) {
+  final preset = OccasionPreset.calendarRules[recurrence];
+  if (preset != null) return preset.inYear(due.year + periods);
+  final months = switch (recurrence) {
+    'Yearly' => 12,
+    'Every six months' => 6,
+    'Quarterly' => 3,
+    'Monthly' => 1,
+    _ => throw ArgumentError.value(recurrence, 'recurrence'),
+  };
+  final nextMonth = DateTime(due.year, due.month + months * periods);
+  final lastDay = DateTime(nextMonth.year, nextMonth.month + 1, 0).day;
+  return DateTime(
+    nextMonth.year,
+    nextMonth.month,
+    due.day > lastDay ? lastDay : due.day,
+  );
 }

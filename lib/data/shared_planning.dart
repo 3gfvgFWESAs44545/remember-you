@@ -1,6 +1,6 @@
-part of 'shopping_database.dart';
+part of 'app_database.dart';
 
-extension SharedPlanningStorage on ShoppingDatabase {
+extension SharedPlanningStorage on AppDatabase {
   Future<void> _initializePlanningJournal() => transaction(() async {
     await customStatement('''
       CREATE TABLE IF NOT EXISTS household_planning_journal (
@@ -9,36 +9,33 @@ extension SharedPlanningStorage on ShoppingDatabase {
         entry TEXT NOT NULL
       )
     ''');
-    const migration = 'sharedOccasionMetadataBackfilled';
-    if (await readSetting(migration) == 'yes') return;
-
-    // Earlier builds kept the rollover fields in local records only.
+    // Share fields that earlier builds kept on this phone only. Bump the
+    // version whenever a field is added to [sharedRecordFields].
+    const migration = 'sharedFieldsBackfilled';
+    const version = '3';
+    if (await readSetting(migration) == version) return;
     final rows = await customSelect('''
       SELECT record.id, record.kind, record.fields, journal.entry
       FROM household_records AS record
       JOIN household_planning_journal AS journal ON journal.local_id = record.id
-      WHERE record.kind IN ('occasions', 'gifts')
     ''').get();
     for (final row in rows) {
+      final kind = RecordKind.values.asNameMap()[row.read<String>('kind')];
+      final shareable = sharedRecordFields[kind?.name];
+      if (kind == null || shareable == null) continue;
       final recorded = Map<String, String>.from(
         jsonDecode(row.read<String>('fields')) as Map,
       );
-      final previous = _readPlanningEntry(row);
-      final shared = previous.fields;
+      final shared = _readPlanningEntry(row).fields;
       if (shared == null) continue;
-      final missing = [
-        'occasionOccurrence',
-        'occasionDate',
-      ].any((key) => recorded.containsKey(key) && !shared.containsKey(key));
+      final missing = shareable.any(
+        (key) => recorded.containsKey(key) && !shared.containsKey(key),
+      );
       if (missing) {
-        await _journalPlanningRecord(
-          RecordKind.values.byName(row.read<String>('kind')),
-          row.read<int>('id'),
-          recorded,
-        );
+        await _journalPlanningRecord(kind, row.read<int>('id'), recorded);
       }
     }
-    await writeSetting(migration, 'yes');
+    await writeSetting(migration, version);
   });
 
   Future<void> _journalPlanningRecord(
@@ -49,9 +46,7 @@ extension SharedPlanningStorage on ShoppingDatabase {
     final previous = await _planningEntryForLocalId(localId);
     final share =
         fields != null &&
-        ((kind != RecordKind.gifts &&
-                kind != RecordKind.renewals &&
-                kind != RecordKind.wishes) ||
+        (!privateByDefaultKinds.contains(kind.name) ||
             fields['visibility'] == 'Household');
     if (!share && previous == null) return;
     final actor = await _shoppingActor();
@@ -61,15 +56,16 @@ extension SharedPlanningStorage on ShoppingDatabase {
         '${kind.name}:${base64UrlEncode(List.generate(18, (_) => random.nextInt(256)))}';
     final payload = share ? {...fields} : null;
     if (payload != null) {
-      for (final key in ['person', 'occasion']) {
+      for (final key in sharedRecordRefs.keys) {
         final linkedId = int.tryParse(payload.remove('${key}Id') ?? '');
         final refKey = '${key}Ref';
         final previousRef = previous?.fields?[refKey];
         if (linkedId != null) {
           payload.remove(refKey);
           final linked = await _planningEntryForLocalId(linkedId);
-          if (linked != null && linked.fields != null)
+          if (linked != null && linked.fields != null) {
             payload[refKey] = linked.id;
+          }
         } else if ((payload[key] ?? '').isEmpty) {
           payload.remove(refKey);
         } else if (previousRef != null &&
@@ -140,6 +136,7 @@ extension SharedPlanningStorage on ShoppingDatabase {
     required bool Function() isOpen,
     bool includeOptionalLists = false,
     bool refreshMembership = false,
+    String? memberName,
   }) async {
     final local = await loadSharedHousehold();
     final merged = await service.sync(
@@ -150,7 +147,12 @@ extension SharedPlanningStorage on ShoppingDatabase {
     );
     if (isOpen()) {
       if (refreshMembership) {
-        await _refreshHouseholdMembership(service, repository, token);
+        await _refreshHouseholdMembership(
+          service,
+          repository,
+          token,
+          memberName,
+        );
       }
       await applySharedHousehold(merged);
       await writeSetting(
@@ -164,32 +166,47 @@ extension SharedPlanningStorage on ShoppingDatabase {
     GitHubHouseholdSync service,
     String repository,
     String token,
+    String? memberName,
   ) async {
-    String? login;
-    try {
-      login = await service.authenticatedLogin(token);
-    } catch (_) {
-      // Scheduling must not guess which account is using the device.
+    // Someone who joined with a household code shares the owner's token, so
+    // they go by the name they chose rather than the token's GitHub account.
+    String? login = memberName;
+    if (login == null) {
+      try {
+        login = await service.authenticatedLogin(token);
+      } catch (error, stack) {
+        logError(error, stack);
+        // Scheduling must not guess which account is using the device.
+      }
     }
     await writeSetting(householdLoginKey, login ?? '');
     if (login == null) {
       await writeSetting(householdMembersKey, '[]');
       return;
     }
+    final names = <String>{login};
+    try {
+      names.addAll(
+        await service.syncMemberNames(
+          repository: repository,
+          token: token,
+          name: login,
+        ),
+      );
+    } catch (error, stack) {
+      logError(error, stack);
+    }
     try {
       final members = await service.listMembers(
         repository: repository,
         token: token,
       );
-      await writeSetting(
-        householdMembersKey,
-        jsonEncode(
-          {login, for (final member in members) member.login}.toList(),
-        ),
-      );
-    } catch (_) {
-      await writeSetting(householdMembersKey, jsonEncode([login]));
+      names.addAll([for (final member in members) member.login]);
+    } catch (error, stack) {
+      // A token for one repository may not be allowed to list collaborators.
+      logError(error, stack);
     }
+    await writeSetting(householdMembersKey, jsonEncode(names.toList()));
   }
 
   Future<void> applySharedHousehold(Iterable<SharedEntry> incoming) async {
@@ -222,7 +239,11 @@ extension SharedPlanningStorage on ShoppingDatabase {
         continue;
       }
       _validatePlanningFields(kind, fields);
-      final localId = await _storeRecord(kind, fields, id: previous?.localId);
+      final localId = await _storeRecord(
+        kind,
+        await _withLocalFields(kind, previous?.localId, fields),
+        id: previous?.localId,
+      );
       localIds[entry.id] = localId;
       await _writePlanningEntry(entry, localId);
     }
@@ -232,10 +253,11 @@ extension SharedPlanningStorage on ShoppingDatabase {
       final portable = entry.fields;
       if (localId == null ||
           portable == null ||
-          !portable.keys.any(
-            (key) => key == 'personRef' || key == 'occasionRef',
-          ))
+          !sharedRecordRefs.keys.any(
+            (key) => portable.containsKey('${key}Ref'),
+          )) {
         continue;
+      }
       final kind = RecordKind.values.byName(entry.kind);
       final row = await customSelect(
         'SELECT fields FROM household_records WHERE id = ?',
@@ -243,9 +265,9 @@ extension SharedPlanningStorage on ShoppingDatabase {
       ).getSingle();
       final original = row.read<String>('fields');
       final fields = Map<String, String>.from(jsonDecode(original) as Map);
-      for (final key in ['person', 'occasion']) {
+      for (final MapEntry(:key, value: target) in sharedRecordRefs.entries) {
         final remote = portable['${key}Ref'];
-        final expected = key == 'person' ? 'people' : 'occasions';
+        final expected = target.name;
         final linkedId = remote != null && linkedKinds[remote] == expected
             ? localIds[remote]
             : null;
@@ -263,9 +285,37 @@ extension SharedPlanningStorage on ShoppingDatabase {
     }
   }
 
+  /// Lays a shared update over this phone's copy, so fields that stay on
+  /// this phone (such as an automatic gift task's key) survive another
+  /// member's edit. Local links are rebuilt from the shared ones afterwards.
+  Future<Map<String, String>> _withLocalFields(
+    RecordKind kind,
+    int? localId,
+    Map<String, String> shared,
+  ) async {
+    if (localId == null) return shared;
+    final row = await customSelect(
+      'SELECT fields FROM household_records WHERE id = ? AND kind = ?',
+      variables: [Variable(localId), Variable(kind.name)],
+    ).getSingleOrNull();
+    if (row == null) return shared;
+    final local = Map<String, String>.from(
+      jsonDecode(row.read<String>('fields')) as Map,
+    );
+    final shareable = sharedRecordFields[kind.name] ?? const <String>{};
+    bool rebuilt(String key) =>
+        key.endsWith('Id') &&
+        shareable.contains('${key.substring(0, key.length - 2)}Ref');
+    return {
+      for (final MapEntry(:key, :value) in local.entries)
+        if (!shareable.contains(key) && !rebuilt(key)) key: value,
+      ...shared,
+    };
+  }
+
   void _validatePlanningFields(RecordKind kind, Map<String, String> fields) {
     final encoded = switch (kind) {
-      RecordKind.occasions => fields['tasks'],
+      RecordKind.occasions || RecordKind.renewals => fields['tasks'],
       RecordKind.people => fields['birthdayTasks'],
       _ => null,
     };

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Future<void> openHouseholdGitHub(BuildContext context, Uri address) async {
@@ -14,6 +14,25 @@ Future<void> openHouseholdGitHub(BuildContext context, Uri address) async {
   }
 }
 
+/// GitHub's token form with the name, a year's expiry and read and write
+/// access to repository contents already filled in. The person still picks
+/// their household repository under Repository access.
+final householdTokenLink =
+    Uri.https('github.com', '/settings/personal-access-tokens/new', {
+      'name': 'Remember You household',
+      'description': 'Lets Remember You sync your household repository.',
+      'expires_in': '366',
+      'contents': 'write',
+    });
+
+/// GitHub's new repository form, set to private.
+final newHouseholdRepositoryLink = Uri.https('github.com', '/new', {
+  'name': 'remember-you-household',
+  'description': 'Remember You household data',
+  'visibility': 'private',
+});
+
+/// How to make a token for just the household repository.
 class HouseholdTokenHelp extends StatelessWidget {
   const HouseholdTokenHelp({super.key});
 
@@ -21,26 +40,21 @@ class HouseholdTokenHelp extends StatelessWidget {
   Widget build(BuildContext context) => ExpansionTile(
     tilePadding: EdgeInsets.zero,
     leading: const Icon(Icons.key_outlined),
-    title: const Text('How do I get an access token?'),
+    title: const Text('How do I get a token?'),
+    expandedCrossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const Text(
-        'On GitHub, sign in to your own account. Give the token a name, '
-        'choose an expiry, select the repo checkbox, and generate it. '
-        'Copy the token and paste it here.',
-      ),
-      const SizedBox(height: 8),
-      const Text(
-        'A classic token with repo access can reach other repositories '
-        'your account can access. Keep it to yourself and revoke it on GitHub '
-        'when you no longer use it.',
+        '1. Tap the button below. The name, expiry and Contents: Read and '
+        'write are filled in for you.\n'
+        '2. Under Repository access, choose Only select repositories and '
+        'pick your household repository.\n'
+        '3. Tap Generate token, copy it and paste it here. It starts with '
+        'github_pat_.',
       ),
       TextButton.icon(
-        onPressed: () => openHouseholdGitHub(
-          context,
-          Uri.https('github.com', '/settings/tokens/new'),
-        ),
+        onPressed: () => openHouseholdGitHub(context, householdTokenLink),
         icon: const Icon(Icons.open_in_new_rounded),
-        label: const Text('Open GitHub token settings'),
+        label: const Text('Open GitHub’s token form'),
       ),
     ],
   );
@@ -78,10 +92,9 @@ class HouseholdSetupGuide extends StatelessWidget {
       ),
       SizedBox(height: 12),
       Text(
-        'Starting a household? Create a private repository here, '
-        'then invite your partner from Household settings. '
-        'Joining one? Accept the GitHub invite first, then paste the '
-        'invitation link or household address here.',
+        'Joining? Scan or paste the household code you were sent. '
+        'Starting one? Tap Start a new household and the app takes you '
+        'through it one step at a time.',
       ),
     ],
   );
