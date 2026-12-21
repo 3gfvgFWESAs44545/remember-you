@@ -234,6 +234,87 @@ extension DebugData on AppDatabase {
       });
     }
 
+    // Optional lists: switch them on and give each a few examples.
+    for (final list in AppList.optional) {
+      await writeSetting(list.setting, list.settingFor(true));
+    }
+    DateTime nextWeekday(int weekday) =>
+        daysFromNow((weekday - today.weekday + 7) % 7);
+    for (final (index, (title, due, repeat, notes, done)) in [
+      (
+        'Book a boiler service',
+        daysFromNow(3),
+        '',
+        'Ask about the radiator in the hall',
+        false,
+      ),
+      ('Change the bed', nextWeekday(DateTime.saturday), 'weekly:6', '', false),
+      (
+        'Put the bins out',
+        nextWeekday(DateTime.tuesday),
+        'weekly:2',
+        'Recycling every other week',
+        false,
+      ),
+      ('Water the plants', daysFromNow(1), 'every:3', '', false),
+      ('Return library books', daysFromNow(5), '', '', false),
+      ('Pick up a parcel', daysFromNow(0), '', '', true),
+    ].indexed) {
+      await seed(RecordKind.tasks, 'task-$index', {
+        'title': title,
+        'date': dateValue(due),
+        'repeat': repeat,
+        'notes': notes,
+        'assignedTo': '',
+        'complete': done ? 'yes' : 'no',
+        'completedAt': done ? dateValue(today) : '',
+      });
+    }
+    for (final (index, (title, link, notes)) in [
+      (
+        'Pottery workshop',
+        'https://example.com/pottery',
+        'A weekend class would be lovely.',
+      ),
+      ('Vintage film camera', '', 'Any colour, second-hand is great.'),
+      ('Cosy slippers', '', 'Size 6, something warm for winter.'),
+      ('Bird feeder', '', 'One that hangs from the kitchen window.'),
+    ].indexed) {
+      await seed(RecordKind.wishes, 'wish-$index', {
+        'title': title,
+        'link': link,
+        'notes': notes,
+        'visibility': 'Private',
+      });
+    }
+    for (final (index, (title, category, from, done)) in [
+      ('The Thursday Murder Club', 'book', 3, false),
+      ('Portal 2', 'game', 5, false),
+      ('Desert Island Discs', 'podcast', 0, false),
+      ('Paddington 2', 'movie', 1, false),
+      ('The Iron Giant', 'movie', 2, true),
+    ].indexed) {
+      final friend = [
+        'Emma Reed',
+        'James Reed',
+        'Avery Chen',
+        'Sam Patel',
+        'Robin Ellis',
+        'Morgan Bell',
+      ][from];
+      await seed(RecordKind.recommendations, 'recommendation-$index', {
+        'title': title,
+        'category': category,
+        'recommendedBy': friend,
+        'recommendedById': '${personIds[from]}',
+        'addedAt': today
+            .subtract(Duration(days: 3 + index * 6))
+            .toUtc()
+            .toIso8601String(),
+        'finished': done ? 'yes' : 'no',
+      });
+    }
+
     final existing = {
       for (final item in await loadItems()) (item.name, item.aisle),
     };
