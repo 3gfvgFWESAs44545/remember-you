@@ -27,6 +27,7 @@ class HouseholdSettingsPage extends StatelessWidget {
     required this.onSync,
     required this.onStopAutomaticSync,
     this.onForgetToken,
+    this.onPersonalLists,
   });
 
   final String repository;
@@ -34,6 +35,9 @@ class HouseholdSettingsPage extends StatelessWidget {
   final VoidCallback onSync;
   final VoidCallback onStopAutomaticSync;
   final VoidCallback? onForgetToken;
+
+  /// Opens the personal lists still on this phone, when there are any.
+  final VoidCallback? onPersonalLists;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -161,6 +165,25 @@ class HouseholdSettingsPage extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (onPersonalLists case final open?) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        margin: EdgeInsets.zero,
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          key: const ValueKey('household-personal-lists'),
+                          leading: const _HouseholdIcon(
+                            Icons.inventory_2_outlined,
+                          ),
+                          title: const Text('Your personal lists'),
+                          subtitle: const Text(
+                            'Still on this phone from before the household',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: open,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 18),
                     ListTile(
                       leading: Icon(Icons.lock_outline_rounded, color: accent),

@@ -8,6 +8,8 @@ import 'package:drift_flutter/drift_flutter.dart';
 import '../sync/household_sync.dart';
 import 'occasion_calendar.dart';
 import 'extra_tools.dart';
+import 'milestones.dart';
+import 'occasion_plans.dart';
 import 'record_fields.dart';
 import '../log_error.dart';
 
@@ -16,6 +18,7 @@ export 'record_fields.dart' show RecordKind;
 part 'shared_shopping.dart';
 part 'shared_planning.dart';
 part 'personal_backup.dart';
+part 'personal_move.dart';
 part 'debug_data.dart';
 
 const lastHouseholdSyncKey = 'lastSuccessfulHouseholdSyncAt';

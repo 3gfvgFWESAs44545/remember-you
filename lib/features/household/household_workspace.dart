@@ -18,7 +18,7 @@ Future<void> openHousehold(
   BuildContext context, {
   bool syncOnOpen = false,
 }) async {
-  final repository = await requestHouseholdRepository(context);
+  final repository = (await requestHouseholdRepository(context))?.repository;
   if (repository == null || !context.mounted) return;
   await Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -28,8 +28,11 @@ Future<void> openHousehold(
   );
 }
 
-Future<String?> requestHouseholdRepository(BuildContext context) =>
-    showDialog<String>(
+/// The household someone picked, and whether they've only just started it.
+typedef HouseholdChoice = ({String repository, bool started});
+
+Future<HouseholdChoice?> requestHouseholdRepository(BuildContext context) =>
+    showDialog<HouseholdChoice>(
       context: context,
       builder: (_) => const _HouseholdRepositoryDialog(),
     );
@@ -72,7 +75,10 @@ class _HouseholdRepositoryDialogState
                 if (text == null || !context.mounted) return;
                 final repository = await joinFromHouseholdText(context, text);
                 if (repository != null && context.mounted) {
-                  Navigator.pop(context, repository);
+                  Navigator.pop(context, (
+                    repository: repository,
+                    started: false,
+                  ));
                 }
               },
               icon: const Icon(Icons.qr_code_scanner_rounded),
@@ -109,7 +115,10 @@ class _HouseholdRepositoryDialogState
             onPressed: () async {
               final started = await startHousehold(context);
               if (started != null && context.mounted) {
-                Navigator.pop(context, started.repository);
+                Navigator.pop(context, (
+                  repository: started.repository,
+                  started: true,
+                ));
               }
             },
             icon: const Icon(Icons.add_home_outlined),
@@ -131,7 +140,7 @@ class _HouseholdRepositoryDialogState
             _repository.text,
           );
           if (repository != null && context.mounted) {
-            Navigator.pop(context, repository);
+            Navigator.pop(context, (repository: repository, started: false));
           }
         },
         child: const Text('Join'),

@@ -417,6 +417,26 @@ extension _HomeDashboard on _HomePageState {
   }
 
   /// Warns about the nearest Life Admin item and says what to do about it.
+  /// Asks about lists left on this phone from before the household.
+  Widget _personalListsCard() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        key: const ValueKey('home-personal-lists'),
+        leading: Icon(Icons.inventory_2_outlined, color: coral),
+        title: const Text('You still have old lists on this phone'),
+        subtitle: const Text(
+          'They’re from before the household. Choose what to bring in and '
+          'clear the rest.',
+        ),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: _syncing ? null : () => unawaited(_openPersonalLists()),
+      ),
+    ),
+  );
+
   Widget? _headsUp(List<_Upcoming> upcoming, {_Upcoming? except}) {
     final today = DateUtils.dateOnly(DateTime.now());
     final soon = DateTime(today.year, today.month, today.day + 14);

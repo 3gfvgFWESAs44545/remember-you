@@ -10,7 +10,7 @@ Only the person starting the household needs a GitHub account. They make a priva
 
 ## 1. Start the household on the owner’s phone
 
-In Remember You, tap **Get started**, then **Got a code in a message, or starting a new household?**, then **Start a new household**. Already set up on your own? Go to **Settings → Personal mode → Open household → Start a new household** instead, and choose **Copy them in** afterwards to bring your people, occasions, gifts, Life Admin, tasks and shopping list with you.
+In Remember You, tap **Get started**, then **Got a code in a message, or starting a new household?**, then **Start a new household**. Already set up on your own? Go to **Settings → Personal mode → Open household → Start a new household** instead, and choose **Move them in** afterwards to bring your people, occasions, gifts, Life Admin, tasks and shopping list with you. **Decide later** leaves them until Home asks you.
 
 The app then goes one step per screen. Do each one, then tap the button at the bottom:
 
@@ -62,7 +62,17 @@ Turn on **Task List** or **Wish List** in **Lists** (tap the gear) on each phone
 
 Tap **Settings → Sync & backup → Sync now** for an immediate update. With a saved token, the household syncs when you open it and every minute while it’s open and the app is in the foreground. Without one, the token prompt offers **Keep syncing while this household is open** for that session. Leaving the workspace ends that session. You can still make changes while offline and sync them when you reconnect.
 
-**Leave household** switches workspaces. You can reopen the same household on that device and access its offline records. While a household is open, your personal lists still remind you about anything only they have. Records you copied into the household, or that it has with the same name and date, remind you from the household only. On a new phone, use **Restore from GitHub** or join the same household again for synced data. Private records remain on the device where you added them.
+**Leave household** switches workspaces. You can reopen the same household on that device and access its offline records. On a new phone, use **Restore from GitHub** or join the same household again for synced data. Private records remain on the device where you added them.
+
+## Lists from before the household
+
+If you used the app on your own first, your personal lists are separate from the household and the rest of the app doesn’t show them. So that nothing is left behind, Home says **You still have old lists on this phone** once the household has synced. Tap it to see what the household doesn’t have:
+
+- **Move into the household** adds what’s ticked and clears the old lists. Anything the household already has isn’t added twice. The app checks with you before deleting what you didn’t tick.
+- **Delete them all** clears the old lists and leaves the household as it is.
+- **Keep them separate** leaves them alone and stops Home asking. You’re still reminded about anything only they have. Find them again in **Settings → Household → Your personal lists**.
+
+Private things you move in, such as gifts marked **Private surprise**, stay on this phone. They aren’t synced, and phone backups only cover personal lists.
 
 ## If something goes wrong
 

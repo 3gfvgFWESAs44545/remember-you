@@ -155,7 +155,7 @@ class _BackupPageState extends State<BackupPage> with WidgetsBindingObserver {
       await openHousehold(context, syncOnOpen: true);
       return;
     }
-    final repository = await requestHouseholdRepository(context);
+    final repository = (await requestHouseholdRepository(context))?.repository;
     if (repository == null || !mounted) return;
     setState(() => _working = true);
     try {

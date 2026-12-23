@@ -19,6 +19,7 @@ const _phoneOnlySettings = {
   'sharedFieldsBackfilled',
   'sharedOccasionMetadataBackfilled',
   _copiedPersonalRecordsKey,
+  _personalListsKeptKey,
   lastHouseholdSyncKey,
   householdLoginKey,
   householdMembersKey,
@@ -29,7 +30,7 @@ bool _backsUpSetting(String key) =>
     !_phoneOnlySettings.contains(key) &&
     !_phoneOnlySettingPrefixes.any(key.startsWith);
 
-/// In a household, the numbers of the personal records copied into it.
+/// In a household, the numbers of the personal records moved into it.
 const _copiedPersonalRecordsKey = 'copiedPersonalRecords';
 
 /// Holds automatic gift task keys, which start with a person's number.
@@ -237,135 +238,5 @@ extension PersonalBackup on AppDatabase {
       }
       await writeSetting('mode', 'personal');
     });
-  }
-}
-
-extension TurnIntoHousehold on AppDatabase {
-  /// Copies this personal workspace's people, occasions, gifts, Life Admin,
-  /// tasks, wishes, shopping list and settings into a [household] workspace
-  /// that is still empty on this phone. Links between records are kept.
-  /// Shared records sync at the household's next sync. Gifts marked Private
-  /// surprise and anything else private stay on this phone, as usual.
-  /// Returns how many records and items were copied.
-  Future<int> copyPersonalInto(AppDatabase household) async {
-    if (isHousehold || !household.isHousehold) {
-      throw StateError('Expected a personal and a household workspace.');
-    }
-    const kinds = [
-      RecordKind.people,
-      RecordKind.occasions,
-      RecordKind.renewals,
-      RecordKind.recommendations,
-      RecordKind.gifts,
-      RecordKind.tasks,
-      RecordKind.wishes,
-    ];
-    final records = {for (final kind in kinds) kind: await loadRecords(kind)};
-    final items = [
-      for (final item in await loadItems())
-        if (!item.checked) item,
-    ];
-    final settings = {
-      for (final MapEntry(:key, :value) in (await readSettings()).entries)
-        if (_backsUpSetting(key) && key != 'mode') key: value,
-    };
-    final linkFields = {for (final link in recordLinks) link.field};
-    return household.transaction(() async {
-      for (final kind in kinds) {
-        if ((await household.loadRecords(kind)).isNotEmpty) {
-          throw const PersonalRestoreNotEmptyException();
-        }
-      }
-      if ((await household.loadItems()).isNotEmpty) {
-        throw const PersonalRestoreNotEmptyException();
-      }
-      // First every record without its links, so each one has its new number,
-      // then the links, renumbered.
-      final ids = <int, int>{};
-      final copied = <(RecordKind, int, Map<String, String>)>[];
-      for (final kind in kinds) {
-        for (final record in records[kind]!) {
-          final unlinked = {
-            for (final MapEntry(:key, :value) in record.fields.entries)
-              if (!linkFields.contains(key) && key != 'autoGift') key: value,
-          };
-          final id = await household._storeRecord(kind, unlinked);
-          ids[record.id] = id;
-          copied.add((kind, id, record.fields));
-        }
-      }
-      int renumber(int id) => ids[id] ?? id;
-      for (final (kind, id, fields) in copied) {
-        final linked = {...fields};
-        for (final link in recordLinks) {
-          final old = int.tryParse(fields[link.field] ?? '');
-          if (old == null) continue;
-          if (ids[old] case final int now) {
-            linked[link.field] = '$now';
-          } else {
-            linked.remove(link.field);
-          }
-        }
-        if (fields['autoGift'] case final String key) {
-          linked['autoGift'] = renumberAutoGiftKey(key, renumber) ?? key;
-        }
-        await household._storeRecord(kind, linked, id: id);
-        if (household._sharesPlanningKind(kind)) {
-          await household._journalPlanningRecord(kind, id, linked);
-        }
-      }
-      for (final item in items) {
-        await household.addItem(
-          item.name,
-          item.aisle,
-          item.quantity,
-          item.notes,
-        );
-      }
-      for (final MapEntry(:key, :value) in settings.entries) {
-        await household.writeSetting(
-          key,
-          key == _skippedGiftTasksSetting
-              ? value
-                    .split('\n')
-                    .map((line) => renumberAutoGiftKey(line, renumber) ?? line)
-                    .join('\n')
-              : value,
-        );
-      }
-      await household.writeSetting(
-        _copiedPersonalRecordsKey,
-        ids.keys.join(','),
-      );
-      return copied.length + items.length;
-    });
-  }
-
-  /// The numbers of this personal workspace's records that [household] looks
-  /// after, so they don't remind you twice, or after you've changed or deleted
-  /// them in the household: everything copied into it, and anything it has
-  /// with the same name and date. The second covers households copied before
-  /// the numbers were kept.
-  Future<Set<int>> recordsKeptBy(AppDatabase household) async {
-    String same(HouseholdRecord record) => jsonEncode([
-      (record.fields['title'] ?? '').trim().toLowerCase(),
-      record.fields['date'] ?? '',
-    ]);
-    final copied = await household.readSetting(_copiedPersonalRecordsKey) ?? '';
-    final kept = {for (final id in copied.split(',')) ?int.tryParse(id)};
-    for (final kind in const [
-      RecordKind.people,
-      RecordKind.occasions,
-      RecordKind.renewals,
-      RecordKind.tasks,
-    ]) {
-      final theirs = {
-        for (final record in await household.loadRecords(kind)) same(record),
-      };
-      for (final record in await loadRecords(kind)) {
-        if (theirs.contains(same(record))) kept.add(record.id);
-      }
-    }
-    return kept;
   }
 }

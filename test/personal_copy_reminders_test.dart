@@ -136,14 +136,14 @@ void main() {
     );
   });
 
-  test('a record deleted after copying it in stops reminding', () async {
+  test('a record deleted after moving it in does not remind', () async {
     await addBoxingDay(personal, gift: true);
-    await personal.copyPersonalInto(household);
+    await personal.moveInto(household);
     final copy = (await household.loadRecords(RecordKind.occasions)).single;
     await household.deleteRecord(RecordKind.occasions, copy.id);
     expect(await scheduled(), isEmpty);
 
-    // Something added to the personal lists since then still reminds.
+    // Something added to the personal lists later still reminds.
     await personal.saveRecord(RecordKind.occasions, {
       'title': 'Book club party',
       'date': date,
