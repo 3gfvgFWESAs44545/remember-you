@@ -62,7 +62,7 @@ Turn on **Task List** or **Wish List** in **Lists** (tap the gear) on each phone
 
 Tap **Settings → Sync & backup → Sync now** for an immediate update. With a saved token, the household syncs when you open it and every minute while it’s open and the app is in the foreground. Without one, the token prompt offers **Keep syncing while this household is open** for that session. Leaving the workspace ends that session. You can still make changes while offline and sync them when you reconnect.
 
-**Leave household** switches workspaces. You can reopen the same household on that device and access its offline records. On a new phone, use **Restore from GitHub** or join the same household again for synced data. Private records remain on the device where you added them.
+**Leave household** switches workspaces. You can reopen the same household on that device and access its offline records. While a household is open, your personal lists still remind you about anything only they have. Records you copied into the household, or that it has with the same name and date, remind you from the household only. On a new phone, use **Restore from GitHub** or join the same household again for synced data. Private records remain on the device where you added them.
 
 ## If something goes wrong
 

@@ -119,3 +119,53 @@ OccasionProgress occasionPlanProgress(
         empty.where((entry) => entry.taskDone).length,
   );
 }
+
+/// What's left to buy at an occasion, such as "Still to buy for Sam and Alex",
+/// so a reminder says what it's counting. A gift that isn't for anyone yet
+/// goes by its own name when no one is left to buy for: "Still to buy:
+/// Walking socks". Null when there's nothing left to buy.
+String? occasionStillToBuy(
+  HouseholdRecord occasion, {
+  required Iterable<HouseholdRecord> people,
+  required Iterable<HouseholdRecord> gifts,
+  required Iterable<HouseholdRecord> tasks,
+}) {
+  final names = {
+    for (final person in people)
+      '${person.id}': (person.fields['title'] ?? '').trim(),
+  };
+  final current = gifts
+      .where((gift) => isCurrentOccasionGift(gift, occasion))
+      .toList();
+  final who = <String>{};
+  final what = <String>[];
+  for (final gift in current.where(isGiftOutstanding)) {
+    final name =
+        names[gift.fields['personId']] ?? (gift.fields['person'] ?? '').trim();
+    if (name.isNotEmpty) {
+      who.add(name);
+    } else {
+      what.add((gift.fields['title'] ?? '').trim());
+    }
+  }
+  for (final entry in occasionGiftPeople(
+    occasion,
+    people: people,
+    gifts: current,
+    tasks: tasks,
+  )) {
+    if (entry.gifts.isEmpty && !entry.taskDone) {
+      who.add(entry.person.fields['title']!.trim());
+    }
+  }
+  final left = who.isEmpty ? what : who.toList();
+  if (left.isEmpty) return null;
+  final list = switch (left) {
+    [final only] => only,
+    [final first, final second] => '$first and $second',
+    [final first, final second, ...final rest] =>
+      '$first, $second and ${rest.length} more',
+    _ => '',
+  };
+  return who.isEmpty ? 'Still to buy: $list' : 'Still to buy for $list';
+}

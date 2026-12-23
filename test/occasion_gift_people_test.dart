@@ -11,6 +11,47 @@ HouseholdRecord _record(int id, Map<String, String> fields) =>
     (id: id, fields: fields);
 
 void main() {
+  test('a reminder can say who or what is still to buy', () {
+    final boxingDay = _record(1, {'title': 'Boxing Day', 'date': '2026-12-26'});
+    HouseholdRecord gift(int id, String title, [Map<String, String>? more]) =>
+        _record(id, {'title': title, 'occasionId': '1', ...?more});
+    String? left(
+      List<HouseholdRecord> gifts, [
+      List<HouseholdRecord> people = const [],
+    ]) => occasionStillToBuy(
+      boxingDay,
+      people: people,
+      gifts: gifts,
+      tasks: const [],
+    );
+    final sam = _record(10, {'title': 'Sam', 'giftOccasions': 'boxingDay'});
+    final alex = _record(11, {'title': 'Alex', 'giftOccasions': 'boxingDay'});
+    final robin = _record(12, {'title': 'Robin', 'giftOccasions': 'boxingDay'});
+
+    expect(left(const []), isNull);
+    expect(
+      left([
+        gift(20, 'Scarf', {'status': 'Bought'}),
+      ]),
+      isNull,
+    );
+    expect(left([gift(20, 'Scarf')]), 'Still to buy: Scarf');
+    expect(left(const [], [sam]), 'Still to buy for Sam');
+    expect(
+      left(
+        [
+          gift(20, 'Scarf', {'personId': '10'}),
+        ],
+        [sam, alex],
+      ),
+      'Still to buy for Sam and Alex',
+    );
+    expect(
+      left(const [], [sam, alex, robin]),
+      'Still to buy for Alex, Robin and 1 more',
+    );
+  });
+
   test('an occasion lists everyone with it ticked and counts them', () {
     final christmas = _record(1, {'title': 'Christmas', 'date': '2026-12-25'});
     final party = _record(2, {'title': 'Summer party', 'date': '2026-07-01'});
