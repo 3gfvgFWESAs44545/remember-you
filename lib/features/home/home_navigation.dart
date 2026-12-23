@@ -444,6 +444,9 @@ extension _HomeNavigation on _HomePageState {
             onSync: _syncHousehold,
             onStopAutomaticSync: widget.onStopAutomaticSync!,
             onForgetToken: widget.onForgetToken,
+            onPersonalLists: _personalListsLeft
+                ? () => unawaited(_openPersonalLists())
+                : null,
           ),
         ),
       );
@@ -464,7 +467,32 @@ extension _HomeNavigation on _HomePageState {
       }
       return;
     }
-    await _showModes(context, open: widget.onOpenHousehold);
+    await _showModes(
+      context,
+      open: widget.onOpenHousehold,
+      personal: widget.database,
+    );
+  }
+
+  Future<void> _openPersonalLists() async {
+    final personal = _personal;
+    if (personal == null) return;
+    final navigator = _sectionNavigator.currentState;
+    if (navigator == null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_openPersonalLists()),
+      );
+      return;
+    }
+    final done = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            PersonalListsPage(personal: personal, household: widget.database),
+      ),
+    );
+    if (done != true || !mounted) return;
+    _refreshHome(() => _upcoming = _loadUpcoming());
+    unawaited(_refreshNotifications());
   }
 
   Future<void> _openPerson(int id) async {

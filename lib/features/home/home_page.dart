@@ -24,6 +24,7 @@ import '../../data/app_database.dart';
 import '../backup/backup_page.dart';
 import '../household/household_workspace.dart';
 import '../household/household_settings_page.dart';
+import '../household/personal_lists_page.dart';
 import '../lists/optional_list_page.dart';
 import '../occasions/planning_page.dart';
 import '../occasions/occasion_art.dart';
@@ -158,7 +159,7 @@ class HomePage extends StatefulWidget {
   final VoidCallback? onStopAutomaticSync;
   final VoidCallback? onForgetToken;
   final Future<void> Function()? onLeaveHousehold;
-  final Future<void> Function(String repository, {bool copyPersonal})?
+  final Future<void> Function(String repository, {bool movePersonal})?
   onOpenHousehold;
 
   @override
@@ -178,6 +179,16 @@ class _HomePageState extends State<HomePage> {
 
   /// People due a catch-up within a week, most overdue first.
   List<({HouseholdRecord person, KeepInTouch keep})> _catchUps = const [];
+
+  /// The personal lists on this phone while a household is open.
+  AppDatabase? get _personal =>
+      _household ? widget.notificationSettingsDatabase : null;
+
+  /// Something is still in the personal lists, where it can't be seen.
+  bool _personalListsLeft = false;
+
+  /// Home asks what to do with them, until they're dealt with.
+  bool _askAboutPersonalLists = false;
   late final _notifications = ReminderNotifications(
     widget.database,
     settingsDatabase: widget.notificationSettingsDatabase,
@@ -280,6 +291,10 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     final here = widget.householdRepository ?? 'personal';
     if (link.workspace != here) {
+      if (link.workspace == 'personal' && _personalListsLeft) {
+        unawaited(_openPersonalLists());
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -347,7 +362,29 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Whether personal lists are left over from before the household. Waits
+  /// until the household has something to compare them with, so joining one
+  /// doesn't offer to add everyone twice.
+  Future<void> _checkPersonalLists() async {
+    final personal = _personal;
+    if (personal == null) return;
+    try {
+      final left = !(await personal.leftoversBeside(widget.database)).isEmpty;
+      final ready =
+          await widget.database.readSetting(lastHouseholdSyncKey) != null ||
+          (await widget.database.loadRecords(RecordKind.people)).isNotEmpty ||
+          (await widget.database.loadRecords(RecordKind.occasions)).isNotEmpty;
+      _personalListsLeft = left;
+      _askAboutPersonalLists =
+          left && ready && !await personal.personalListsKeptApart();
+    } catch (error, stack) {
+      logError(error, stack);
+      // Home works without them, and checks again next time it loads.
+    }
+  }
+
   Future<List<_Upcoming>> _loadUpcoming() async {
+    await _checkPersonalLists();
     try {
       await moveMilestonesOn(widget.database);
     } catch (error, stack) {
@@ -495,6 +532,7 @@ class _HomePageState extends State<HomePage> {
                   padding: padding,
                   children: [
                     header,
+                    if (_askAboutPersonalLists) _personalListsCard(),
                     if (snapshot.hasError)
                       OutlinedButton(
                         onPressed: () =>
@@ -535,6 +573,7 @@ class _HomePageState extends State<HomePage> {
               final lists = _yourLists();
               final rows = <Widget>[
                 header,
+                if (_askAboutPersonalLists) _personalListsCard(),
                 _nextUpCard(nextUp),
                 ?headsUp,
                 ?_keepInTouch(today),
@@ -588,7 +627,8 @@ class _HomePageState extends State<HomePage> {
 
 Future<void> _showModes(
   BuildContext context, {
-  Future<void> Function(String repository, {bool copyPersonal})? open,
+  Future<void> Function(String repository, {bool movePersonal})? open,
+  required AppDatabase personal,
 }) async {
   final shouldOpenHousehold = await showDialog<bool>(
     context: context,
@@ -626,34 +666,43 @@ Future<void> _showModes(
     await openHousehold(context);
     return;
   }
-  final repository = await requestHouseholdRepository(context);
-  if (repository == null || !context.mounted) return;
-  final copyPersonal = await showDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => AlertDialog(
-      title: const Text('Bring your things with you?'),
-      content: const Text(
-        'Copy your people, occasions, gifts, Life Admin, tasks and shopping '
-        'list into the household. Everyone in it will see them, except gifts '
-        'marked Private surprise and anything else you’ve kept private. '
-        'Your personal copy stays as it is.',
+  final choice = await requestHouseholdRepository(context);
+  if (choice == null || !context.mounted) return;
+  // A household you join may already have the same people and occasions, so
+  // Home asks about your lists once it has synced and can compare them.
+  var movePersonal = false;
+  if (choice.started && await personal.hasPersonalLists()) {
+    if (!context.mounted) return;
+    final answer = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Bring your things with you?'),
+        content: const Text(
+          'Move your people, occasions, gifts, Life Admin, tasks and shopping '
+          'list into the household. Everyone in it will see them, except gifts '
+          'marked Private surprise and anything else you’ve kept private.\n\n'
+          'They won’t be in your personal lists any more. If you’d rather '
+          'choose what to bring, decide later and Home will ask you.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Decide later'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Move them in'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Start empty'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Copy them in'),
-        ),
-      ],
-    ),
-  );
-  if (copyPersonal == null || !context.mounted) return;
+    );
+    if (answer == null) return;
+    movePersonal = answer;
+  }
+  if (!context.mounted) return;
   try {
-    await open(repository, copyPersonal: copyPersonal);
+    await open(choice.repository, movePersonal: movePersonal);
   } catch (error, stack) {
     logError(error, stack);
     if (context.mounted) {

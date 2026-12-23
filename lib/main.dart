@@ -198,16 +198,13 @@ class _RememberYouAppState extends State<RememberYouApp>
     String house, {
     bool syncOnOpen = false,
     DateTime? firstSyncedAt,
-    bool copyPersonal = false,
+    bool movePersonal = false,
   }) async {
-    if (copyPersonal) {
+    if (movePersonal) {
       final household = AppDatabase.household(house);
       try {
         await household.initialize();
-        await _database.copyPersonalInto(household);
-      } on PersonalRestoreNotEmptyException {
-        // This phone already has this household's records, so nothing is
-        // copied twice.
+        await _database.moveInto(household);
       } finally {
         await household.close();
       }
