@@ -18,6 +18,7 @@ const _phoneOnlySettings = {
   'lastPersonalBackupDownloadAt',
   'sharedFieldsBackfilled',
   'sharedOccasionMetadataBackfilled',
+  _copiedPersonalRecordsKey,
   lastHouseholdSyncKey,
   householdLoginKey,
   householdMembersKey,
@@ -27,6 +28,9 @@ const _phoneOnlySettingPrefixes = ['taskAssignmentNotice.'];
 bool _backsUpSetting(String key) =>
     !_phoneOnlySettings.contains(key) &&
     !_phoneOnlySettingPrefixes.any(key.startsWith);
+
+/// In a household, the numbers of the personal records copied into it.
+const _copiedPersonalRecordsKey = 'copiedPersonalRecords';
 
 /// Holds automatic gift task keys, which start with a person's number.
 const _skippedGiftTasksSetting = 'peopleSkippedGiftTasks';
@@ -329,7 +333,39 @@ extension TurnIntoHousehold on AppDatabase {
               : value,
         );
       }
+      await household.writeSetting(
+        _copiedPersonalRecordsKey,
+        ids.keys.join(','),
+      );
       return copied.length + items.length;
     });
+  }
+
+  /// The numbers of this personal workspace's records that [household] looks
+  /// after, so they don't remind you twice, or after you've changed or deleted
+  /// them in the household: everything copied into it, and anything it has
+  /// with the same name and date. The second covers households copied before
+  /// the numbers were kept.
+  Future<Set<int>> recordsKeptBy(AppDatabase household) async {
+    String same(HouseholdRecord record) => jsonEncode([
+      (record.fields['title'] ?? '').trim().toLowerCase(),
+      record.fields['date'] ?? '',
+    ]);
+    final copied = await household.readSetting(_copiedPersonalRecordsKey) ?? '';
+    final kept = {for (final id in copied.split(',')) ?int.tryParse(id)};
+    for (final kind in const [
+      RecordKind.people,
+      RecordKind.occasions,
+      RecordKind.renewals,
+      RecordKind.tasks,
+    ]) {
+      final theirs = {
+        for (final record in await household.loadRecords(kind)) same(record),
+      };
+      for (final record in await loadRecords(kind)) {
+        if (theirs.contains(same(record))) kept.add(record.id);
+      }
+    }
+    return kept;
   }
 }

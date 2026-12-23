@@ -65,7 +65,8 @@ String _plural(int count, String one, [String? many]) =>
     '$count ${count == 1 ? one : many ?? '${one}s'}';
 
 /// What's still to do on a birthday or occasion plan, in one friendly line.
-String? _planLine(OccasionProgress? progress) {
+/// [stillToBuy] says who or what the missing gifts are.
+String? _planLine(OccasionProgress? progress, [String? stillToBuy]) {
   if (progress == null || progress.total == 0) return null;
   final tasksLeft = progress.left - (progress.gifts - progress.bought);
   final parts = [
@@ -78,7 +79,10 @@ String? _planLine(OccasionProgress? progress) {
     if (tasksLeft > 0) '${_plural(tasksLeft, 'thing')} left on the plan',
   ];
   if (parts.isEmpty) return null;
-  return '${parts.join(', ')}.';
+  return [
+    '${parts.join(', ')}.',
+    if (stillToBuy != null) '$stillToBuy.',
+  ].join(' ');
 }
 
 ReminderMessage reminderMessage({
@@ -87,6 +91,9 @@ ReminderMessage reminderMessage({
   required int daysToGo,
   required int seed,
   OccasionProgress? progress,
+
+  /// Who or what is still to buy for an occasion, from [occasionStillToBuy].
+  String? stillToBuy,
   String? provider,
 
   /// How to word a milestone, in place of the occasion's title.
@@ -96,7 +103,7 @@ ReminderMessage reminderMessage({
     return _milestoneMessage(milestone, daysToGo, seed, progress);
   }
   final when = _when(daysToGo);
-  final plan = _planLine(progress);
+  final plan = _planLine(progress, stillToBuy);
   final noGift = progress != null && progress.gifts == 0;
   // Gifts or plan items still to sort with three days or less to go.
   final urgent =

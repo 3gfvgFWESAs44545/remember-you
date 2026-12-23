@@ -375,12 +375,18 @@ class ReminderNotifications {
       final gifts = await source.loadRecords(RecordKind.gifts);
       final people = await source.loadRecords(RecordKind.people);
       final tasks = await source.loadRecords(RecordKind.tasks);
+      // In a household, your personal lists only remind you about what the
+      // household doesn't have. You can't see or change them from there.
+      final keptElsewhere = !source.isHousehold && database.isHousehold
+          ? await source.recordsKeptBy(database)
+          : const <int>{};
       for (final kind in [
         RecordKind.people,
         RecordKind.occasions,
         RecordKind.renewals,
       ]) {
         for (final record in await source.loadRecords(kind)) {
+          if (keptElsewhere.contains(record.id)) continue;
           final fields = record.fields;
           final milestone = kind == RecordKind.occasions && isMilestone(fields);
           final gentle = milestone && milestoneGentle(fields);
@@ -392,6 +398,14 @@ class ReminderNotifications {
             people: people,
             tasks: tasks,
           );
+          final stillToBuy = kind == RecordKind.occasions
+              ? occasionStillToBuy(
+                  record,
+                  people: people,
+                  gifts: gifts,
+                  tasks: tasks,
+                )
+              : null;
           final due = kind == RecordKind.people
               ? birthdayPlanDate(record, now)
               : milestone
@@ -448,6 +462,7 @@ class ReminderNotifications {
                 daysToGo: daysToGo,
                 seed: record.id + again.day + again.hour,
                 progress: kind == RecordKind.renewals ? null : progress,
+                stillToBuy: stillToBuy,
                 provider: fields['provider'],
                 milestone: milestone ? milestoneWords(fields, due) : null,
               ),
@@ -480,6 +495,7 @@ class ReminderNotifications {
                 daysToGo: daysToGo,
                 seed: record.id + at.day,
                 progress: kind == RecordKind.renewals ? null : progress,
+                stillToBuy: stillToBuy,
                 provider: fields['provider'],
                 milestone: milestone ? milestoneWords(fields, dueDate) : null,
               ),
@@ -501,6 +517,7 @@ class ReminderNotifications {
       }
       final login = taskSettings[householdLoginKey]?.toLowerCase();
       for (final task in tasks) {
+        if (keptElsewhere.contains(task.id)) continue;
         final fields = task.fields;
         final marker = '$_assignmentNoticePrefix${task.id}';
         if (!taskReminderApplies(
