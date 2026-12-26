@@ -46,6 +46,7 @@ import '../shopping/shopping_page.dart';
 import '../../log_error.dart';
 import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
+import '../../data/occasion_rollover.dart';
 
 part 'home_navigation.dart';
 part 'home_dashboard.dart';
@@ -170,11 +171,14 @@ class HomePage extends StatefulWidget {
 /// not ticked off, with how many are due today or earlier.
 typedef _ListsToDo = ({int? shopping, int? tasks, int tasksDue});
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// setState for the parts of this screen kept in other files.
   void _update(VoidCallback change) => setState(change);
 
   late var _upcoming = _loadUpcoming();
+
+  /// The day [_upcoming] was last loaded for.
+  DateTime? _loadedFor;
   _ListsToDo _listsToDo = (shopping: null, tasks: null, tasksDue: 0);
 
   /// People due a catch-up within a week, most overdue first.
@@ -207,6 +211,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_refreshDock());
     if (_household) {
       _sharedChanges = widget.database.sharedUpdates.listen((_) {
@@ -233,8 +238,21 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Phones keep the app open in the background for days, so on coming back
+  /// to it on a new day, whatever has passed is moved on.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed ||
+        _loadedFor == DateUtils.dateOnly(DateTime.now())) {
+      return;
+    }
+    _refreshHome(() => _upcoming = _loadUpcoming());
+    unawaited(_refreshNotifications());
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _reminderTaps?.cancel();
     _sharedChanges?.cancel();
     _homeChanges.dispose();
@@ -384,9 +402,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<List<_Upcoming>> _loadUpcoming() async {
+    _loadedFor = DateUtils.dateOnly(DateTime.now());
     await _checkPersonalLists();
     try {
-      await moveMilestonesOn(widget.database);
+      await moveOccasionsOn(widget.database);
     } catch (error, stack) {
       logError(error, stack);
     }
@@ -525,7 +544,14 @@ class _HomePageState extends State<HomePage> {
                 18,
                 24 + MediaQuery.paddingOf(context).bottom,
               );
-              final upcoming = snapshot.data;
+              final today = DateUtils.dateOnly(DateTime.now());
+              // Only Life Admin can be overdue. A day that has passed is over.
+              final upcoming = snapshot.data
+                  ?.where(
+                    (item) =>
+                        item.area == Area.admin || !item.due.isBefore(today),
+                  )
+                  .toList();
               final header = _homeHeader();
               if (snapshot.hasError || upcoming == null || upcoming.isEmpty) {
                 return ListView(
@@ -560,13 +586,12 @@ class _HomePageState extends State<HomePage> {
                               : () => _open(Area.occasions, add: true),
                         ),
                       ),
-                      ?_keepInTouch(DateUtils.dateOnly(DateTime.now())),
+                      ?_keepInTouch(today),
                       ?_yourLists(),
                     ],
                   ],
                 );
               }
-              final today = DateUtils.dateOnly(DateTime.now());
               final nextUp = upcoming.first;
               final rest = upcoming.skip(1).toList();
               final headsUp = _headsUp(upcoming, except: nextUp);

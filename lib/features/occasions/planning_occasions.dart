@@ -4,7 +4,7 @@ part of 'planning_page.dart';
 extension _OccasionPlanning on _PlanningPageState {
   Future<List<_OccasionEntry>> _loadOccasions() async {
     try {
-      await moveMilestonesOn(widget.database);
+      await moveOccasionsOn(widget.database);
     } catch (error, stack) {
       logError(error, stack);
     }
@@ -189,12 +189,12 @@ extension _OccasionPlanning on _PlanningPageState {
     occasionId: id,
     onRecordsChanged: widget.onRecordsChanged,
     onEdit: _edit,
-    onComplete: _complete,
     onDelete: _delete,
     onAddGift: (occasion, _) => _addGiftToOccasion(occasion),
     onAddGiftFor: (occasion, person) =>
         _addGiftToOccasion(occasion, recipient: person),
     onEditGift: _editGift,
+    onAddPastGift: _addPastGift,
   );
 
   Widget _occasionRow(BuildContext context, _OccasionEntry entry) {

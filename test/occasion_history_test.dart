@@ -4,6 +4,8 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/data/occasion_calendar.dart';
+import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 
 import 'support/quick_add.dart';
@@ -23,7 +25,7 @@ void main() {
         final emma = (await database.loadRecords(RecordKind.people)).single;
         await database.saveRecord(RecordKind.occasions, {
           'title': 'Christmas',
-          'date': '2026-12-25',
+          'date': dateValue(OccasionPreset.christmas.nextDate(DateTime.now())),
           'recurrence': 'Yearly',
           'occasionOccurrence': '2',
           'planHistory': jsonEncode([
@@ -130,4 +132,159 @@ void main() {
       expect(find.text('Board game'), findsNothing);
     },
   );
+
+  testWidgets('the year that just passed takes notes and last changes', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 1600);
+    addTearDown(tester.view.reset);
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    final yesterday = DateUtils.addDaysToDate(
+      DateUtils.dateOnly(DateTime.now()),
+      -1,
+    );
+    final label = 'Street party ${yesterday.year}';
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.saveRecord(RecordKind.occasions, {
+        'title': 'Street party',
+        'date': dateValue(yesterday),
+        'recurrence': 'Yearly',
+        'tasks': writeOccasionTasks([(title: 'Hang the bunting', done: false)]),
+      });
+      final party = (await database.loadRecords(RecordKind.occasions)).single;
+      await database.saveRecord(RecordKind.gifts, {
+        'title': 'Plant pot',
+        'status': 'Idea',
+        ...giftOccasionFields(party),
+      });
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanningPage(
+          database: database,
+          kind: RecordKind.occasions,
+          title: 'Occasions',
+          icon: Icons.event,
+          tint: Colors.green,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Street party'));
+    await tester.pumpAndSettle();
+    expect(find.text('Plant pot'), findsNothing);
+
+    // The plan offers to add notes while it's fresh.
+    await tester.tap(find.text('Add notes about $label'));
+    await tester.pumpAndSettle();
+    expect(find.text(label), findsOneWidget);
+    await tester.tap(find.text('Add notes to look back on next time'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Borrow more chairs');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Borrow more chairs'), findsOneWidget);
+
+    // Its tasks and gifts can still be ticked off.
+    await tester.tap(find.text('Hang the bunting'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not done'), findsNothing);
+    await tester.tap(find.text('Plant pot'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not bought'), findsNothing);
+    // The + adds to the year showing, not next year's plan.
+    await quickAdd(tester, 'task');
+    await tester.enterText(find.byType(TextField), 'Hire a gazebo');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hire a gazebo'), findsOneWidget);
+    await quickAdd(tester, 'gift');
+    await tester.enterText(find.byType(TextFormField).first, 'Jam');
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save gift idea'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jam'), findsOneWidget);
+
+    // Next year's plan shows the notes and starts fresh.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Notes from $label'), findsOneWidget);
+    expect(find.text('Borrow more chairs'), findsOneWidget);
+    expect(find.text('Hire a gazebo'), findsNothing);
+    expect(find.text('Jam'), findsNothing);
+    expect(find.text('1 thing left to do'), findsOneWidget);
+    expect(find.text('Add notes'), findsOneWidget);
+
+    final saved = (await tester.runAsync(
+      () => database.loadRecords(RecordKind.occasions),
+    ))!.single.fields;
+    final year = readPlanHistory(saved['planHistory']).single;
+    expect(year.notes, 'Borrow more chairs');
+    expect(year.tasks.map((task) => (task.title, task.done)), [
+      ('Hang the bunting', true),
+      ('Hire a gazebo', true),
+    ]);
+  });
+
+  testWidgets('a past birthday keeps changes made in History', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(430, 1600);
+    addTearDown(tester.view.reset);
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    final next = DateUtils.addDaysToDate(
+      DateUtils.dateOnly(DateTime.now()),
+      40,
+    );
+    final last = next.year - 1;
+    late final int emma;
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.saveRecord(RecordKind.people, {
+        'title': 'Emma',
+        'date': dateValue(DateTime(1990, next.month, next.day)),
+        'birthdayTaskYear': '$last',
+        'birthdayTasks': writeOccasionTasks([
+          (title: 'Bake a cake', done: false),
+        ]),
+      });
+      emma = (await database.loadRecords(RecordKind.people)).single.id;
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlanningPage(
+          database: database,
+          kind: RecordKind.people,
+          openBirthdayId: emma,
+          title: 'Occasions',
+          icon: Icons.event,
+          tint: Colors.green,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('History'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bake a cake'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Starting this year's list doesn't undo it.
+    await quickAdd(tester, 'task');
+    await tester.enterText(find.byType(TextField), 'Post a card');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final fields = (await tester.runAsync(
+      () => database.loadRecords(RecordKind.people),
+    ))!.single.fields;
+    final year = readPlanHistory(fields['birthdayTaskHistory']).single;
+    expect(year.order, last);
+    expect(year.tasks.single.done, isTrue);
+  });
 }

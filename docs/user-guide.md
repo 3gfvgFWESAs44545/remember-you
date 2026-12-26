@@ -46,9 +46,9 @@ Tap a birthday or occasion to open its page. **Tasks** and **Gifts** each fold a
 
 Adding a gift from the + on a birthday or occasion offers the gift ideas you’ve already saved for that person (or for everyone, on an occasion) before **A new gift idea**.
 
-Once a birthday or occasion has been and gone, tap **History** at the top to see what was bought and done. Use the arrows to step back and forward a year at a time. While a plan has no tasks yet, presets offer an **Add … starter checklist** button that fills it with suggested tasks. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents.
+Once a birthday or occasion has been and gone, tap **History** at the top to see what was bought and done. Use the arrows to step back and forward a year at a time. You can still change any year: add **Notes** for next time, tick off or edit its gifts and tasks, or tap **+** to add one it’s missing. The latest notes show at the top of the plan when you’re planning the next one. While a plan has no tasks yet, presets offer an **Add … starter checklist** button that fills it with suggested tasks. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents.
 
-Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. Finishing a recurring occasion carries it forward to its next date and keeps the previous gifts in history.
+Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. The day after an occasion, a repeating one moves on to its next date by itself, with its checklist unticked and that year’s gifts, tasks and notes kept in **History**, even if some weren’t done. A one-off occasion leaves Home and shows as **Completed** in **Occasions**. Give it a new date to use it again.
 
 | People | Occasions | Family dinner plan |
 | :---: | :---: | :---: |

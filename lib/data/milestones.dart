@@ -9,7 +9,6 @@
 /// every phone in a household agrees which year that is.
 library;
 
-import 'app_database.dart';
 import 'birthday_dates.dart';
 import 'occasion_calendar.dart';
 import 'occasion_plans.dart';
@@ -241,7 +240,12 @@ Map<String, String>? movedOnMilestone(
     if (tasks.isNotEmpty) {
       updated['planHistory'] = writePlanHistory(
         readPlanHistory(fields['planHistory']),
-        (order: current.year, date: dateValue(current), tasks: tasks),
+        (
+          order: current.year,
+          date: dateValue(current),
+          tasks: tasks,
+          notes: '',
+        ),
       );
       updated['tasks'] = writeOccasionTasks(
         tasks.map((task) => (title: task.title, done: false)),
@@ -252,38 +256,6 @@ Map<String, String>? movedOnMilestone(
       updated.length != fields.length ||
       updated.entries.any((entry) => fields[entry.key] != entry.value);
   return changed ? updated : null;
-}
-
-/// Moves every milestone whose day has passed on to its next anniversary.
-/// Returns how many changed. Runs whenever Home, Occasions or the reminders
-/// load, so a milestone never needs ticking off.
-Future<int> moveMilestonesOn(AppDatabase database, {DateTime? now}) async {
-  final clock = now ?? DateTime.now();
-  final today = DateTime(clock.year, clock.month, clock.day);
-  final occasions = await database.loadRecords(RecordKind.occasions);
-  if (!occasions.any((record) => isMilestone(record.fields))) return 0;
-  final names = {
-    for (final person in await database.loadRecords(RecordKind.people))
-      person.id: (person.fields['title'] ?? '').trim(),
-  };
-  var moved = 0;
-  for (final record in occasions) {
-    if (!isMilestone(record.fields)) continue;
-    final updated = movedOnMilestone(record.fields, today, names: names);
-    if (updated == null) continue;
-    try {
-      await database.saveRecord(
-        RecordKind.occasions,
-        updated,
-        id: record.id,
-        expected: record.fields,
-      );
-      moved++;
-    } on StaleRecordException {
-      // Someone changed it meanwhile; it moves on next time.
-    }
-  }
-  return moved;
 }
 
 /// Whether [fields], a milestone, is about the person with local id [id].

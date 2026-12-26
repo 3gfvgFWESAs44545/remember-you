@@ -20,7 +20,7 @@ import '../../data/occasion_calendar.dart';
 import '../../data/milestones.dart';
 import '../../data/app_database.dart';
 import 'occasion_plan_page.dart';
-import 'occasion_history_page.dart' show giftsByPerson;
+import 'occasion_history_page.dart' show PlanHistoryEntry, giftsByPerson;
 import '../../data/birthday_dates.dart';
 import '../../app/ry_icons.dart';
 import '../people/people_page.dart' show PersonPage;
@@ -29,6 +29,7 @@ import '../people/birthday_settings_page.dart';
 import '../../log_error.dart';
 import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
+import '../../data/occasion_rollover.dart';
 
 export '../../data/occasion_calendar.dart' show dateValue;
 
@@ -501,6 +502,13 @@ class _PlanningPageState extends State<PlanningPage> {
             }
           }
         }
+        // A finished one-off occasion given another date is on again.
+        if (widget.kind == RecordKind.occasions &&
+            values['complete'] == 'yes' &&
+            (values['date'] != record?.fields['date'] ||
+                values['recurrence'] != record?.fields['recurrence'])) {
+          values['complete'] = '';
+        }
         await widget.database.saveRecord(
           widget.kind,
           values,
@@ -646,7 +654,9 @@ class _PlanningPageState extends State<PlanningPage> {
         widget.kind == RecordKind.occasions;
     final status = values['complete'] == 'yes'
         ? 'Completed'
-        : dated && date != null && date.isBefore(now)
+        : widget.kind == RecordKind.renewals &&
+              date != null &&
+              date.isBefore(now)
         ? 'Overdue'
         : dated &&
               date != null &&
