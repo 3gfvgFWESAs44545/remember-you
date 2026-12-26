@@ -101,7 +101,12 @@ jobs:
             local wait
             for wait in 60 240 0; do
               if flutter build apk --release --no-pub "$@"; then return 0; fi
-              [[ "$wait" == 0 ]] || { echo "The build failed. Trying again in $wait seconds."; sleep "$wait"; }
+              [[ "$wait" == 0 ]] && break
+              echo "The build failed. Trying again in $wait seconds."
+              sleep "$wait"
+              # Gradle remembers a "not found" for a day, so make it ask again.
+              pkill -f GradleDaemon || true
+              rm -rf ~/.gradle/caches/modules-2/metadata-*
             done
             return 1
           }
