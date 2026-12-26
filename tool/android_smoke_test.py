@@ -72,6 +72,8 @@ def set_up(*, keep_christmas):
     """Goes through setup on this phone, without the other usual occasions."""
     tap("Get started")
     tap("No, set up on my own")
+    # A new emulator is set to US English, which ticks different occasions.
+    tap("UK")
     for occasion in ("Easter", "Mother’s Day", "Father’s Day", "Valentine’s Day"):
         tap(occasion)
     if not keep_christmas:
