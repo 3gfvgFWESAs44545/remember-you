@@ -155,6 +155,7 @@ class HomePage extends StatefulWidget {
     this.onForgetToken,
     this.onLeaveHousehold,
     this.onOpenHousehold,
+    this.onRestored,
   });
 
   final AppDatabase database;
@@ -167,6 +168,9 @@ class HomePage extends StatefulWidget {
   final Future<void> Function()? onLeaveHousehold;
   final Future<void> Function(String repository, {bool movePersonal})?
   onOpenHousehold;
+
+  /// Loads the look, theme and date style that came with a restored backup.
+  final VoidCallback? onRestored;
 
   @override
   State<HomePage> createState() => _HomePageState();
