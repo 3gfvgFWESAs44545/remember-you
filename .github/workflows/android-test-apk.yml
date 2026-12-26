@@ -42,6 +42,8 @@ jobs:
           trap 'rm -f -- "$ANDROID_DEV_KEYSTORE_PATH"' EXIT
           printf '%s' "$ANDROID_DEV_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_DEV_KEYSTORE_PATH"
           unset ANDROID_DEV_KEYSTORE_BASE64
+          mkdir -p ~/.gradle/init.d
+          cp tool/maven_central_mirror.init.gradle ~/.gradle/init.d/
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
           flutter test --no-pub
