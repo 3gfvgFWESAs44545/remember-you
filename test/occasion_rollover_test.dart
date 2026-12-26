@@ -144,7 +144,7 @@ void main() {
       find.descendant(of: nextUp, matching: find.text('Family lunch')),
       findsOneWidget,
     );
-    expect(find.text('NEXT UP · TODAY'), findsOneWidget);
+    expect(find.text('It’s happening right now!'), findsOneWidget);
     // The yearly one waits further down for next year; the one-off is done.
     expect(find.text('Street party'), findsOneWidget);
     expect(find.text('Leaving do'), findsNothing);
