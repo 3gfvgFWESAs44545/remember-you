@@ -1,5 +1,14 @@
 part of 'app_database.dart';
 
+/// A household member and the version they last opened the household with, or
+/// null if their app hasn't said yet.
+typedef HouseholdMemberStatus = ({
+  String name,
+  bool owner,
+  bool thisPhone,
+  MemberVersion? version,
+});
+
 extension SharedPlanningStorage on AppDatabase {
   Future<void> _initializePlanningJournal() => transaction(() async {
     await customStatement('''
@@ -137,22 +146,70 @@ extension SharedPlanningStorage on AppDatabase {
     bool includeOptionalLists = false,
     bool refreshMembership = false,
     String? memberName,
+    String appVersion = '',
+    bool ownsHousehold = false,
+    bool claimOwner = false,
   }) async {
-    final local = await loadSharedHousehold();
-    final merged = await service.sync(
-      repository: repository,
-      token: token,
-      local: local,
-      includeOptionalLists: includeOptionalLists,
+    // Null when nothing says who the owner is.
+    Future<bool?> isOwner() async => ownsHousehold || claimOwner
+        ? true
+        : service.isOwner(
+            repository: repository,
+            token: token,
+            name: memberName ?? await service.authenticatedLogin(token),
+            usesGitHubLogin: memberName == null,
+          );
+    Future<void> report(String name, {List<String>? names}) => _reportVersion(
+      service,
+      repository,
+      token,
+      name: name,
+      names: names,
+      appVersion: appVersion,
+      ownsHousehold: () async => await isOwner() ?? false,
+      claimOwner: claimOwner,
     );
+
+    final local = await loadSharedHousehold();
+    final List<SharedEntry> merged;
+    try {
+      merged = await service.sync(
+        repository: repository,
+        token: token,
+        local: local,
+        includeOptionalLists: includeOptionalLists,
+        // With no owner to wait for, nobody could ever move the data up.
+        mayRaiseVersion: () async => await isOwner() ?? true,
+      );
+    } on HouseholdVersionException catch (error) {
+      if (isOpen()) {
+        await writeSetting(householdLockedAtKey, '${error.householdVersion}');
+        // Let the others see this phone is waiting. Only its own version is
+        // saved; the shared data stays as it was.
+        try {
+          await report(memberName ?? await service.authenticatedLogin(token));
+        } catch (error, stack) {
+          logError(error, stack);
+        }
+      }
+      rethrow;
+    }
     if (isOpen()) {
+      await deleteSetting(householdLockedAtKey);
       if (refreshMembership) {
-        await _refreshHouseholdMembership(
+        final (:login, :names) = await _refreshHouseholdMembership(
           service,
           repository,
           token,
           memberName,
         );
+        try {
+          if (login != null) await report(login, names: names);
+        } catch (error, stack) {
+          logError(error, stack);
+        }
+      } else {
+        await _refreshVersions(service, repository, token);
       }
       await applySharedHousehold(merged);
       await writeSetting(
@@ -162,7 +219,110 @@ extension SharedPlanningStorage on AppDatabase {
     }
   }
 
-  Future<void> _refreshHouseholdMembership(
+  Future<void> _reportVersion(
+    GitHubHouseholdSync service,
+    String repository,
+    String token, {
+    required String name,
+    required List<String>? names,
+    required String appVersion,
+    required Future<bool> Function() ownsHousehold,
+    required bool claimOwner,
+  }) async {
+    final versions = await service.reportVersion(
+      repository: repository,
+      token: token,
+      name: name,
+      appVersion: appVersion,
+      ownsHousehold: ownsHousehold,
+      claimOwner: claimOwner,
+    );
+    await _saveVersions(versions, names: names);
+  }
+
+  /// Picks up what the others reported, without saving anything to GitHub.
+  Future<void> _refreshVersions(
+    GitHubHouseholdSync service,
+    String repository,
+    String token,
+  ) async {
+    try {
+      await _saveVersions(
+        await service.readVersions(repository: repository, token: token),
+      );
+    } catch (error, stack) {
+      logError(error, stack);
+      // The last known versions stay until the next sync.
+    }
+  }
+
+  /// Keeps the versions on this phone. [names] is everyone on the member
+  /// list, or null to keep the names from last time.
+  Future<void> _saveVersions(
+    HouseholdVersions versions, {
+    List<String>? names,
+  }) async {
+    final known =
+        names ?? [for (final it in await loadMemberVersions()) it.name];
+    await writeSetting(
+      householdVersionsKey,
+      jsonEncode({
+        'owner': versions.owner,
+        'names': known,
+        'members': {
+          for (final MapEntry(:key, :value) in versions.members.entries)
+            key: {'data': value.data, 'app': value.app},
+        },
+      }),
+    );
+  }
+
+  /// Everyone in the household and the version they last opened it with, with
+  /// the owner first. Empty until this phone has synced.
+  Future<List<HouseholdMemberStatus>> loadMemberVersions() async {
+    final saved = await readSetting(householdVersionsKey);
+    if (saved == null) return const [];
+    final decoded = jsonDecode(saved) as Map<String, dynamic>;
+    final owner = decoded['owner'] as String?;
+    final me = await readSetting(householdLoginKey) ?? '';
+    final versions = <String, MemberVersion>{
+      for (final MapEntry(:key, :value) in (decoded['members'] as Map).entries)
+        key as String: (
+          data: value['data'] as int,
+          app: value['app'] as String,
+        ),
+    };
+    final names = <String>[];
+    for (final name in [
+      ?owner,
+      ...(decoded['names'] as List).cast<String>(),
+      ...versions.keys,
+    ]) {
+      if (!names.any((it) => GitHubHouseholdSync.sameMember(it, name))) {
+        names.add(name);
+      }
+    }
+    final members = [
+      for (final name in names)
+        (
+          name: name,
+          owner: owner != null && GitHubHouseholdSync.sameMember(owner, name),
+          thisPhone: GitHubHouseholdSync.sameMember(me, name),
+          version: versions.entries
+              .where((it) => GitHubHouseholdSync.sameMember(it.key, name))
+              .firstOrNull
+              ?.value,
+        ),
+    ];
+    return [
+      ...members.where((member) => member.owner),
+      ...members.where((member) => !member.owner),
+    ];
+  }
+
+  /// Updates who's in the household. Returns the name this person goes by and
+  /// everyone on the household's own member list.
+  Future<({String? login, List<String> names})> _refreshHouseholdMembership(
     GitHubHouseholdSync service,
     String repository,
     String token,
@@ -182,17 +342,17 @@ extension SharedPlanningStorage on AppDatabase {
     await writeSetting(householdLoginKey, login ?? '');
     if (login == null) {
       await writeSetting(householdMembersKey, '[]');
-      return;
+      return (login: null, names: const <String>[]);
     }
     final names = <String>{login};
+    var listed = [login];
     try {
-      names.addAll(
-        await service.syncMemberNames(
-          repository: repository,
-          token: token,
-          name: login,
-        ),
+      listed = await service.syncMemberNames(
+        repository: repository,
+        token: token,
+        name: login,
       );
+      names.addAll(listed);
     } catch (error, stack) {
       logError(error, stack);
     }
@@ -207,6 +367,7 @@ extension SharedPlanningStorage on AppDatabase {
       logError(error, stack);
     }
     await writeSetting(householdMembersKey, jsonEncode(names.toList()));
+    return (login: login, names: listed);
   }
 
   Future<void> applySharedHousehold(Iterable<SharedEntry> incoming) async {

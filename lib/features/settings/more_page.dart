@@ -416,6 +416,7 @@ class AppSettingsPage extends StatelessWidget {
     this.openBirthdaySettings,
     this.openListsSettings,
     this.openLook,
+    this.openUpdates,
     this.openAbout,
     this.openDebug,
   });
@@ -429,6 +430,9 @@ class AppSettingsPage extends StatelessWidget {
   final VoidCallback? openBirthdaySettings;
   final VoidCallback? openListsSettings;
   final VoidCallback? openLook;
+
+  /// Only set where the app can install its own updates.
+  final VoidCallback? openUpdates;
   final VoidCallback? openAbout;
 
   /// Only set in builds made with debug tools, never in a release.
@@ -521,10 +525,18 @@ class AppSettingsPage extends StatelessWidget {
           ),
         ],
       ),
-      if (openAbout != null || openDebug != null) ...[
+      if (openUpdates != null || openAbout != null || openDebug != null) ...[
         const SettingsLabel('Help'),
         SettingsGroup(
           children: [
+            if (openUpdates case final open?)
+              _SettingsRow(
+                icon: Icons.system_update_rounded,
+                colour: AreaColour.ink,
+                title: 'Updates',
+                subtitle: 'New versions, and dev builds if you like',
+                onTap: open,
+              ),
             if (openAbout case final open?)
               _SettingsRow(
                 icon: Icons.info_outline_rounded,

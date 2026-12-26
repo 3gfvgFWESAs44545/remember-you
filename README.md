@@ -60,7 +60,9 @@ Remember You isn’t on the Play Store yet, so you install it straight from this
 
 A new version installs over the old one and keeps your data. New to the app? Start with the [Quick start](docs/quick-start.md).
 
-**Want to try new features early?** When there’s a test build, it’s on the [Releases page](https://github.com/3gfvgFWESAs44545/remember-you/releases) marked **Pre-release**. Test builds have the newest changes and may have rough edges. Only the newest few are kept, so update when a new one appears.
+**Keeping up to date.** The app offers new versions when you open it. Choose what to hear about in **Settings → Updates**.
+
+**Want to try new features early?** Turn on **Include dev builds** in **Settings → Updates**. When there’s a test build, it’s on the [Releases page](https://github.com/3gfvgFWESAs44545/remember-you/releases) marked **Pre-release**. Test builds have the newest changes and may have rough edges. Only the newest few are kept, so update when a new one appears.
 
 ## Set it up
 

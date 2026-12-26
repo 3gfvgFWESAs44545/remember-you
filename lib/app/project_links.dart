@@ -8,6 +8,15 @@ const _repository = 'remember-you';
 /// The project's page on GitHub.
 final projectPage = Uri.https('github.com', '/$_owner/$_repository');
 
+/// Where to download the app, newest build first.
+final downloadsLink = Uri.https('github.com', '/$_owner/$_repository/releases');
+
+/// The same builds as [downloadsLink], for the app to read.
+final releasesApi = Uri.https(
+  'api.github.com',
+  '/repos/$_owner/$_repository/releases',
+);
+
 /// The step-by-step guide to every part of the app.
 final userGuideLink = Uri.https(
   'github.com',

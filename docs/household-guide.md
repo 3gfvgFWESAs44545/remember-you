@@ -64,6 +64,19 @@ Tap **Settings → Sync & backup → Sync now** for an immediate update. With a 
 
 **Leave household** switches workspaces. You can reopen the same household on that device and access its offline records. On a new phone, use **Restore from GitHub** or join the same household again for synced data. Private records remain on the device where you added them.
 
+## Keep everyone on the same version
+
+The shared data has its own version number, called the data version. It only goes up when an app update changes what a household shares, so most updates lock nobody out. When it does go up, the owner, the members and the shared data all have to be on the same one:
+
+- **The owner updates first.** The shared data moves up the next time the owner’s phone syncs. Anyone behind sees **Time to update** and can’t open the household until they do.
+- **A member updates first.** They see **Your household needs to update**, with who to ask. Their phone leaves the shared data alone until the owner has updated and opened the app. Then they tap **Check again**.
+
+Anything already on a locked phone stays there and syncs once everyone matches. Personal mode is never locked.
+
+The owner is whoever started the household. If the app doesn’t recognise you, for example because you rejoined under another name, tap **I started this household**.
+
+**Settings → About** shows your data version, with a tick next to each member whose app is on the right one. It updates when the household syncs. Someone who hasn’t opened the household since this was added shows a clock.
+
 ## Lists from before the household
 
 If you used the app on your own first, your personal lists are separate from the household and the rest of the app doesn’t show them. So that nothing is left behind, Home says **You still have old lists on this phone** once the household has synced. Tap it to see what the household doesn’t have:
@@ -80,6 +93,7 @@ Private things you move in, such as gifts marked **Private surprise**, stay on t
 - **This repository is empty.** On GitHub, open the repository, tap **Add a README**, then **Commit changes**, and tap the cloud on Home to try again.
 - **A household code doesn’t work.** Ask for a new code. The token inside it may have expired or been deleted.
 - **Repository rejected.** Check that it’s private and active. If you created it manually, initialise it with a README and confirm it’s the dedicated household data repository.
+- **This household uses a different data format.** The household has moved to a newer data version. Builds up to 1.0.3 dev.4 show this message instead of **Time to update**. Install the latest version.
 - **A record is missing.** Check both phones use the same address, the record is shared and the list is enabled. Sync the sending phone before the receiving phone.
 - **Someone leaves the household.** Remove their access in GitHub Collaborators to stop future GitHub sync. Records already synced to their phone can remain there.
 

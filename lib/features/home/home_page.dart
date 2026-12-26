@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import '../settings/about_page.dart';
+import '../updates/app_updates.dart';
+import '../updates/updates_page.dart';
 import 'debug_page.dart';
 import 'home_sections.dart';
 import '../../app/ry_icons.dart';

@@ -114,6 +114,7 @@ class _HouseholdOwnerSetupPageState extends State<HouseholdOwnerSetupPage> {
       ).checkAccess(repository: repository, token: token);
       await widget.tokens.write(repository, token);
       await widget.tokens.writeMemberName(repository, _name.text.trim());
+      await widget.tokens.writeOwner(repository);
       if (mounted) {
         setState(() => _checking = false);
         _go(_Page.done);

@@ -413,7 +413,14 @@ extension _HomeNavigation on _HomePageState {
         openLook: () => _pushSettings(
           LookSettingsPage(database: _notifications.settingsDatabase),
         ),
-        openAbout: () => _pushSettings(const AboutRememberYouPage()),
+        openUpdates: AppUpdater.supported
+            ? () => _pushSettings(
+                UpdatesPage(settings: _notifications.settingsDatabase),
+              )
+            : null,
+        openAbout: () => _pushSettings(
+          AboutRememberYouPage(household: _household ? widget.database : null),
+        ),
         openDebug: _household || !debugToolsEnabled ? null : _showDebug,
       ),
     ),

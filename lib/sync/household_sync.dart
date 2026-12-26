@@ -132,6 +132,32 @@ class HouseholdSyncException implements Exception {
   String toString() => message;
 }
 
+/// This phone and the household's shared data are on different versions, so
+/// nothing was read from or written to the shared data.
+class HouseholdVersionException extends HouseholdSyncException {
+  const HouseholdVersionException(this.householdVersion)
+    : super(
+        householdVersion > householdDataVersion
+            ? 'Your household uses a newer version of Remember You. Update '
+                  'the app on this phone to carry on.'
+            : 'This phone has a newer version of Remember You than your '
+                  'household. Ask the household’s owner to update.',
+      );
+
+  /// The [householdDataVersion] of the shared data.
+  final int householdVersion;
+}
+
+/// The data version and app version someone last opened the household with.
+typedef MemberVersion = ({int data, String app});
+
+/// What each member's phone last reported, by name, and the owner's name once
+/// it's known.
+typedef HouseholdVersions = ({
+  String? owner,
+  Map<String, MemberVersion> members,
+});
+
 typedef HouseholdMember = ({String login, String? role});
 
 class GitHubHouseholdSync {
@@ -139,6 +165,10 @@ class GitHubHouseholdSync {
 
   final http.Client _client;
   static const _path = 'remember-you-household.json';
+  static const _membersPath = 'remember-you-members.json';
+  // Kept apart from the shared data, so a phone that's locked out can still
+  // say which version it has.
+  static const _versionsPath = 'remember-you-versions.json';
   // GitHub keeps this ID when the private development repository is renamed.
   static const _developmentRepositoryId = 1464170095;
   static const _timeout = Duration(seconds: 20);
@@ -261,11 +291,18 @@ class GitHubHouseholdSync {
     );
   }
 
+  /// Merges [local] with the household's shared data and saves the result.
+  ///
+  /// Throws a [HouseholdVersionException], leaving the shared data alone, when
+  /// it's on a newer [householdDataVersion] than this app. When it's on an
+  /// older one, only the household's owner moves it up, so [mayRaiseVersion]
+  /// is asked first. Anyone else gets the same exception.
   Future<List<SharedEntry>> sync({
     required String repository,
     required String token,
     required Iterable<SharedEntry> local,
     bool includeOptionalLists = false,
+    Future<bool> Function()? mayRaiseVersion,
   }) async {
     final target = await _privateRepository(repository, token);
     final optional = local.where((entry) => entry.isOptionalList).toList();
@@ -274,6 +311,7 @@ class GitHubHouseholdSync {
       target.headers,
       local.where((entry) => !entry.isOptionalList),
       optionalFile: false,
+      mayRaiseVersion: mayRaiseVersion,
     );
     if (!includeOptionalLists && optional.isEmpty) return core;
     final lists = await _syncFile(
@@ -281,6 +319,8 @@ class GitHubHouseholdSync {
       target.headers,
       optional,
       optionalFile: true,
+      // The main file is on this version by now, so this one follows it.
+      mayRaiseVersion: () async => true,
     );
     return [...core, ...lists];
   }
@@ -334,30 +374,10 @@ class GitHubHouseholdSync {
     required String name,
   }) async {
     final target = await _privateRepository(repository, token);
-    final path = '${target.path}/contents/remember-you-members.json';
+    final path = '${target.path}/contents/$_membersPath';
     for (var attempt = 0; attempt < 3; attempt++) {
-      final read = await _readFresh(path, target.headers);
-      String? sha;
-      var names = <String>[];
-      if (read.statusCode == 200) {
-        final file = _object(read.body);
-        sha = file['sha'] as String?;
-        final decoded = _object(
-          utf8.decode(
-            base64.decode(
-              (file['content'] as String).replaceAll(RegExp(r'\s'), ''),
-            ),
-          ),
-        );
-        names = [
-          for (final member in decoded['members'] as List? ?? const [])
-            if (member is String && member.trim().isNotEmpty) member.trim(),
-        ];
-      } else if (read.statusCode != 404) {
-        throw const HouseholdSyncException(
-          'Could not read the household members from GitHub.',
-        );
-      }
+      final (:sha, :data) = await _readMemberFile(path, target.headers);
+      var names = _memberNames(data);
       final known = {for (final member in names) member.toLowerCase()};
       if (known.contains(name.trim().toLowerCase())) return names;
       names = [...names, name.trim()];
@@ -381,6 +401,153 @@ class GitHubHouseholdSync {
     );
   }
 
+  static List<String> _memberNames(Map<String, dynamic> file) => [
+    for (final member in file['members'] as List? ?? const [])
+      if (member is String && member.trim().isNotEmpty) member.trim(),
+  ];
+
+  Future<({String? sha, Map<String, dynamic> data})> _readMemberFile(
+    String path,
+    Map<String, String> headers,
+  ) async {
+    final read = await _readFresh(path, headers);
+    // 409: the repository has no commits yet, so there's no file either.
+    if (read.statusCode == 404 || read.statusCode == 409) {
+      return (sha: null, data: const <String, dynamic>{});
+    }
+    if (read.statusCode != 200) {
+      throw const HouseholdSyncException(
+        'Could not read the household members from GitHub.',
+      );
+    }
+    final file = _object(read.body);
+    return (
+      sha: file['sha'] as String?,
+      data: _object(
+        utf8.decode(
+          base64.decode(
+            (file['content'] as String).replaceAll(RegExp(r'\s'), ''),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static HouseholdVersions _versionsFrom(Map<String, dynamic> file) {
+    final owner = file['owner'];
+    final members = file['members'];
+    return (
+      owner: owner is String && owner.trim().isNotEmpty ? owner.trim() : null,
+      members: {
+        if (members is Map)
+          for (final MapEntry(:key, :value) in members.entries)
+            if ((key, value) case (
+              final String name,
+              {'data': final int data, 'app': final String app},
+            ))
+              name: (data: data, app: app),
+      },
+    );
+  }
+
+  /// The version each member's phone last reported.
+  Future<HouseholdVersions> readVersions({
+    required String repository,
+    required String token,
+  }) async {
+    final target = await _privateRepository(repository, token);
+    final file = await _readMemberFile(
+      '${target.path}/contents/$_versionsPath',
+      target.headers,
+    );
+    return _versionsFrom(file.data);
+  }
+
+  /// Records that [name] opened the household with this app, so everyone can
+  /// see who still needs to update, and returns what everyone reported. Saves
+  /// nothing when nothing changed.
+  ///
+  /// [name] is recorded as the owner when nobody is yet and [ownsHousehold]
+  /// says so, or straight away with [claimOwner].
+  Future<HouseholdVersions> reportVersion({
+    required String repository,
+    required String token,
+    required String name,
+    required String appVersion,
+    required Future<bool> Function() ownsHousehold,
+    bool claimOwner = false,
+  }) async {
+    final target = await _privateRepository(repository, token);
+    final path = '${target.path}/contents/$_versionsPath';
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final (:sha, :data) = await _readMemberFile(path, target.headers);
+      final known = _versionsFrom(data);
+      final owner = claimOwner
+          ? name
+          : known.owner ?? (await ownsHousehold() ? name : null);
+      final mine = (data: householdDataVersion, app: appVersion);
+      final key = known.members.keys.firstWhere(
+        (member) => sameMember(member, name),
+        orElse: () => name,
+      );
+      if (known.members[key] == mine && known.owner == owner) return known;
+      final members = data['members'];
+      final next = {
+        ...data,
+        'version': 1,
+        'owner': ?owner,
+        'members': {
+          if (members is Map) ...members,
+          key: {'data': mine.data, 'app': mine.app},
+        },
+      };
+      final write = await _request(
+        'PUT',
+        path,
+        target.headers,
+        body: {
+          'message': 'Note the app version $name uses',
+          'content': base64.encode(utf8.encode(jsonEncode(next))),
+          'sha': ?sha,
+        },
+      );
+      if (write.statusCode == 200 || write.statusCode == 201) {
+        return _versionsFrom(next);
+      }
+      if (write.statusCode != 409 && write.statusCode != 422) break;
+    }
+    throw const HouseholdSyncException(
+      'Could not save this phone’s app version to GitHub.',
+    );
+  }
+
+  /// Whether [name] owns the household, or null when nothing says who does.
+  ///
+  /// The owner's name is recorded from version 2 on. Before that, someone
+  /// using their own GitHub account ([usesGitHubLogin]) owns it when the
+  /// repository is theirs. People with a household code share the owner's
+  /// token, but the owner was first onto the member list.
+  Future<bool?> isOwner({
+    required String repository,
+    required String token,
+    required String name,
+    required bool usesGitHubLogin,
+  }) async {
+    if (usesGitHubLogin && sameMember(name, repository.split('/').first)) {
+      return true;
+    }
+    final versions = await readVersions(repository: repository, token: token);
+    if (versions.owner case final owner?) return sameMember(owner, name);
+    final path = '/repos/${repository.trim()}/contents/$_membersPath';
+    final file = await _readMemberFile(path, _headers(token));
+    final first = _memberNames(file.data).firstOrNull;
+    return first == null ? null : sameMember(first, name);
+  }
+
+  /// Member names and GitHub logins ignore capitals and spaces at the ends.
+  static bool sameMember(String left, String right) =>
+      left.trim().toLowerCase() == right.trim().toLowerCase();
+
   Future<String> authenticatedLogin(String token) async {
     final response = await _readFresh('/user', _headers(token));
     if (response.statusCode == 200) {
@@ -397,10 +564,12 @@ class GitHubHouseholdSync {
     Map<String, String> headers,
     Iterable<SharedEntry> local, {
     required bool optionalFile,
+    Future<bool> Function()? mayRaiseVersion,
   }) async {
     for (var attempt = 0; attempt < 3; attempt++) {
       final read = await _readFresh(path, headers);
       final List<SharedEntry> remote;
+      var version = householdDataVersion;
       String? sha;
       // 409: the repository has no commits yet, so there's no file either.
       if (read.statusCode == 404 || read.statusCode == 409) {
@@ -419,11 +588,21 @@ class GitHubHouseholdSync {
           ),
         );
         final snapshot = _object(decoded);
-        if (snapshot['version'] != 1) {
+        final saved = snapshot['version'];
+        if (saved is! int || saved < 1) {
           throw const HouseholdSyncException(
             'This household uses a different data format.',
           );
         }
+        // Checked on every attempt and before anything is read: GitHub turns
+        // away a save when the file has changed since, so nobody can write
+        // over data that moved up a version in the meantime.
+        if (saved > householdDataVersion ||
+            (saved < householdDataVersion &&
+                !(await mayRaiseVersion?.call() ?? false))) {
+          throw HouseholdVersionException(saved);
+        }
+        version = saved;
         remote = [
           for (final entry in snapshot['entries'] as List)
             SharedEntry.fromJson(Map<String, dynamic>.from(entry as Map)),
@@ -443,6 +622,7 @@ class GitHubHouseholdSync {
       if (optionalFile && sha == null && merged.isEmpty) return merged;
       final content = _encode(merged);
       if (sha != null &&
+          version == householdDataVersion &&
           content == _encode(mergeHouseholdEntries(const [], remote))) {
         return merged;
       }
@@ -474,7 +654,7 @@ class GitHubHouseholdSync {
   }
 
   String _encode(List<SharedEntry> entries) => jsonEncode({
-    'version': 1,
+    'version': householdDataVersion,
     'entries': entries.map((entry) => entry.toJson()).toList(),
   });
 

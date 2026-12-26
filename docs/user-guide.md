@@ -157,7 +157,18 @@ Dates are British by default (24 Dec 2026). Turn on **American dates** under **D
 
 ## About
 
-**Settings → About** shows your app icon, the version you have installed and a short description of the app. It also lists the open-source licences.
+**Settings → About** shows your app icon, the version you have installed, the data version and a short description of the app. In a household, it also shows [who’s on the right version](household-guide.md#keep-everyone-on-the-same-version). It also lists the open-source licences.
+
+## Updates
+
+On Android, the app looks for a new version when you open it and offers to install it. Tap **Install** and the app downloads it, checks it matches the one on GitHub and opens Android’s installer, which asks you to confirm. The first time, Android asks you to turn on **Allow from this source** for Remember You. Everything in the app is kept.
+
+**Settings → Updates** has a **Check for updates** button and two choices:
+
+- **Check when the app opens** is on to start with. Turn it off to only check yourself.
+- **Include dev builds** is off to start with, so you only hear about normal builds. Turn it on to get test versions early. They may have rough edges.
+
+If you share a household, choose the same builds as its owner, so nobody gets [locked out](household-guide.md#keep-everyone-on-the-same-version). Checking for updates asks GitHub for the list of versions and sends nothing about you or your plans.
 
 ## Back up and restore
 

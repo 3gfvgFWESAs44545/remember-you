@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/occasion_plans.dart';
+import 'package:remember_you/data/record_fields.dart';
 import 'package:remember_you/sync/household_sync.dart';
 
 SharedEntry item(
@@ -29,7 +30,7 @@ http.Response snapshot(List<SharedEntry> entries, String sha) => http.Response(
     'content': base64Encode(
       utf8.encode(
         jsonEncode({
-          'version': 1,
+          'version': householdDataVersion,
           'entries': entries.map((entry) => entry.toJson()).toList(),
         }),
       ),
@@ -129,8 +130,8 @@ void main() {
         (await second.loadRecords(RecordKind.wishes)).single.fields['title'],
         'Shared headphones',
       );
-      // Household data, the shared lists and the member list.
-      expect(files, hasLength(3));
+      // Household data, the shared lists, the member list and their versions.
+      expect(files, hasLength(4));
       final members = files.entries.singleWhere(
         (file) => file.key.endsWith('/remember-you-members.json'),
       );
