@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/backup/backup_page.dart';
 import 'package:remember_you/features/backup/backup_platform.dart';
+import 'package:remember_you/features/home/home_page.dart';
 
 void main() {
   testWidgets('restore during setup imports the Android picker payload', (
@@ -152,5 +153,65 @@ void main() {
     await tester.tap(find.text('Turn off scheduled backups'));
     await tester.pumpAndSettle();
     expect(calls.last.method, 'stopSchedule');
+  });
+
+  testWidgets('restoring from Settings goes back to Home and says so', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    late final String payload;
+    final target = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(target.close);
+    await tester.runAsync(() async {
+      final source = AppDatabase.withExecutor(NativeDatabase.memory());
+      await source.initialize();
+      await source.addItem('Test bread', 'Bakery', '2', '');
+      payload = await source.exportPersonalBackup();
+      await source.close();
+      await target.initialize();
+    });
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(backupChannel, null));
+    messenger.setMockMethodCallHandler(
+      backupChannel,
+      (call) async => switch (call.method) {
+        'openFile' => 'test-encrypted-file',
+        'decrypt' => payload,
+        _ => null,
+      },
+    );
+    var reloaded = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomePage(database: target, onRestored: () => reloaded++),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    for (final label in [
+      'Sync & backup',
+      'Backup and restore',
+      'Restore from a backup',
+    ]) {
+      await tester.ensureVisible(find.text(label).last);
+      await tester.tap(find.text(label).last);
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+    }
+    await tester.enterText(find.byType(EditableText), 'sample-only-password');
+    await tester.tap(find.text('Restore').last);
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Your backup is restored.'), findsOneWidget);
+    expect(find.text('Your lists'), findsOneWidget);
+    expect(find.text('1 to get'), findsOneWidget);
+    expect(reloaded, 1);
   });
 }

@@ -1,7 +1,7 @@
 part of 'home_page.dart';
 
-/// The cards on Home: Next up or what's happening today, Heads up, Keep in touch, Your lists and
-/// Coming up.
+/// The cards on Home: Next up or what's happening today, Heads up, Keep in
+/// touch, Your lists and Coming up.
 extension _HomeDashboard on _HomePageState {
   int _daysUntil(DateTime due) {
     final today = DateUtils.dateOnly(DateTime.now());
@@ -443,7 +443,6 @@ extension _HomeDashboard on _HomePageState {
     );
   }
 
-  /// Warns about the nearest Life Admin item and says what to do about it.
   /// Asks about lists left on this phone from before the household.
   Widget _personalListsCard() => Padding(
     padding: const EdgeInsets.only(bottom: 12),
@@ -464,6 +463,7 @@ extension _HomeDashboard on _HomePageState {
     ),
   );
 
+  /// Warns about the nearest Life Admin item and says what to do about it.
   Widget? _headsUp(List<_Upcoming> upcoming, {_Upcoming? except}) {
     final today = DateUtils.dateOnly(DateTime.now());
     final soon = DateTime(today.year, today.month, today.day + 14);

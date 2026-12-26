@@ -73,6 +73,8 @@ class _UpdatePromptState extends State<UpdatePrompt>
       // Nothing to say: the app works without it, and it looks again later.
       return;
     }
+    // Offline, perhaps. Coming back to the app is soon enough to try again.
+    if (_updates.problem != null) _checkedAt = null;
     final release = _updates.available;
     if (!mounted || release == null || release.version == _offered) return;
     _offered = release.version;

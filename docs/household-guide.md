@@ -41,10 +41,11 @@ The code holds your token, so anyone with it can see and change your shared hous
 | --- | --- |
 | Household people, occasions, shopping and shared gifts or Life Admin | Local household workspace and the private GitHub data repository |
 | Household tasks and wishes with **Share with household** enabled | Local household workspace and the private GitHub data repository |
-| Gifts marked **Private surprise**, private Life Admin, private wishes, Catch Up and Recommendations | The device where they were added |
+| Gifts marked **Private surprise**, private Life Admin, private wishes, catch-ups and Recommendations | The device where they were added |
 | Personal mode records | Your separate personal workspace |
 | GitHub access token or household code | Encrypted on the phone when you tick **Remember this token on this phone**, otherwise only in memory while you sync. Never synced or put in a backup |
 | Household member names | `remember-you-members.json` in the private repository, so tasks can be assigned to people who joined with a code |
+| The app version each member uses | `remember-you-versions.json` in the private repository, so everyone can see who still needs to update |
 
 Remember You checks that a household repository is private before syncing. People with repository access can read the shared records and their earlier versions on GitHub. The app sends shared records over HTTPS and stores them in readable form in the private repository. Tokens are excluded from sync and backup files.
 
@@ -52,7 +53,7 @@ Set **Private surprise** before saving a gift for someone who has household acce
 
 ### Shared tasks and wishes
 
-Turn on **Task List** or **Wish List** in **Lists** (tap the gear) on each phone that should show the list. Sync to bring over shared records. If you assign a task, other members can see the task. The assignee gets assignment and due-date alerts after syncing on Android with phone reminders on. Shared wishes appear alongside your own wishes.
+Open **More**, tap the gear and turn on **Tasks** or **Wish List** on each phone that should show the list. Sync to bring over shared records. If you assign a task, other members can see the task. The assignee gets assignment and due-date alerts after syncing on Android with phone reminders on. Shared wishes appear alongside your own wishes.
 
 | Assigned tasks | Shared wish list |
 | :---: | :---: |
@@ -72,6 +73,10 @@ The shared data has its own version number, called the data version. It only goe
 - **A member updates first.** They see **Your household needs to update**, with who to ask. Their phone leaves the shared data alone until the owner has updated and opened the app. Then they tap **Check again**.
 
 Anything already on a locked phone stays there and syncs once everyone matches. Personal mode is never locked.
+
+| A member who’s behind | Who’s up to date |
+| :---: | :---: |
+| <img src="screenshots/household-locked.png" width="238" alt="Time to update, with a button to get the update"> | <img src="screenshots/about.png" width="238" alt="About with a tick beside each member on the right version"> |
 
 The owner is whoever started the household. If the app doesn’t recognise you, for example because you rejoined under another name, tap **I started this household**.
 
@@ -95,6 +100,6 @@ Private things you move in, such as gifts marked **Private surprise**, stay on t
 - **Repository rejected.** Check that it’s private and active. If you created it manually, initialise it with a README and confirm it’s the dedicated household data repository.
 - **This household uses a different data format.** The household has moved to a newer data version. Builds up to 1.0.3 dev.4 show this message instead of **Time to update**. Install the latest version.
 - **A record is missing.** Check both phones use the same address, the record is shared and the list is enabled. Sync the sending phone before the receiving phone.
-- **Someone leaves the household.** Remove their access in GitHub Collaborators to stop future GitHub sync. Records already synced to their phone can remain there.
+- **Someone leaves the household.** Delete the token on GitHub, make a new one and send a new code to the people who are staying, as in [Invite your partner](#2-invite-your-partner). If they use their own GitHub account, remove them under **Settings → Collaborators** in the household repository. Records already synced to their phone can stay there.
 
 The household walkthrough uses fictional accounts and example records.

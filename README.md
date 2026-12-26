@@ -44,10 +44,12 @@ The screenshots show the app with fictional people and plans.
 
 - **Never miss a birthday.** Add the people you care about once. Home shows whose birthday is next and what’s left to sort.
 - **Plan occasions.** Christmas, anniversaries, a family dinner: each gets a checklist, its gifts and notes, and a progress bar.
+- **Remember milestones.** The day they graduated, got married or you met comes round every year, with gentle reminders for the hard days.
 - **Keep in touch.** Get a gentle nudge when it’s been a while since you saw or called someone.
 - **Save gift ideas and surprises.** Note an idea the moment you think of it. Surprises stay on your phone, even in a shared household.
 - **Shop by aisle.** Items sort into the aisles you walk round, and your past items come back as suggestions.
 - **Stay on top of renewals.** Car insurance, MOT, passport: see what’s due, what it cost and the next step.
+- **Share it with your household.** Plan together with a partner or family, with everyone kept on the same version.
 - **Add the lists you want.** Tasks that repeat, a wish list, and films or books friends recommend.
 
 ## Install it
@@ -60,7 +62,7 @@ Remember You isn’t on the Play Store yet, so you install it straight from this
 
 A new version installs over the old one and keeps your data. New to the app? Start with the [Quick start](docs/quick-start.md).
 
-**Keeping up to date.** The app offers new versions when you open it. Choose what to hear about in **Settings → Updates**.
+**Keeping up to date.** From 1.0.3, the app offers new versions when you open it. On an older one, download the latest release once more and it takes over from there. Choose what to hear about in **Settings → Updates**.
 
 **Want to try new features early?** Turn on **Include dev builds** in **Settings → Updates**. When there’s a test build, it’s on the [Releases page](https://github.com/3gfvgFWESAs44545/remember-you/releases) marked **Pre-release**. Test builds have the newest changes and may have rough edges. Only the newest few are kept, so update when a new one appears.
 

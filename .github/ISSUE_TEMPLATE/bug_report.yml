@@ -39,8 +39,8 @@ body:
     id: app-version
     attributes:
       label: App version
-      description: "Find it in Android **Settings → Apps → Remember You**, near the bottom of the page. Or give the name of the APK file you installed."
-      placeholder: 1.0.1
+      description: "Find it in the app under **Settings → About**."
+      placeholder: 1.0.3
     validations:
       required: true
   - type: input

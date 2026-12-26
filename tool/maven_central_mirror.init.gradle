@@ -1,0 +1,29 @@
+// Downloads Android build libraries from Google's mirror of Maven Central.
+// Maven Central often answers GitHub's shared build machines with "429 Too Many
+// Requests". The build workflows copy this file into ~/.gradle/init.d. Builds
+// on your own computer don't need it.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def central = ['repo.maven.apache.org', 'repo1.maven.org']
+
+def useMirror = { repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { repository ->
+        if (repository.url?.host in central) repository.url = mirror
+    }
+}
+
+beforeSettings { settings ->
+    // The plugin portal sends requests for libraries on to Maven Central, so
+    // the mirror goes ahead of it.
+    settings.pluginManagement.repositories {
+        maven { url = mirror }
+        gradlePluginPortal()
+    }
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.buildscript.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects {
+    useMirror(buildscript.repositories)
+    useMirror(repositories)
+}

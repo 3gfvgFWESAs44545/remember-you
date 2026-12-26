@@ -319,6 +319,13 @@ extension _HomeNavigation on _HomePageState {
       _refreshHome(() {
         _upcoming = _loadUpcoming();
       });
+      widget.onRestored?.call();
+      unawaited(_refreshDock());
+      unawaited(_refreshNotifications());
+      _sectionNavigator.currentState!.popUntil((route) => route.isFirst);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Your backup is restored.')));
     }
   }
 

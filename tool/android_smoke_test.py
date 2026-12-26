@@ -21,8 +21,8 @@ def adb(*args, timeout=30):
     return subprocess.check_output(["adb", *args], text=True, timeout=timeout)
 
 
-def visible_node(label, *, edit_index=None, fail_on=()):
-    for _ in range(10):
+def visible_node(label, *, edit_index=None, fail_on=(), scroll=False):
+    for attempt in range(10):
         try:
             # A failed Android dump can leave the previous screen's XML in place.
             adb("shell", "rm", "-f", WINDOW)
@@ -51,12 +51,15 @@ def visible_node(label, *, edit_index=None, fail_on=()):
                 left, top, right, bottom = map(int, bounds.groups())
                 if left < right and top < bottom:
                     return (left + right) // 2, (top + bottom) // 2
+        # Longer setup steps keep their button below the fold.
+        if scroll and attempt >= 2:
+            adb("shell", "input", "swipe", "360", "1200", "360", "500", "300")
         time.sleep(1)
     raise AssertionError(f"Could not find {label!r} on screen")
 
 
-def tap(label, *, edit_index=None):
-    x, y = visible_node(label, edit_index=edit_index)
+def tap(label, *, edit_index=None, scroll=False):
+    x, y = visible_node(label, edit_index=edit_index, scroll=scroll)
     adb("shell", "input", "tap", str(x), str(y))
     print(f"Tapped {label}", flush=True)
 
@@ -65,8 +68,30 @@ def launch():
     print(adb("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity", timeout=90))
 
 
+def set_up(*, keep_christmas):
+    """Goes through setup on this phone, without the other usual occasions."""
+    tap("Get started")
+    tap("No, set up on my own")
+    # A new emulator is set to US English, which ticks different occasions.
+    tap("UK")
+    for occasion in ("Easter", "Mother’s Day", "Father’s Day", "Valentine’s Day"):
+        tap(occasion)
+    if not keep_christmas:
+        tap("Christmas")
+    # Occasions, people, Life Admin and lists.
+    for title in (
+        "Who matters most?",
+        "Any life admin to",
+        "Lists for everything else",
+        "You’re all set!",
+    ):
+        tap("Next", scroll=True)
+        visible_node(title)
+    tap("Go to my home", scroll=True)
+
+
 def open_shopping():
-    tap("Lists")
+    tap("More")
     tap("Shopping")
     visible_node("Shopping settings: aisles, view, sounds")
 
@@ -111,8 +136,7 @@ def verify_scheduled_backup():
 def verify_restore(backup):
     adb("push", str(backup), f"/sdcard/Download/{backup.name}")
     launch()
-    for label in ("Get started", "Just for me", "Next", "Christmas", "Next", "Go to my home"):
-        tap(label)
+    set_up(keep_christmas=False)
     visible_node("Nothing coming up yet")
     for label in ("Settings", "Sync & backup", "Backup and restore", "Restore from a backup"):
         tap(label)
@@ -128,7 +152,7 @@ def verify_restore(backup):
     adb("shell", "input", "text", BACKUP_PASSWORD)
     tap("Restore")
     visible_node(
-        "7 things left to do",
+        "1 of 8 ticked off",
         fail_on=(
             "Could not restore this backup. Check the file and password.",
             "Restore needs an empty personal workspace. Your current data is safe.",
@@ -152,8 +176,7 @@ def main():
         verify_restore(args.exchange)
         return
     launch()
-    for label in ("Get started", "Just for me", "Next", "Next", "Go to my home"):
-        tap(label)
+    set_up(keep_christmas=True)
 
     for label in ("Christmas", "Add Christmas starter checklist"):
         tap(label)
@@ -162,11 +185,11 @@ def main():
     tap("Plan the Christmas menu")
     visible_node("7 things left to do")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    visible_node("7 things left to do")
+    visible_node("1 of 8 ticked off")
 
     open_shopping()
     tap("Jot something down")
-    tap("Shopping item")
+    tap("Add a shopping item")
     visible_node("Add shopping item")
     tap("Item", edit_index=0)
     adb("shell", "input", "text", "BackupSmokeBread")

@@ -252,13 +252,13 @@ class _RememberYouAppState extends State<RememberYouApp>
         ),
       ),
     );
-    if (restored == true && mounted) {
-      // Reload, so the restored look, theme and date style take effect.
-      setState(() {
-        _startup = _loadOnboarding();
-      });
-    }
+    if (restored == true && mounted) _reloadSettings();
   }
+
+  /// Brings in the look, theme and date style from a restored backup.
+  void _reloadSettings() => setState(() {
+    _startup = _loadOnboarding();
+  });
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -312,6 +312,7 @@ class _RememberYouAppState extends State<RememberYouApp>
               ? HomePage(
                   database: _database,
                   onOpenHousehold: _activateHousehold,
+                  onRestored: _reloadSettings,
                 )
               : SetupPage(
                   onFinish: _startWorkspace,

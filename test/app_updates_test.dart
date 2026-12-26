@@ -39,13 +39,16 @@ Map<String, Object?> _release(
   ],
 };
 
+/// What GitHub answers with.
+var _status = 200;
+
 class _Updater extends AppUpdater {
-  _Updater(this.installed, List<Object?> releases, {int status = 200})
+  _Updater(this.installed, List<Object?> releases)
     : super(
         httpClient: () => MockClient((request) async {
           expect(request.url.host, 'api.github.com');
           expect(request.headers.keys, isNot(contains('authorization')));
-          return http.Response(jsonEncode(releases), status);
+          return http.Response(jsonEncode(releases), _status);
         }),
       );
 
@@ -64,6 +67,7 @@ void main() {
 
   setUp(() {
     installs.clear();
+    _status = 200;
     allowed = true;
     openedSettings = 0;
     failure = null;
@@ -219,11 +223,12 @@ void main() {
   });
 
   testWidgets('a check that fails says so', (tester) async {
+    _status = 404;
     await open(
       tester,
       UpdatesPage(
         settings: await settings(tester),
-        updater: _Updater('1.0.2', const [], status: 404),
+        updater: _Updater('1.0.2', const []),
       ),
     );
     expect(find.textContaining('Couldn’t find the download page'), findsOne);
@@ -250,6 +255,23 @@ void main() {
     await settle(tester);
     expect(find.text('Update available'), findsNothing);
     expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('a failed check is tried again on coming back', (tester) async {
+    _status = 500;
+    await open(
+      tester,
+      UpdatePrompt(
+        settings: await settings(tester),
+        updater: _Updater('1.0.2', [_release('1.0.3')]),
+        child: const Text('Home'),
+      ),
+    );
+    expect(find.text('Update available'), findsNothing);
+    _status = 200;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    expect(find.text('Update available'), findsOneWidget);
   });
 
   testWidgets('checking when the app opens can be turned off', (tester) async {

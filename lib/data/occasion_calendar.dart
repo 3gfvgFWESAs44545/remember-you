@@ -11,7 +11,11 @@ enum OccasionPreset {
     'US · Second Sunday of May',
     'US Mother’s Day',
   ),
-  fathersDay('Father’s Day', 'UK · Third Sunday of June', 'UK Father’s Day'),
+  fathersDay(
+    'Father’s Day',
+    'UK and US · Third Sunday of June',
+    'UK Father’s Day',
+  ),
   newYear('New Year’s Day', '1 January · yearly', 'Yearly'),
   valentines('Valentine’s Day', '14 February · yearly', 'Yearly'),
   stPatricks('St Patrick’s Day', '17 March · yearly', 'Yearly'),

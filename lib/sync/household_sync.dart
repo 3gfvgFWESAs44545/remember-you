@@ -169,7 +169,8 @@ class GitHubHouseholdSync {
   // Kept apart from the shared data, so a phone that's locked out can still
   // say which version it has.
   static const _versionsPath = 'remember-you-versions.json';
-  // GitHub keeps this ID when the private development repository is renamed.
+  // The app's own repository, which is public. GitHub keeps this ID when it's
+  // renamed.
   static const _developmentRepositoryId = 1464170095;
   static const _timeout = Duration(seconds: 20);
   static const _maxSnapshotBytes = 700000;
