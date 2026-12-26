@@ -74,6 +74,17 @@ enum AreaColour {
     if (!palette.black) return _darkBackground;
     return Color.lerp(_darkBackground, const Color(0xff000000), .3)!;
   }
+
+  /// A card filled with the area's colour, for the day itself. On paper it's
+  /// a touch deeper than the ink, so white text is easy to read on it.
+  Color get fill => palette.dark
+      ? _darkForeground
+      : Color.lerp(_foreground, const Color(0xff000000), .04)!;
+
+  /// Text and icons on [fill].
+  Color get onFill => palette.dark
+      ? Color.lerp(_darkForeground, const Color(0xff000000), .82)!
+      : const Color(0xffffffff);
 }
 
 const appFont = 'Plus Jakarta Sans';

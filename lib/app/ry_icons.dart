@@ -304,13 +304,25 @@ const ryIcons = <String, RyIcon>{
 
 /// Draws one icon from the set on its tinted rounded square.
 class RyIconTile extends StatelessWidget {
-  const RyIconTile(this.name, {super.key, this.size = 40, this.ink, this.tint});
+  const RyIconTile(this.name, {super.key, this.size = 40, this.ink, this.tint})
+    : _plain = false;
+
+  /// Paints [ink] and [tint] exactly as given, instead of matching them to
+  /// the theme. For a tile that sits on a coloured card.
+  const RyIconTile.plain(
+    this.name, {
+    super.key,
+    this.size = 40,
+    required Color this.ink,
+    required Color this.tint,
+  }) : _plain = true;
 
   /// A key from [ryIcons]. Unknown keys draw an empty tile.
   final String name;
   final double size;
   final Color? ink;
   final Color? tint;
+  final bool _plain;
 
   @override
   Widget build(BuildContext context) {
@@ -320,7 +332,9 @@ class RyIconTile extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: washFor(tint ?? icon?.tint ?? const Color(0xffefece4)),
+          color: _plain
+              ? tint
+              : washFor(tint ?? icon?.tint ?? const Color(0xffefece4)),
           borderRadius: BorderRadius.circular(size * .3),
         ),
         alignment: Alignment.center,
@@ -328,7 +342,10 @@ class RyIconTile extends StatelessWidget {
             ? null
             : CustomPaint(
                 size: Size.square(size * .55),
-                painter: RyIconPainter(icon.paths, inkFor(ink ?? icon.ink)),
+                painter: RyIconPainter(
+                  icon.paths,
+                  _plain ? ink! : inkFor(ink ?? icon.ink),
+                ),
               ),
       ),
     );

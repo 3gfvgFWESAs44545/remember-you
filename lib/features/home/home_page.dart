@@ -136,6 +136,9 @@ typedef _Upcoming = ({
   OccasionArt art,
   OccasionProgress? progress,
   String? nextStep,
+
+  /// Remembering someone, so its card stays quiet on the day.
+  bool gentle,
 });
 
 class HomePage extends StatefulWidget {
@@ -460,6 +463,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           bought: gifts.where((gift) => !isGiftOutstanding(gift)).length,
         ),
         nextStep: null,
+        gentle: false,
       ));
     }
     for (var index = 0; index < 2; index++) {
@@ -492,6 +496,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   fields,
                 ).now
               : null,
+          gentle: index == 0 && isMilestone(fields) && milestoneGentle(fields),
         ));
       }
     }
@@ -592,14 +597,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ],
                 );
               }
-              final nextUp = upcoming.first;
-              final rest = upcoming.skip(1).toList();
-              final headsUp = _headsUp(upcoming, except: nextUp);
+              // Everything happening today gets a card of its own at the top.
+              // On other days that's the one thing that comes next.
+              final happening = upcoming
+                  .where(
+                    (item) =>
+                        item.area != Area.admin && _daysUntil(item.due) == 0,
+                  )
+                  .toList();
+              final top = happening.isEmpty ? [upcoming.first] : happening;
+              final rest = upcoming
+                  .where((item) => !top.contains(item))
+                  .toList();
+              final headsUp = _headsUp(upcoming, except: top.first);
               final lists = _yourLists();
               final rows = <Widget>[
                 header,
                 if (_askAboutPersonalLists) _personalListsCard(),
-                _nextUpCard(nextUp),
+                for (final (index, item) in top.indexed)
+                  Padding(
+                    padding: EdgeInsets.only(top: index == 0 ? 0 : 12),
+                    child: _topCard(item, index),
+                  ),
                 ?headsUp,
                 ?_keepInTouch(today),
                 // Lists with things to do sit above the dates, so they're in view

@@ -1,6 +1,6 @@
 part of 'home_page.dart';
 
-/// The cards on Home: Next up, Heads up, Keep in touch, Your lists and
+/// The cards on Home: Next up or what's happening today, Heads up, Keep in touch, Your lists and
 /// Coming up.
 extension _HomeDashboard on _HomePageState {
   int _daysUntil(DateTime due) {
@@ -37,11 +37,14 @@ extension _HomeDashboard on _HomePageState {
       ? LifeAdminArtwork(title: item.title, size: size)
       : OccasionArtwork(art: item.art, size: size);
 
-  /// The big card at the top: the next thing to plan for.
-  Widget _nextUpCard(_Upcoming item) {
+  /// A big card at the top: the next thing to plan for, or something that's
+  /// happening today. Occasions and birthdays fill with colour on the day.
+  /// Life Admin and remembering someone stay quiet.
+  Widget _topCard(_Upcoming item, int index) {
     final days = _daysUntil(item.due);
     final when = switch (days) {
       < 0 => '${-days} ${days == -1 ? 'DAY' : 'DAYS'} OVERDUE',
+      0 when item.area == Area.admin => 'DUE TODAY',
       0 => 'TODAY',
       1 => 'TOMORROW',
       _ => 'IN $days DAYS',
@@ -51,6 +54,8 @@ extension _HomeDashboard on _HomePageState {
       Area.occasions => AreaColour.occasions,
       _ => AreaColour.birthdays,
     };
+    final lit = days == 0 && item.area != Area.admin && !item.gentle;
+    final quiet = lit ? colour.onFill : muted;
     final progress = item.progress;
     final ticked = _tickedOff(progress);
     final gifts = _giftStatus(progress);
@@ -58,11 +63,11 @@ extension _HomeDashboard on _HomePageState {
         ? null
         : () => _open(item.area, recordId: item.recordId);
     return Container(
-      key: const ValueKey('home-next-up'),
+      key: ValueKey(index == 0 ? 'home-next-up' : 'home-next-up-$index'),
       decoration: BoxDecoration(
-        color: porcelain,
+        color: lit ? colour.fill : porcelain,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: rule),
+        border: Border.all(color: lit ? colour.fill : rule),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0f1e2433),
@@ -83,25 +88,44 @@ extension _HomeDashboard on _HomePageState {
               children: [
                 Row(
                   children: [
-                    _artFor(item, 52),
+                    if (lit)
+                      RyIconTile.plain(
+                        item.art.iconKey,
+                        size: 52,
+                        ink: colour.onFill,
+                        tint: colour.onFill.withValues(alpha: .16),
+                      )
+                    else
+                      _artFor(item, 52),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'NEXT UP · $when',
-                            style: TextStyle(
-                              color: days < 0 ? coral : colour.foreground,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.6,
-                            ),
+                            lit
+                                ? 'It’s happening right now!'
+                                : days == 0
+                                ? when
+                                : 'NEXT UP · $when',
+                            style: lit
+                                ? TextStyle(
+                                    color: colour.onFill,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                  )
+                                : TextStyle(
+                                    color: days < 0 ? coral : colour.foreground,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.6,
+                                  ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             item.title,
-                            style: const TextStyle(
+                            style: TextStyle(
+                              color: lit ? colour.onFill : null,
                               fontSize: 22,
                               height: 1.15,
                               fontWeight: FontWeight.w800,
@@ -111,7 +135,7 @@ extension _HomeDashboard on _HomePageState {
                       ),
                     ),
                     // The whole card opens the plan; the chevron says so.
-                    Icon(Icons.chevron_right_rounded, color: muted),
+                    Icon(Icons.chevron_right_rounded, color: quiet),
                   ],
                 ),
                 if (item.area == Area.admin && item.nextStep != null) ...[
@@ -126,10 +150,10 @@ extension _HomeDashboard on _HomePageState {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(ticked, style: TextStyle(color: muted)),
+                        child: Text(ticked, style: TextStyle(color: quiet)),
                       ),
                       if (gifts != null)
-                        Text(gifts, style: TextStyle(color: muted)),
+                        Text(gifts, style: TextStyle(color: quiet)),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -139,7 +163,10 @@ extension _HomeDashboard on _HomePageState {
                         'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
                     borderRadius: BorderRadius.circular(8),
                     minHeight: 7,
-                    backgroundColor: track,
+                    color: lit ? colour.onFill : null,
+                    backgroundColor: lit
+                        ? colour.onFill.withValues(alpha: .22)
+                        : track,
                   ),
                 ],
               ],
