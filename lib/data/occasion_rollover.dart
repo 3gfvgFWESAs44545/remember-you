@@ -3,7 +3,7 @@
 ///
 /// A repeating occasion, such as Christmas, moves on to its next date with
 /// its checklist unticked. The year that's gone, ticked off or not, is kept
-/// for History. A one-off occasion is marked complete. Milestones move on
+/// for History with its notes, where it can still be changed. A one-off occasion is marked complete. Milestones move on
 /// too, by the rules in milestones.dart.
 library;
 
@@ -13,13 +13,11 @@ import 'occasion_calendar.dart';
 import 'occasion_plans.dart';
 
 /// The fields to save once [fields], an occasion that isn't a milestone, has
-/// passed by [today], or null when there's nothing to change. [hasGifts] says
-/// whether it had gifts, so a year without any plans isn't kept for History.
+/// passed by [today], or null when there's nothing to change.
 Map<String, String>? movedOnOccasion(
   Map<String, String> fields,
-  DateTime today, {
-  bool hasGifts = false,
-}) {
+  DateTime today,
+) {
   final due = DateTime.tryParse(fields['date'] ?? '');
   if (due == null || !due.isBefore(today) || fields['complete'] == 'yes') {
     return null;
@@ -42,12 +40,15 @@ Map<String, String>? movedOnOccasion(
     // Counts every date gone by, so phones in a household that open the app
     // in different years still agree which one this is.
     'occasionOccurrence': '${occurrence + periods}',
-    if (tasks.isNotEmpty || hasGifts)
-      'planHistory': writePlanHistory(readPlanHistory(fields['planHistory']), (
-        order: occurrence,
-        date: dateValue(due),
-        tasks: tasks,
-      )),
+    // Kept even with nothing planned, so there's a year to add notes to.
+    'planHistory': writePlanHistory(readPlanHistory(fields['planHistory']), (
+      order: occurrence,
+      date: dateValue(due),
+      tasks: tasks,
+      notes: (fields['notes'] ?? '').trim(),
+    )),
+    // The plan shows them as last time's notes, so the new ones start blank.
+    if ((fields['notes'] ?? '').isNotEmpty) 'notes': '',
     if (tasks.isNotEmpty)
       'tasks': writeOccasionTasks(
         tasks.map((task) => (title: task.title, done: false)),
@@ -67,16 +68,11 @@ Future<int> moveOccasionsOn(AppDatabase database, {DateTime? now}) async {
     for (final person in await database.loadRecords(RecordKind.people))
       person.id: (person.fields['title'] ?? '').trim(),
   };
-  final gifts = await database.loadRecords(RecordKind.gifts);
   var moved = 0;
   for (final record in occasions) {
     final updated = isMilestone(record.fields)
         ? movedOnMilestone(record.fields, today, names: names)
-        : movedOnOccasion(
-            record.fields,
-            today,
-            hasGifts: gifts.any((gift) => isCurrentOccasionGift(gift, record)),
-          );
+        : movedOnOccasion(record.fields, today);
     if (updated == null) continue;
     try {
       await database.saveRecord(

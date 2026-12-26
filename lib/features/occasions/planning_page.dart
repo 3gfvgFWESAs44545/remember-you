@@ -20,7 +20,7 @@ import '../../data/occasion_calendar.dart';
 import '../../data/milestones.dart';
 import '../../data/app_database.dart';
 import 'occasion_plan_page.dart';
-import 'occasion_history_page.dart' show giftsByPerson;
+import 'occasion_history_page.dart' show PlanHistoryEntry, giftsByPerson;
 import '../../data/birthday_dates.dart';
 import '../../app/ry_icons.dart';
 import '../people/people_page.dart' show PersonPage;

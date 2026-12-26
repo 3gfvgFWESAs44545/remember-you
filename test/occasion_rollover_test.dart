@@ -20,7 +20,6 @@ void main() {
     test('stays put on the day and moves on the day after', () {
       final fields = christmas(
         extra: {
-          'notes': 'Lunch at one',
           'tasks': writeOccasionTasks([
             (title: 'Order the turkey', done: true),
             (title: 'Post the cards', done: false),
@@ -32,7 +31,6 @@ void main() {
       final moved = movedOnOccasion(fields, DateTime(2026, 12, 26))!;
       expect(moved['date'], '2027-12-25');
       expect(moved['occasionOccurrence'], '1');
-      expect(moved['notes'], 'Lunch at one');
       expect(moved['complete'], isNot('yes'));
       expect(readOccasionTasks(moved['tasks']).map((task) => task.done), [
         false,
@@ -62,14 +60,19 @@ void main() {
       expect(moved['occasionOccurrence'], '3');
     });
 
-    test('keeps a year for History only when something was planned', () {
-      final today = DateTime(2026, 12, 26);
-      expect(movedOnOccasion(christmas(), today)!['planHistory'], isNull);
+    test('keeps its notes with the year they were about', () {
+      final moved = movedOnOccasion(christmas(), DateTime(2026, 12, 26))!;
+      // Even with nothing planned, there's a year to add notes to.
+      expect(readPlanHistory(moved['planHistory']).single.notes, isEmpty);
+
+      final noted = movedOnOccasion(
+        christmas(extra: {'notes': 'Order the turkey sooner'}),
+        DateTime(2026, 12, 26),
+      )!;
+      expect(noted['notes'], isEmpty);
       expect(
-        readPlanHistory(
-          movedOnOccasion(christmas(), today, hasGifts: true)!['planHistory'],
-        ).single.date,
-        '2026-12-25',
+        readPlanHistory(noted['planHistory']).single.notes,
+        'Order the turkey sooner',
       );
     });
   });

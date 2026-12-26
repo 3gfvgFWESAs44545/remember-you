@@ -194,6 +194,7 @@ extension _OccasionPlanning on _PlanningPageState {
     onAddGiftFor: (occasion, person) =>
         _addGiftToOccasion(occasion, recipient: person),
     onEditGift: _editGift,
+    onAddPastGift: _addPastGift,
   );
 
   Widget _occasionRow(BuildContext context, _OccasionEntry entry) {

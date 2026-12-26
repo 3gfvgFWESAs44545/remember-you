@@ -240,7 +240,12 @@ Map<String, String>? movedOnMilestone(
     if (tasks.isNotEmpty) {
       updated['planHistory'] = writePlanHistory(
         readPlanHistory(fields['planHistory']),
-        (order: current.year, date: dateValue(current), tasks: tasks),
+        (
+          order: current.year,
+          date: dateValue(current),
+          tasks: tasks,
+          notes: '',
+        ),
       );
       updated['tasks'] = writeOccasionTasks(
         tasks.map((task) => (title: task.title, done: false)),

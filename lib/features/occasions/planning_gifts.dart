@@ -82,6 +82,7 @@ extension _GiftPlanning on _PlanningPageState {
     ),
     onAddGift: (person, date) => _addGiftToBirthday(person, date!),
     onEditGift: _editGift,
+    onAddPastGift: (person, year) => _addPastGift(person, year, birthday: true),
   );
 
   /// Edits a gift from an occasion or birthday plan, keeping its link.
@@ -302,6 +303,35 @@ extension _GiftPlanning on _PlanningPageState {
         ...gift,
         ...giftOccasionFields(current),
       });
+    });
+  }
+
+  /// Adds a gift you'd already bought to a year that's gone, from History.
+  /// [record] is the occasion, or the person whose birthday it was.
+  Future<void> _addPastGift(
+    HouseholdRecord record,
+    PlanHistoryEntry year, {
+    bool birthday = false,
+  }) async {
+    final title = record.fields['title']!;
+    final gift = await _showGiftIdea(
+      recipient: birthday ? record : null,
+      occasionLabel: birthday ? 'Birthday' : title,
+    );
+    if (gift == null || !mounted) return;
+    await widget.database.saveRecord(RecordKind.gifts, {
+      ...gift,
+      'status': 'Bought',
+      if (birthday) ...{
+        'person': title,
+        'personId': '${record.id}',
+        'occasion': 'Birthday',
+        'birthdayGiftYear': '${year.order}',
+      } else ...{
+        ...giftOccasionFields(record),
+        'occasionOccurrence': '${year.order}',
+        'occasionDate': year.date,
+      },
     });
   }
 

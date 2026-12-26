@@ -24,8 +24,14 @@ String writeOccasionTasks(Iterable<OccasionTask> tasks) => jsonEncode([
   for (final task in tasks) {'title': task.title, 'done': task.done},
 ]);
 
-/// A past year of a plan's checklist, saved when the occasion moves on.
-typedef SavedPlan = ({int order, String date, List<OccasionTask> tasks});
+/// A past year of a plan's checklist and notes, saved when the occasion moves
+/// on. Both can still be changed from History.
+typedef SavedPlan = ({
+  int order,
+  String date,
+  List<OccasionTask> tasks,
+  String notes,
+});
 
 List<SavedPlan> readPlanHistory(String? encoded) {
   final decoded = jsonDecode(encoded ?? '[]');
@@ -37,6 +43,7 @@ List<SavedPlan> readPlanHistory(String? encoded) {
           order: (item['order'] as num).toInt(),
           date: (item['date'] as String?) ?? '',
           tasks: readOccasionTasks(jsonEncode(item['tasks'] ?? [])),
+          notes: (item['notes'] as String?) ?? '',
         ),
   ];
 }
@@ -55,6 +62,7 @@ String writePlanHistory(List<SavedPlan> history, SavedPlan entry) =>
             for (final task in saved.tasks)
               {'title': task.title, 'done': task.done},
           ],
+          if (saved.notes.isNotEmpty) 'notes': saved.notes,
         },
     ]);
 
