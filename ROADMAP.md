@@ -16,7 +16,6 @@ People who enjoy the app can leave a small donation through Ko-fi, with card pay
 - [ ] Later: consider GitHub Sponsors as a second option, and add it to `FUNDING.yml` and the README.
 - [ ] If the app goes on Google Play, check Play’s payment rules before keeping a donation link inside the app.
 
-### Before the repository goes public
+### Finish the project page
 
-- [ ] Turn on **Private vulnerability reporting** in the repository’s security settings, so the [security policy](SECURITY.md) works. [GitHub’s steps](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configuring-private-vulnerability-reporting-for-a-repository).
-- [ ] Add a short description, topics such as `android`, `flutter` and `organiser`, and the app icon as the social preview image.
+- [ ] Add topics such as `android`, `flutter` and `organiser`, and the app icon as the social preview image.
