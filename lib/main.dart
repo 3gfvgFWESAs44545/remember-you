@@ -16,6 +16,7 @@ import 'features/onboarding/setup_page.dart';
 import 'features/settings/about_page.dart';
 import 'sync/household_sync.dart';
 import 'sync/household_token_store.dart';
+import 'features/updates/update_prompt.dart';
 import 'log_error.dart';
 
 typedef _Startup = ({
@@ -274,45 +275,51 @@ class _RememberYouAppState extends State<RememberYouApp>
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     supportedLocales: const [Locale('en', 'GB'), Locale('en', 'US')],
     theme: rememberYouThemeFor(palette),
-    home: FutureBuilder<_Startup>(
-      future: _startup,
-      builder: (_, snapshot) {
-        if (snapshot.hasError) {
-          return Scaffold(
-            body: Center(
-              child: OutlinedButton(
-                onPressed: () => setState(() {
-                  _startup = _loadOnboarding();
-                }),
-                child: const Text('Could not open Remember You. Retry'),
+    home: UpdatePrompt(
+      settings: _database,
+      child: FutureBuilder<_Startup>(
+        future: _startup,
+        builder: (_, snapshot) {
+          if (snapshot.hasError) {
+            return Scaffold(
+              body: Center(
+                child: OutlinedButton(
+                  onPressed: () => setState(() {
+                    _startup = _loadOnboarding();
+                  }),
+                  child: const Text('Could not open Remember You. Retry'),
+                ),
               ),
-            ),
-          );
-        }
-        final startup = snapshot.data;
-        if (startup == null) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (startup.household case final household?) {
-          return HouseholdWorkspace(
-            key: ValueKey(household),
-            repository: household,
-            notificationSettingsDatabase: _database,
-            syncOnOpen: startup.syncOnOpen,
-            firstSyncedAt: startup.firstSyncedAt,
-            onLeave: _leaveHousehold,
-          );
-        }
-        return startup.personal
-            ? HomePage(database: _database, onOpenHousehold: _activateHousehold)
-            : SetupPage(
-                onFinish: _startWorkspace,
-                onJoinHousehold: _joinHousehold,
-                onRestore: _restorePersonal,
-              );
-      },
+            );
+          }
+          final startup = snapshot.data;
+          if (startup == null) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (startup.household case final household?) {
+            return HouseholdWorkspace(
+              key: ValueKey(household),
+              repository: household,
+              notificationSettingsDatabase: _database,
+              syncOnOpen: startup.syncOnOpen,
+              firstSyncedAt: startup.firstSyncedAt,
+              onLeave: _leaveHousehold,
+            );
+          }
+          return startup.personal
+              ? HomePage(
+                  database: _database,
+                  onOpenHousehold: _activateHousehold,
+                )
+              : SetupPage(
+                  onFinish: _startWorkspace,
+                  onJoinHousehold: _joinHousehold,
+                  onRestore: _restorePersonal,
+                );
+        },
+      ),
     ),
   );
 }

@@ -9,6 +9,8 @@ import '../../sync/household_sync.dart';
 import '../../sync/household_token_store.dart';
 import '../home/home_page.dart';
 import '../settings/about_page.dart';
+import '../updates/app_updates.dart';
+import '../updates/updates_page.dart';
 import 'household_code_join.dart';
 import 'household_code_qr.dart';
 import 'household_locked_page.dart';
@@ -247,6 +249,23 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
       Navigator.of(context).popUntil((route) => route == page);
     }
     setState(() {});
+  }
+
+  /// Opens Updates, when there's somewhere to keep which builds to include.
+  VoidCallback? _updateFor() {
+    final settings = widget.notificationSettingsDatabase;
+    if (settings == null) return null;
+    return () => Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => UpdatesPage(
+          settings: settings,
+          note:
+              'Your household has moved to a newer version. If nothing newer '
+              'shows here, its owner may be using dev builds, so turn on '
+              'Include dev builds.',
+        ),
+      ),
+    );
   }
 
   Future<void> _claimAsOwner() async {
@@ -524,6 +543,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
           householdVersion: version,
           owner: _ownerName,
           status: _syncStatus,
+          onGetUpdate: AppUpdater.supported ? _updateFor() : null,
           onCheckAgain: () => unawaited(_synchronise()),
           onClaimOwner: () => unawaited(_claimAsOwner()),
           onLeave: () => unawaited(_leaveFromLock()),

@@ -27,7 +27,7 @@ The preview is available on port 8767 at localhost by default. The Windows launc
 | Path | What’s there |
 | --- | --- |
 | `lib/app` | Theme, assets and shared interface components |
-| `lib/features` | One folder per area of the app: `home`, `people`, `occasions`, `life_admin`, `lists`, `shopping`, `recommendations`, `reminders`, `household`, `backup`, `settings` and `onboarding` |
+| `lib/features` | One folder per area of the app: `home`, `people`, `occasions`, `life_admin`, `lists`, `shopping`, `recommendations`, `reminders`, `household`, `backup`, `settings`, `onboarding` and `updates` |
 | `lib/data` | Storage (`app_database.dart`), the fields each record kind keeps (`record_fields.dart`), date and plan rules, backup and household data |
 | `lib/sync` | GitHub access, repository validation and merge logic |
 | `android` | Android build configuration and platform integrations |
@@ -50,6 +50,10 @@ Everything except shopping items is kept in `household_records`: a kind, such as
 Personal backups carry every setting except those listed in `personal_backup.dart` as belonging to the phone.
 
 Rules that don't draw anything, such as checklists, plan progress, birthdays and repeating dates, live in `lib/data` so screens and reminders share them without importing each other.
+
+## In-app updates
+
+`lib/features/updates` reads the repository's releases without signing in, so it only works while the repository is public. It offers `remember-you-<version>.apk`, or `remember-you-<version>-arm64.apk` where the phone can use it, and compares version names: `1.0.3-dev.5` comes before `1.0.3`. Keep those file names and the `v<version>` tags. `AppUpdater.kt` downloads the APK, checks it against GitHub's SHA-256 and opens Android's installer. Android refuses an APK signed with a different key or with a lower build number.
 
 ## Test and publish an Android build
 

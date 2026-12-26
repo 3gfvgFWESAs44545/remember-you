@@ -20,6 +20,7 @@ class HouseholdLockedPage extends StatelessWidget {
     required this.onLeave,
     required this.onClaimOwner,
     this.owner,
+    this.onGetUpdate,
     this.openLink,
   });
 
@@ -35,6 +36,9 @@ class HouseholdLockedPage extends StatelessWidget {
   /// Moves the shared data up as its owner. For when the app can't tell who
   /// the owner is, such as after they rejoined under another name.
   final VoidCallback onClaimOwner;
+
+  /// Opens the app's own updates. The Releases page opens when not given.
+  final VoidCallback? onGetUpdate;
 
   /// Opens a web address. Uses the phone's browser when not given.
   final Future<bool> Function(Uri address)? openLink;
@@ -142,7 +146,7 @@ class HouseholdLockedPage extends StatelessWidget {
                       CoralButton(
                         key: const ValueKey('get-update'),
                         label: 'Get the update',
-                        onPressed: () => _download(context),
+                        onPressed: onGetUpdate ?? () => _download(context),
                       ),
                       const SizedBox(height: 10),
                     ],
