@@ -25,6 +25,13 @@ const lastHouseholdSyncKey = 'lastSuccessfulHouseholdSyncAt';
 const householdLoginKey = 'householdGitHubLogin';
 const householdMembersKey = 'householdGitHubMembers';
 
+/// The version each household member last opened the household with.
+const householdVersionsKey = 'householdMemberVersions';
+
+/// The household's data version when it didn't match this phone's at the last
+/// sync. Missing when they match.
+const householdLockedAtKey = 'householdLockedAtVersion';
+
 typedef ShoppingItem = ({
   int id,
   String name,

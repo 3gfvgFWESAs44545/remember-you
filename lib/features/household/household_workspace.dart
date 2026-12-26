@@ -3,12 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import '../../data/app_database.dart';
+import '../../data/record_fields.dart';
 import '../../sync/household_code.dart';
 import '../../sync/household_sync.dart';
 import '../../sync/household_token_store.dart';
 import '../home/home_page.dart';
+import '../settings/about_page.dart';
 import 'household_code_join.dart';
 import 'household_code_qr.dart';
+import 'household_locked_page.dart';
 import 'household_owner_setup_page.dart';
 import 'household_settings_page.dart';
 import 'household_setup_guide.dart';
@@ -188,6 +191,15 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
   bool _offeredInitialSync = false;
   bool _accessDenied = false;
   String? _memberName;
+
+  /// The household's data version while it doesn't match this phone's. The
+  /// household stays closed until they're the same.
+  int? _lockedAt;
+  String? _ownerName;
+
+  /// Someone just said they own the household, so the next sync may move it
+  /// up to this phone's version.
+  bool _claimOwner = false;
   late final _tokens = widget.tokenStore ?? HouseholdTokenStore.instance;
   late final _syncStatus = ValueNotifier<HouseholdSyncStatus>((
     lastSynced: widget.firstSyncedAt,
@@ -203,6 +215,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
     final stored = await _database.readSetting(lastHouseholdSyncKey);
     final saved = await _tokens.read(widget.repository) != null;
     _memberName = await _tokens.readMemberName(widget.repository);
+    await _readLock();
     if (mounted) {
       _publishSyncStatus(
         lastSynced: stored == null
@@ -210,6 +223,65 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
             : DateTime.tryParse(stored)?.toLocal(),
         tokenSaved: saved,
       );
+    }
+  }
+
+  /// Whether the last sync found a different version. An app update may have
+  /// caught this phone up since, or put it ahead.
+  Future<void> _readLock() async {
+    final stored = await _database.readSetting(householdLockedAtKey);
+    final version = stored == null ? null : int.tryParse(stored);
+    _lockedAt = version == householdDataVersion ? null : version;
+    if (_lockedAt == null) return;
+    for (final member in await _database.loadMemberVersions()) {
+      if (member.owner) _ownerName = member.name;
+    }
+  }
+
+  /// Closes the household, along with any of its screens that are open.
+  Future<void> _lock() async {
+    await _readLock();
+    if (!mounted) return;
+    final page = ModalRoute.of(context);
+    if (page != null && !page.isCurrent) {
+      Navigator.of(context).popUntil((route) => route == page);
+    }
+    setState(() {});
+  }
+
+  Future<void> _claimAsOwner() async {
+    _claimOwner = true;
+    try {
+      await _synchronise();
+    } finally {
+      _claimOwner = false;
+    }
+  }
+
+  Future<void> _leaveFromLock() async {
+    final onLeave = widget.onLeave;
+    if (onLeave == null) {
+      Navigator.pop(context);
+      return;
+    }
+    try {
+      await onLeave();
+    } catch (error, stack) {
+      logError(error, stack);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not leave. Try again.')),
+        );
+      }
+    }
+  }
+
+  static Future<String> _appVersion() async {
+    try {
+      return await AboutRememberYouPage.installedVersion();
+    } catch (_) {
+      // The household still syncs; the others just don't see the app version.
+      return '';
     }
   }
 
@@ -317,12 +389,14 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
       if (running != null) await running;
       if (!mounted) return;
       final synced = await _runSync(settings.token);
-      if (!synced || !mounted) return;
+      // GitHub took the token if all that's wrong is the version.
+      if ((!synced && _lockedAt == null) || !mounted) return;
       if (settings.remember) {
         await _tokens.write(widget.repository, settings.token);
         if (!mounted) return;
         _publishSyncStatus(tokenSaved: true);
       }
+      if (!synced) return;
       if (settings.automatic || settings.remember) {
         _startAutomaticSync(settings.token);
       }
@@ -371,14 +445,22 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
         includeOptionalLists: true,
         refreshMembership: !automatic,
         memberName: _memberName,
+        appVersion: await _appVersion(),
+        ownsHousehold: await _tokens.readOwner(widget.repository),
+        claimOwner: _claimOwner,
       );
+      if (_claimOwner) await _tokens.writeOwner(widget.repository);
       if (!mounted) return false;
+      if (_lockedAt != null) setState(() => _lockedAt = null);
       if (mounted && !automatic && !quiet) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Household is up to date.')),
         );
       }
       return true;
+    } on HouseholdVersionException catch (error) {
+      _problem = error.message;
+      if (mounted) await _lock();
     } on HouseholdSyncException catch (error) {
       _accessDenied = error.accessDenied;
       _problem = error.accessDenied
@@ -436,6 +518,16 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(_synchronise(quiet: tokenSaved));
         });
+      }
+      if (_lockedAt case final version?) {
+        return HouseholdLockedPage(
+          householdVersion: version,
+          owner: _ownerName,
+          status: _syncStatus,
+          onCheckAgain: () => unawaited(_synchronise()),
+          onClaimOwner: () => unawaited(_claimAsOwner()),
+          onLeave: () => unawaited(_leaveFromLock()),
+        );
       }
       return HomePage(
         database: _database,

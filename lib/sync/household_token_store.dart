@@ -17,11 +17,19 @@ abstract class HouseholdTokenStore {
   Future<String?> readMemberName(String repository);
   Future<void> writeMemberName(String repository, String name);
 
+  /// Whether the household was started on this phone, or someone said here
+  /// that they own it. Only the owner moves its shared data up a version.
+  Future<bool> readOwner(String repository);
+  Future<void> writeOwner(String repository);
+
   static String keyFor(String repository) =>
       'household-token:${repository.trim().toLowerCase()}';
 
   static String nameKeyFor(String repository) =>
       'household-member:${repository.trim().toLowerCase()}';
+
+  static String ownerKeyFor(String repository) =>
+      'household-owner:${repository.trim().toLowerCase()}';
 }
 
 class SecureHouseholdTokenStore implements HouseholdTokenStore {
@@ -71,6 +79,24 @@ class SecureHouseholdTokenStore implements HouseholdTokenStore {
         key: HouseholdTokenStore.nameKeyFor(repository),
         value: name.trim(),
       );
+
+  @override
+  Future<bool> readOwner(String repository) async {
+    try {
+      return await _storage.read(
+            key: HouseholdTokenStore.ownerKeyFor(repository),
+          ) ==
+          'yes';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> writeOwner(String repository) => _storage.write(
+    key: HouseholdTokenStore.ownerKeyFor(repository),
+    value: 'yes',
+  );
 }
 
 /// For tests and platforms without secure storage.
@@ -96,4 +122,12 @@ class MemoryHouseholdTokenStore implements HouseholdTokenStore {
   @override
   Future<void> writeMemberName(String repository, String name) async =>
       tokens[HouseholdTokenStore.nameKeyFor(repository)] = name.trim();
+
+  @override
+  Future<bool> readOwner(String repository) async =>
+      tokens[HouseholdTokenStore.ownerKeyFor(repository)] == 'yes';
+
+  @override
+  Future<void> writeOwner(String repository) async =>
+      tokens[HouseholdTokenStore.ownerKeyFor(repository)] = 'yes';
 }

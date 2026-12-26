@@ -22,6 +22,19 @@ enum RecordKind {
 /// A field that holds another record's local number.
 typedef RecordLink = ({String field, RecordKind target});
 
+/// The version of the data a household shares. A household's phones and its
+/// shared data all have to be on the same one: see `HouseholdVersionException`.
+///
+/// Raise it by one whenever the shared data changes shape, such as a new kind
+/// or field in [sharedRecordFields], or a new meaning for an existing field.
+/// An older app would drop or misread what it doesn't know, so it's locked out
+/// until it's updated. Leave it alone for changes that only affect how the app
+/// looks or what it keeps on this phone, so nobody is locked out for those.
+///
+/// Version 1 is every build up to 1.0.3-dev.4. Those builds don't know about
+/// versions, but refuse to sync with any number other than 1.
+const householdDataVersion = 2;
+
 /// Fields shared with the household, by record kind. A kind that isn't
 /// listed stays on this phone. Fields that aren't listed stay on this phone
 /// too, and survive another member's edits to the same record.

@@ -157,7 +157,7 @@ Dates are British by default (24 Dec 2026). Turn on **American dates** under **D
 
 ## About
 
-**Settings → About** shows your app icon, the version you have installed and a short description of the app. It also lists the open-source licences.
+**Settings → About** shows your app icon, the version you have installed, the data version and a short description of the app. In a household, it also shows [who’s on the right version](household-guide.md#keep-everyone-on-the-same-version). It also lists the open-source licences.
 
 ## Back up and restore
 

@@ -13,7 +13,9 @@ import 'features/backup/backup_page.dart';
 import 'features/home/home_page.dart';
 import 'features/household/household_workspace.dart';
 import 'features/onboarding/setup_page.dart';
+import 'features/settings/about_page.dart';
 import 'sync/household_sync.dart';
+import 'sync/household_token_store.dart';
 import 'log_error.dart';
 
 typedef _Startup = ({
@@ -175,6 +177,11 @@ class _RememberYouAppState extends State<RememberYouApp>
             isOpen: () => mounted,
             includeOptionalLists: true,
             refreshMembership: true,
+            memberName: await HouseholdTokenStore.instance.readMemberName(
+              household,
+            ),
+            appVersion: await AboutRememberYouPage.installedVersion(),
+            ownsHousehold: true,
           );
           firstSyncedAt = DateTime.now();
         } catch (error, stack) {

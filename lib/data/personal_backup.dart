@@ -23,6 +23,8 @@ const _phoneOnlySettings = {
   lastHouseholdSyncKey,
   householdLoginKey,
   householdMembersKey,
+  householdVersionsKey,
+  householdLockedAtKey,
 };
 const _phoneOnlySettingPrefixes = ['taskAssignmentNotice.'];
 
