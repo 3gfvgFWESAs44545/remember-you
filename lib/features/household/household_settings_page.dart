@@ -89,7 +89,9 @@ class HouseholdSettingsPage extends StatelessWidget {
                               Icons.person_add_alt_1_outlined,
                             ),
                             title: const Text('Invite a household member'),
-                            subtitle: const Text('Manage access in GitHub'),
+                            subtitle: const Text(
+                              'Show a QR code or send a household code',
+                            ),
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: () => Navigator.of(context).push<void>(
                               MaterialPageRoute(

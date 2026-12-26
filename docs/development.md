@@ -32,7 +32,7 @@ The preview is available on port 8767 at localhost by default. The Windows launc
 | `lib/sync` | GitHub access, repository validation and merge logic |
 | `android` | Android build configuration and platform integrations |
 | `web` | Browser shell, SQLite module and Drift worker |
-| `test`, `tool` | Flutter tests, preview scripts and Android smoke tests |
+| `test`, `tool` | Flutter tests, preview scripts, the guide screenshots and Android smoke tests |
 | `docs` | Guides and screenshots |
 
 Large screens are split into `part` files of the same library. Each part extends the screen's private `State` class with methods for one area, and calls `_update` in place of `setState`. In `lib/features/occasions`, `planning_page.dart` is the list screen for Occasions, Gift ideas and Life Admin. Next to it are `planning_occasions.dart`, `planning_gifts.dart`, `planning_life_admin.dart` and `planning_record_editor.dart`. In `lib/features/home`, `home_page.dart` is the shell. Next to it are `home_dashboard.dart` for the Home cards, `home_navigation.dart` for sections, the + button and settings, `home_dock.dart` for the bottom bar and `home_widgets.dart` for small shared widgets.
@@ -57,20 +57,25 @@ Rules that don't draw anything, such as checklists, plan progress, birthdays and
 
 ## Test and publish an Android build
 
-1. Increment the version and Android build number in `pubspec.yaml`. Run analysis and tests.
-2. Build with the repository’s development signing key. The **Android test APK** workflow reads `ANDROID_DEV_KEYSTORE_BASE64` from repository secrets and saves the APK as a workflow artifact.
-3. Check a clean install and an in-place update from the previous APK. The Android smoke workflow exercises the encrypted backup and restore flow on a disposable emulator.
-4. Attach the verified APK to a prerelease in the source repository, tag the exact source revision, and record the user-visible changes in the release notes.
-
-The **Publish build** workflow on the `dev-combined` branch does steps 2 and 4 when `pubspec.yaml` gets a new version. It reads the notes from `docs/releases/<version>.md`.
+1. Raise the version and the Android build number in `pubspec.yaml`, and write what’s new in `docs/releases/<version>.md`. Merge both into `main`.
+2. Run the **Publish build** workflow on `main` from the **Actions** tab. It runs the analyser and tests, builds with the project’s signing key from `ANDROID_DEV_KEYSTORE_BASE64`, tags the source and publishes the release. A version that’s already out is skipped.
+3. Install it over the previous version on a phone, and check your data is still there.
 
 - A version such as `0.1.0-dev.28` becomes a GitHub prerelease. The workflow builds it with `--dart-define=REMEMBER_YOU_DEBUG_TOOLS=true`, so Settings shows **Debug tools**.
 - A version such as `1.0.0` becomes a full release and is marked as the latest. It has no debug tools, and its Dart code is obfuscated, with the symbols kept as a workflow artifact.
 
 Both kinds of build use the same signing key, so a release installs over a dev build. The Android build number must always go up.
 
+The **Android test APK** workflow builds an APK without publishing it, then runs `tool/android_smoke_test.py` on an emulator to check setup, backup and restore.
+
 The **Keep recent dev builds** workflow runs when a prerelease is published. It keeps the three most recently published dev APK releases and removes older release entries and downloads. Git tags remain available for older source revisions.
 
 ## Sample data and screenshots
 
-Use an isolated app profile and fictional records when refreshing the guides. **Settings → Debug tools → Add dummy data** fills the personal workspace’s core sections. Optional lists can be populated through **Lists** (tap the gear) and the normal add flows. The household screenshots use two fictional identities and a local GitHub API fixture. Keep live household records, account tokens and signing keys out of screenshots and commits.
+The screenshots in the README and guides are taken by a script, with made-up people and plans. After changing how a screen looks, retake them on Linux with the Noto Color Emoji and DejaVu fonts installed:
+
+```sh
+flutter test --update-goldens tool/guide_screenshots_test.dart
+```
+
+To try the app with the same sample records, use **Settings → Debug tools → Add dummy data** in a debug run or a dev build. Keep live household records, account tokens and signing keys out of screenshots and commits.

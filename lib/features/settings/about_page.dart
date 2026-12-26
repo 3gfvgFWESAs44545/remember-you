@@ -12,7 +12,8 @@ import '../../data/record_fields.dart';
 import '../../log_error.dart';
 
 /// Settings → About: the app icon, version, who in the household is on the
-/// right one, what the app is for, a thank you, and the ways to send feedback or get involved.
+/// right one, what the app is for, a thank you, and the ways to send feedback
+/// or get involved.
 class AboutRememberYouPage extends StatefulWidget {
   const AboutRememberYouPage({
     super.key,

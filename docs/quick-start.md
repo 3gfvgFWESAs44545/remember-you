@@ -6,7 +6,7 @@
 
 Open the [latest release](https://github.com/3gfvgFWESAs44545/remember-you/releases/latest) on your phone and tap the `.apk` file under **Assets**. If there are two, pick the one ending in `-arm64.apk`, and use the other only if Android says it can’t install it. Open the downloaded file. If Android asks, allow installation from the browser or file manager you used.
 
-Updating an existing installation? Make a personal backup first, then open the APK over the installed app. A matching development signature lets Android update in place. If Android reports a signature mismatch, keep your installed app and backup until you’ve confirmed how you’ll restore your data. [Backup and restore](user-guide.md#back-up-and-restore).
+Already have the app? From 1.0.3 it offers new versions itself when you open it, and **Settings → Updates** has a **Check for updates** button. On an older version, open the new APK over the installed app. Your data is kept. It’s worth making a [personal backup](user-guide.md#back-up-and-restore) first. If Android says the app conflicts with the one you have, don’t uninstall it, because that deletes your data. [Ask for help](https://github.com/3gfvgFWESAs44545/remember-you/issues/new?template=question.yml) instead.
 
 ## 2. Choose a workspace
 
@@ -24,8 +24,8 @@ After **Get started**, the app asks if you’re joining someone’s household.
 ## 3. Try your first plan
 
 1. **See what’s left to do.** On **Home** or **Occasions**, tap an occasion, such as Christmas, to open its checklist and gifts. Add an occasion with **+ → Occasion**.
-2. **Shop by aisle.** Tap **+ → Shopping item** and type a name. Pick a past match or use **Add new item** to choose an aisle. Open **Lists → Shopping** and tick it off.
-3. **Save a gift idea.** Tap **+ → Gift idea**, enter the idea and choose who it’s for. Use **Add more details** if you know the price, shop or link. Leave **Private surprise** on to keep a surprise on your device.
+2. **Shop by aisle.** Tap **+ → Shopping item** and type a name. Pick a past match or use **Add new item** to choose an aisle. Open **More → Shopping** and tick it off.
+3. **Save a gift idea.** Tap **+ → A gift**, enter the idea and choose who it’s for. Use **Add more details** if you know the price, shop or link. Leave **Private surprise** on to keep a surprise on your device.
 
 | Upcoming plans | What’s left to do |
 | :---: | :---: |
@@ -33,6 +33,6 @@ After **Get started**, the app asks if you’re joining someone’s household.
 
 ## 4. Make it yours
 
-Open **Lists** and tap the gear to switch on Task List, Catch Up, Wish List or Recommendations. Tap the gear on Home for Settings: reminders, the bottom bar, the app’s look and backup.
+Open **More** and tap the gear to switch on Tasks, Wish List or Recommendations. Open someone in **People** to keep in touch with them or add a milestone. Tap the gear on Home for Settings: reminders, the bottom bar, the app’s look and backup.
 
 [Explore every section in the user guide](user-guide.md).

@@ -33,8 +33,6 @@ class ListsPage extends StatefulWidget {
     this.offTheBar = const [],
   });
 
-  /// Opens People: everyone you buy for, with their occasions.
-
   final AppDatabase database;
   final ValueChanged<AppList> openList;
   final ValueChanged<AppList> openListSettings;
@@ -103,7 +101,7 @@ class _ListsPageState extends State<ListsPage> {
         AppList.recommendations => () async {
           final count = (await db.loadRecords(
             RecordKind.recommendations,
-          )).where((item) => item.fields['done'] != 'yes').length;
+          )).where((item) => item.fields['finished'] != 'yes').length;
           return '$count to try';
         }(),
       };

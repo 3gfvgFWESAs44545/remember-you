@@ -349,6 +349,16 @@ class ReminderNotifications {
     );
     final now = timezone.TZDateTime.now(zone);
     final upcoming = <_Scheduled>[];
+    // Same time of day, even when the clocks change in between.
+    timezone.TZDateTime weeksAfter(timezone.TZDateTime at, int weeks) =>
+        timezone.TZDateTime(
+          zone,
+          at.year,
+          at.month,
+          at.day + 7 * weeks,
+          at.hour,
+          at.minute,
+        );
     int daysBetween(DateTime from, DateTime to) => DateTime.utc(
       to.year,
       to.month,
@@ -572,10 +582,10 @@ class ReminderNotifications {
         while (!at.isAfter(now)) {
           // Keep the latest reminder in the shade so its buttons still work.
           visibleIds.add(_stageId(key(at), task.id, at));
-          at = at.add(const Duration(days: 7));
+          at = weeksAfter(at, 1);
         }
         for (var week = 0; week < 4; week++) {
-          final when = at.add(Duration(days: 7 * week));
+          final when = weeksAfter(at, week);
           final id = _stageId(key(when), task.id, when);
           visibleIds.add(id);
           final daysToGo = daysBetween(when, due);

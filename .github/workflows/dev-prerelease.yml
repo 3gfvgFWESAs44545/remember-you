@@ -1,19 +1,13 @@
 name: Publish build
 
-# When the dev build branch gets a new version in pubspec.yaml, this builds the
-# APK and publishes it on GitHub, tagged v<version>. A dev version such as
+# Run by hand from the Actions tab on main, once pubspec.yaml has a new version.
+# It builds the APK and publishes it on GitHub, tagged v<version>. A dev version such as
 # 0.1.0-dev.28 becomes a pre-release with debug tools. A version such as 1.0.0
 # becomes a full release without them, with obfuscated Dart code and a smaller
 # APK for 64-bit phones alongside the universal one. Both use the same signing
 # key, so a release installs over a dev build. Release notes come from
 # docs/releases/<version>.md. Versions already released are skipped.
 on:
-  push:
-    branches: [dev-combined]
-    paths:
-      - pubspec.yaml
-      - docs/releases/**
-      - .github/workflows/dev-prerelease.yml
   workflow_dispatch:
 
 permissions:
@@ -32,7 +26,7 @@ jobs:
       FLUTTER_SUPPRESS_ANALYTICS: "true"
       DART_ANALYTICS_DISABLED: "true"
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Read the app version
         id: version
         env:
@@ -99,14 +93,24 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter analyze --no-pub
           flutter test --no-pub
+          # The sites Gradle downloads from sometimes turn GitHub away for a
+          # few minutes, so give a build another go before giving up.
+          build_apk() {
+            local wait
+            for wait in 60 240 0; do
+              if flutter build apk --release --no-pub "$@"; then return 0; fi
+              [[ "$wait" == 0 ]] || { echo "The build failed. Trying again in $wait seconds."; sleep "$wait"; }
+            done
+            return 1
+          }
           if [[ "$CHANNEL" == dev ]]; then
-            flutter build apk --release --no-pub --dart-define=REMEMBER_YOU_DEBUG_TOOLS=true
+            build_apk --dart-define=REMEMBER_YOU_DEBUG_TOOLS=true
           else
             symbols="$RUNNER_TEMP/symbols"
-            flutter build apk --release --no-pub --obfuscate --split-debug-info="$symbols"
+            build_apk --obfuscate --split-debug-info="$symbols"
             mkdir -p "$RUNNER_TEMP/split"
             cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/universal.apk"
-            flutter build apk --release --no-pub --obfuscate --split-debug-info="$symbols" --split-per-abi --target-platform android-arm64
+            build_apk --obfuscate --split-debug-info="$symbols" --split-per-abi --target-platform android-arm64
             cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$RUNNER_TEMP/split/arm64.apk"
             cp "$RUNNER_TEMP/universal.apk" build/app/outputs/flutter-apk/app-release.apk
           fi
@@ -119,7 +123,7 @@ jobs:
           done
       - name: Keep the debug symbols
         if: steps.version.outputs.publish == 'yes' && steps.version.outputs.channel == 'release'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: remember-you-${{ steps.version.outputs.version }}-symbols
           path: ${{ runner.temp }}/symbols

@@ -18,7 +18,7 @@ To rearrange the bottom bar, open **Settings → Bottom bar**. Drag tabs into th
 
 ## People
 
-Open the **People** tab, or choose **+ → Something else → Person**. On People, the **+** shows a big **Add a person** button. Adding someone takes two steps:
+Open the **People** tab, or choose **+ → Something else → Person**. On People, the **+** shows a big **Add a person** button. Adding someone takes three steps:
 
 1. **Who are you adding?** Their name, how you know them (Family, Friend, Partner, Work or Other), the relationship, their interests, and their birthday. The year is optional.
 2. **When do you buy them presents?** Tick their birthday, Christmas, Valentine’s Day, Mother’s Day or Father’s Day.
@@ -30,17 +30,23 @@ People are listed by whose birthday is next, grouped by Family, Friends and so o
 
 ### Keep in touch
 
-Catch Up now lives in People. Anyone you keep in touch with appears in **Keep in touch** at the top of People, most overdue first. Each has a bar that fills as time passes and turns amber in the last week, then coral once they’re overdue. Your old Catch Up list and visit history carry over automatically.
+Anyone you keep in touch with appears in **Keep in touch** at the top of People, most overdue first. Each has a bar that fills as time passes and turns amber in the last week, then coral once they’re overdue.
 
-On someone’s page, the **Keep in touch** card says when you last caught up. Tap **Saw them**, **Called**, **Messaged** or **Video** to log a catch-up, pick when, and add a note if you like. Only the ways you ticked reset the reminder. Recent catch-ups are listed underneath. The sliders button changes how often, or turns it off. Home shows the people due a catch-up as faces, with a nudge for the most overdue.
+On someone’s page, the **Keep in touch** card says when you last caught up. Tap **Saw them**, **Called**, **Messaged** or **Video call** to log a catch-up, pick when, and add a note if you like. Only the ways you ticked reset the reminder. Recent catch-ups are listed underneath. The sliders button changes how often, or turns it off. Home shows the people due a catch-up as faces, with a nudge for the most overdue.
 
 Reminders come one per person on the day they’re due, with a friendly nudge that uses their name and says when you last caught up. Tap **Already done** to log a catch-up today, or **Tomorrow** or **Next week** to be reminded then, all without opening the app. If you leave it, you’re nudged again a week later, until you log a catch-up. In the **People** gear you can switch to a **Weekly round-up** on a day you choose, change the time, or turn reminders off. You can also keep in touch with new people by default, and set the usual gap. Catch-ups stay on your phone, even in a shared household.
+
+### Milestones
+
+Milestones are the days in someone’s life worth remembering every year, such as when they graduated, got married or the day you met. Open someone in **People** and tap **Add a milestone**. Say who it’s about, finish the sentence and add the date. Leave the year blank if you’re not sure. With a year, reminders count the years.
+
+A milestone comes round every year by itself and shows on Home and in **Occasions**, with its own checklist and gifts. Turn on **Gentle reminders** for a hard day, such as remembering someone. There’s no celebrating, hurrying or gift ideas.
 
 ## Birthdays and occasions
 
 Add someone with **+ → Something else → Person** and set their birthday to see it coming up on Home. Tap a birthday on Home, or the birthday card on someone’s page, to open its plan.
 
-Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. People’s birthdays live in **People**. Tap **Filter** beside the gear to choose **Holidays**, **Anniversaries** or **Other**.
+Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. People’s birthdays live in **People**. Tap **Filter** beside the gear to choose **Holidays**, **Anniversaries**, **Milestones** or **Other**.
 
 Tap a birthday or occasion to open its page. **Tasks** and **Gifts** each fold away when you tap their heading. Gifts are grouped by who they’re for: tap one to mark it bought, or use the pencil and bin beside any gift or task to edit or delete it. On an occasion such as Christmas, everyone who has it ticked on their person page is listed, even before you’ve picked them a gift, with **Still to buy for** at the top naming who’s left. Tap **Add gift** beside someone to add one for them. Marking their gift bought, or ticking them off, also ticks off their “Arrange and buy a gift” task. Add **Notes** at the bottom for anything else to remember.
 
@@ -50,11 +56,17 @@ Once a birthday or occasion has been and gone, tap **History** at the top to see
 
 Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. The day after an occasion, a repeating one moves on to its next date by itself, with its checklist unticked and that year’s gifts, tasks and notes kept in **History**, even if some weren’t done. A one-off occasion leaves Home and shows as **Completed** in **Occasions**. Give it a new date to use it again.
 
+| On the day | A year in History |
+| :---: | :---: |
+| <img src="screenshots/home-today.png" width="238" alt="Home with a family dinner card lit up in coral, saying it’s happening right now"> | <img src="screenshots/history.png" width="238" alt="Christmas 2025 in History with notes, gifts and tasks that can still be changed"> |
+
 | People | Occasions | Family dinner plan |
 | :---: | :---: | :---: |
 | <img src="screenshots/people.png" width="220" alt="Fictional family and friends in People"> | <img src="screenshots/occasions.png" width="220" alt="Occasions with category filters and sample dates"> | <img src="screenshots/occasion-plan.png" width="220" alt="Family dinner with a planning checklist and a linked gift"> |
 
 ## Gifts
+
+<img src="screenshots/add.png" width="238" alt="The + sheet asking what you’re adding, with A gift and A task at the bottom">
 
 Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Gift ideas** from the bottom bar or **More** later to search ideas or update their status, and use **Filter** to see only gifts **Still to get** or **Bought**. Tap any gift to edit it, or to **Delete** it.
 
@@ -88,7 +100,7 @@ Tap the gear on the Shopping list for **Shopping settings**:
 
 Life Admin is for the things that come round again: car insurance, MOT, boiler service, passport and so on. Open it from **More**, or add one with **+ → Life Admin item**. Save the due date and how often it repeats. Provider, price, reference, link and notes are optional.
 
-Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. Each step has a time to start, such as **6 weeks before** for getting quotes or **On the day** for saving documents. Tap the time under a step to change it. Until a step's time comes, the item shows a green tick and **Nothing to do for now**, with the date the next step starts. After that it says **What to do now**. Tick steps off as you go and add your own. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
+Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. Each step has a time to start, such as **6 weeks before** for getting quotes or **On the day** for saving documents. Tap the time under a step to change it. Until a step’s time comes, the item shows a green tick and **Nothing to do for now**, with the date the next step starts. After that it says **What to do now**. Tick steps off as you go and add your own. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
 
 Anything due in the next two weeks shows as a **Heads up** on Home, with its next step.
 
@@ -100,7 +112,7 @@ Tap the gear for **Life Admin settings**: when to warn you, whether to show Life
 
 Open **More** to see every list as a card. Tap the gear to switch lists on or off, or tap the gear on a list’s row for that list’s own settings. Turning a list off hides it and keeps its entries.
 
-### Task List
+### Tasks
 
 Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), who it’s for, and when: **Today**, **Tomorrow**, **Weekend** or a date. Repeat, a reminder and notes are below. Tick it off when it’s done, or tap it to edit or delete it. A repeating task (daily, weekly on chosen days, monthly, yearly or every few days) adds the next one when you tick it off. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
 
@@ -112,15 +124,15 @@ Save items you’d like to receive, with an optional shop link and notes. Use **
 
 ### Recommendations
 
-Save a movie, show, game, book, podcast or other recommendation and who sent it. As you type who recommended it, people already in the app are offered, but you can type any name. The app records the date you added it. Tap **Filter** and choose a category to narrow the list, including finished items. When you tick one off, a task to thank whoever recommended it goes on your Task List, with a ready-made message in its notes. Untick it and the task goes away, unless you've already done it. Recommendations stay on your device.
+Save a movie, show, game, book, podcast or other recommendation and who sent it. As you type who recommended it, people already in the app are offered, but you can type any name. The app records the date you added it. Tap **Filter** and choose a category to narrow the list, including finished items. When you tick one off, a task to thank whoever recommended it goes on your Tasks, with a ready-made message in its notes. Untick it and the task goes away, unless you’ve already done it. Recommendations stay on your device.
 
-| Task List | Wish List | Recommendations |
+| Tasks | Wish List | Recommendations |
 | :---: | :---: | :---: |
 | <img src="screenshots/task-list.png" width="176" alt="Sample tasks with due dates and completed items"> | <img src="screenshots/wish-list.png" width="176" alt="Sample wishes with notes and a copy button"> | <img src="screenshots/recommendations.png" width="176" alt="Fictional movie and book recommendations with category filters"> |
 
 ## Notifications on Android
 
-Open **Settings → Notifications** and turn on **Phone reminders**. Allow notifications when Android asks. Choose a category or Life Admin type to adjust its lead times. The app schedules reminders for 9 am local time.
+Open **Settings → Notifications** and turn on **Phone reminders**. Allow notifications when Android asks. Choose a category or Life Admin type to adjust its lead times. Reminders come at 9 am. Catch-up nudges come at 10 am, unless you change the time in the **People** gear.
 
 Each reminder says what’s coming up and how close it is, such as “🎁 Sam’s birthday is in 2 weeks”, along with how many gifts are bought and what’s left on the plan. An occasion’s reminder also says who you still need to buy for. Tap a reminder to go straight to that birthday, occasion, Life Admin item, task or catch-up, rather than to Home. A task or catch-up opened this way is outlined so you can spot it in the list.
 
@@ -148,8 +160,8 @@ Tap **Theme** to choose how the app looks:
 
 - **Light** (paper), **Dark** (ink) or **Black**, which saves battery on OLED screens.
 - **Follow the phone** switches to light or dark when your phone does. At night it uses Dark, or Black if you picked Black.
-- **Colours** sets the accent for buttons, switches and highlights: Ink blue, Highlighter, Washi green, or **From your wallpaper**. Wallpaper colours use your phone's Material You colours on Android 12 and later. On older phones the last colour you picked is used instead.
-- **Match the app icon** uses your icon's colour as the accent.
+- **Colours** sets the accent for buttons, switches and highlights: Ink blue, Highlighter, Washi green, or **From your wallpaper**. Wallpaper colours use your phone’s Material You colours on Android 12 and later. On older phones the last colour you picked is used instead.
+- **Match the app icon** uses your icon’s colour as the accent.
 
 Birthdays stay pink and occasions stay coral in every theme, so you can still tell them apart.
 
@@ -157,7 +169,9 @@ Dates are British by default (24 Dec 2026). Turn on **American dates** under **D
 
 ## About
 
-**Settings → About** shows your app icon, the version you have installed, the data version and a short description of the app. In a household, it also shows [who’s on the right version](household-guide.md#keep-everyone-on-the-same-version). It also lists the open-source licences.
+**Settings → About** shows your app icon, the version you have installed, the data version and a short description of the app. In a household, it also shows [who’s on the right version](household-guide.md#keep-everyone-on-the-same-version). It has links to report a bug, suggest an idea or ask a question, and lists the open-source licences.
+
+<img src="screenshots/about.png" width="238" alt="About with the app version, the data version and a tick beside each household member who’s up to date">
 
 ## Updates
 
@@ -169,6 +183,8 @@ On Android, the app looks for a new version when you open it and offers to insta
 - **Include dev builds** is off to start with, so you only hear about normal builds. Turn it on to get test versions early. They may have rough edges.
 
 If you share a household, choose the same builds as its owner, so nobody gets [locked out](household-guide.md#keep-everyone-on-the-same-version). Checking for updates asks GitHub for the list of versions and sends nothing about you or your plans.
+
+<img src="screenshots/updates.png" width="238" alt="Updates with a new version ready to install and a switch for dev builds">
 
 ## Back up and restore
 
@@ -182,6 +198,6 @@ On a fresh install, choose **Get started → Restore data → Restore from a bac
 
 ## Test with sample records
 
-Dev builds have extra test tools. Release builds don't. In a personal test workspace on a dev build, open **Settings → Debug tools → Add dummy data**. The app adds fictional records to your current workspace. Use the same Debug screen to test notifications or clear a chosen section. Deleting a section removes the records in it, including any real records you entered.
+Dev builds have extra test tools. Normal builds don’t. In a personal test workspace on a dev build, open **Settings → Debug tools → Add dummy data**. The app adds fictional records to your current workspace. Use the same Debug screen to test notifications or clear a chosen section. Deleting a section removes the records in it, including any real records you entered.
 
-If an alert goes missing, check Android’s notification permission, the item’s date and whether the plan is already complete. For a missing shared record, check both phones are using the same private household and sync them in order.
+If an alert goes missing, check Android’s notification permission, the item’s date and whether everything on the plan is already done. For a missing shared record, check both phones are using the same private household and sync them in order.

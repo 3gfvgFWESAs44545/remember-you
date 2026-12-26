@@ -3,8 +3,9 @@
 ///
 /// A repeating occasion, such as Christmas, moves on to its next date with
 /// its checklist unticked. The year that's gone, ticked off or not, is kept
-/// for History with its notes, where it can still be changed. A one-off occasion is marked complete. Milestones move on
-/// too, by the rules in milestones.dart.
+/// for History with its notes, where it can still be changed. A one-off
+/// occasion is marked complete. Milestones move on too, by the rules in
+/// milestones.dart.
 library;
 
 import 'app_database.dart';

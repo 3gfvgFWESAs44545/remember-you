@@ -137,11 +137,11 @@ class _ListCard extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         child: Row(
           children: [
-            AreaTile(icon: icon, size: 42, colour: colour),
-            const SizedBox(width: 12),
+            AreaTile(icon: icon, size: 38, colour: colour),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

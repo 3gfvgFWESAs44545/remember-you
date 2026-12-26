@@ -361,7 +361,13 @@ class PageHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            Highlighted(title),
+            // Shrinks to fit, so a long title such as Recommendations never
+            // breaks in the middle on a narrow phone.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Highlighted(title),
+            ),
           ],
         ),
       ),
