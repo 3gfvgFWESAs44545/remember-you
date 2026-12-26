@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
@@ -99,7 +100,7 @@ void main() {
   );
 
   testWidgets(
-    'yearly rollover moves old gifts to history and counts new gifts',
+    'a yearly occasion moves on once it has passed, with its gifts in history',
     (tester) async {
       final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
@@ -107,7 +108,7 @@ void main() {
         await database.initialize();
         await database.saveRecord(RecordKind.occasions, {
           'title': 'Christmas',
-          'date': '2026-12-25',
+          'date': '2025-12-25',
           'recurrence': 'Yearly',
         });
         final plan = (await database.loadRecords(RecordKind.occasions)).single;
@@ -131,12 +132,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Christmas'));
       await tester.pumpAndSettle();
-      expect(find.text('1 thing left to do'), findsOneWidget);
       await tester.tap(find.byType(PopupMenuButton<String>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Mark occasion complete'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
+      expect(find.text('Edit occasion'), findsOneWidget);
+      expect(find.text('Mark occasion complete'), findsNothing);
+      await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();
       expect(find.text('1 thing left to do'), findsNothing);
       expect(find.text('Last year’s cookbook'), findsNothing);
@@ -422,7 +422,7 @@ void main() {
         await database.initialize();
         await database.saveRecord(RecordKind.occasions, {
           'title': 'Christmas',
-          'date': '2026-12-25',
+          'date': dateValue(OccasionPreset.christmas.nextDate(DateTime.now())),
           'recurrence': 'Yearly',
         });
         final occasion = (await database.loadRecords(

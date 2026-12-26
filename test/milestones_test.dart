@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/milestones.dart';
 import 'package:remember_you/data/occasion_plans.dart';
+import 'package:remember_you/data/occasion_rollover.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 import 'package:remember_you/features/people/people_gifts.dart';
 import 'package:remember_you/features/people/people_page.dart';
@@ -121,16 +122,16 @@ void main() {
       expect(moved['title'], 'Miles graduated uni');
     });
 
-    test('moveMilestonesOn saves the next anniversary', () async {
+    test('moveOccasionsOn saves the next anniversary', () async {
       final database = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(database.close);
       await database.initialize();
       await database.saveRecord(RecordKind.occasions, milo());
-      expect(await moveMilestonesOn(database, now: DateTime(2026, 7, 1)), 1);
+      expect(await moveOccasionsOn(database, now: DateTime(2026, 7, 1)), 1);
       final saved = (await database.loadRecords(RecordKind.occasions)).single;
       expect(saved.fields['date'], '2027-06-28');
       expect(saved.fields['title'], 'Milo graduated uni');
-      expect(await moveMilestonesOn(database, now: DateTime(2026, 7, 1)), 0);
+      expect(await moveOccasionsOn(database, now: DateTime(2026, 7, 1)), 0);
     });
   });
 
@@ -337,7 +338,6 @@ void main() {
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
     expect(find.text('Edit milestone'), findsOneWidget);
-    expect(find.text('Mark occasion complete'), findsNothing);
   });
 
   testWidgets('Occasions lists a milestone by its years', (tester) async {

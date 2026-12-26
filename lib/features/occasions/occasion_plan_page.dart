@@ -21,7 +21,6 @@ class OccasionPlanPage extends StatefulWidget {
     required this.database,
     required int occasionId,
     required this.onEdit,
-    required this.onComplete,
     required this.onDelete,
     required this.onAddGift,
     this.onAddGiftFor,
@@ -42,7 +41,6 @@ class OccasionPlanPage extends StatefulWidget {
   }) : recordId = personId,
        onAddGiftFor = null,
        onEdit = null,
-       onComplete = null,
        onDelete = null,
        isBirthday = true;
 
@@ -50,7 +48,6 @@ class OccasionPlanPage extends StatefulWidget {
   final int recordId;
   final bool isBirthday;
   final Future<void> Function(HouseholdRecord)? onEdit;
-  final Future<void> Function(HouseholdRecord)? onComplete;
   final Future<void> Function(HouseholdRecord)? onDelete;
   final Future<void> Function(HouseholdRecord)? onOpenPerson;
   final Future<void> Function(HouseholdRecord, DateTime?) onAddGift;
@@ -634,7 +631,6 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                 onSelected: (action) => _change(
                   () => switch (action) {
                     'edit' => widget.onEdit!(record),
-                    'complete' => widget.onComplete!(record),
                     _ => widget.onDelete!(record),
                   },
                 ),
@@ -643,12 +639,6 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                     value: 'edit',
                     child: Text(milestone ? 'Edit milestone' : 'Edit occasion'),
                   ),
-                  // A milestone moves on to next year by itself.
-                  if (record.fields['complete'] != 'yes' && !milestone)
-                    const PopupMenuItem(
-                      value: 'complete',
-                      child: Text('Mark occasion complete'),
-                    ),
                   PopupMenuItem(
                     value: 'delete',
                     child: Text(

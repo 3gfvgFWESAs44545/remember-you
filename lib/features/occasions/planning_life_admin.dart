@@ -2,26 +2,24 @@ part of 'planning_page.dart';
 
 /// Life Admin: renewal rows, the renewal details page, steps and history.
 extension _LifeAdminPlanning on _PlanningPageState {
+  /// Records a renewal, or ticks off a one-off reminder.
   Future<void> _complete(HouseholdRecord record) async {
     final fields = record.fields;
     final due = DateTime.parse(fields['date']!);
     final recurrence = fields['recurrence']!;
     final repeats = recurrence != 'One-off';
-    final isRenewal = widget.kind == RecordKind.renewals;
     final today = DateUtils.dateOnly(DateTime.now());
-    final nextAfter = isRenewal && due.isBefore(today) ? today : due;
+    final nextAfter = due.isBefore(today) ? today : due;
     var next = '';
     if (repeats && recurrence != 'Custom') {
       var nextDue = advanceDate(due, recurrence);
-      for (var periods = 2; isRenewal && !nextDue.isAfter(today); periods++) {
+      for (var periods = 2; !nextDue.isAfter(today); periods++) {
         nextDue = advanceDate(due, recurrence, periods: periods);
       }
       next = dateValue(nextDue);
     }
     final values = await _showEditor(
-      isRenewal
-          ? (repeats ? 'Record renewal' : 'Complete reminder')
-          : 'Complete occasion',
+      repeats ? 'Record renewal' : 'Complete reminder',
       [
         if (repeats)
           field(
@@ -31,39 +29,36 @@ extension _LifeAdminPlanning on _PlanningPageState {
             required: true,
             after: nextAfter,
           ),
-        if (isRenewal)
-          for (final (key, label) in _renewalTerms) field(key, label),
+        for (final (key, label) in _renewalTerms) field(key, label),
       ],
       {...fields, 'date': next},
     );
     if (values == null || !mounted) return;
-    final history = isRenewal ? _history(fields) : null;
-    if (history != null) {
-      final previous = _renewalSnapshot(fields);
-      final current = _renewalSnapshot(values);
-      final last = history.firstOrNull;
-      final priorPolicyRecorded =
-          last != null &&
-          (last['nextDue'] ?? last['due']) == fields['date'] &&
-          _renewalTerms.every(
-            (term) => (last[term.$1] ?? '') == (previous[term.$1] ?? ''),
-          );
-      if (!priorPolicyRecorded &&
-          previous.isNotEmpty &&
-          _renewalTerms.any((term) => previous[term.$1] != current[term.$1])) {
-        history.insert(0, {
-          'date': 'Previous policy',
-          'due': fields['date'],
-          ...previous,
-        });
-      }
+    final history = _history(fields);
+    final previous = _renewalSnapshot(fields);
+    final current = _renewalSnapshot(values);
+    final last = history.firstOrNull;
+    final priorPolicyRecorded =
+        last != null &&
+        (last['nextDue'] ?? last['due']) == fields['date'] &&
+        _renewalTerms.every(
+          (term) => (last[term.$1] ?? '') == (previous[term.$1] ?? ''),
+        );
+    if (!priorPolicyRecorded &&
+        previous.isNotEmpty &&
+        _renewalTerms.any((term) => previous[term.$1] != current[term.$1])) {
       history.insert(0, {
-        'date': dateValue(today),
+        'date': 'Previous policy',
         'due': fields['date'],
-        if (repeats) 'nextDue': values['date'],
-        ...current,
+        ...previous,
       });
     }
+    history.insert(0, {
+      'date': dateValue(today),
+      'due': fields['date'],
+      if (repeats) 'nextDue': values['date'],
+      ...current,
+    });
     await _change(
       () => widget.database.saveRecord(
         widget.kind,
@@ -71,23 +66,12 @@ extension _LifeAdminPlanning on _PlanningPageState {
           ...values,
           'date': repeats ? values['date']! : fields['date']!,
           'complete': repeats ? '' : 'yes',
-          if (widget.kind == RecordKind.occasions && repeats) ...{
-            'occasionOccurrence': (occasionOccurrence(fields) + 1).toString(),
-            // Keep this year's checklist for History.
-            'planHistory':
-                writePlanHistory(readPlanHistory(fields['planHistory']), (
-                  order: occasionOccurrence(fields),
-                  date: fields['date']!,
-                  tasks: readOccasionTasks(fields['tasks']),
-                )),
-          },
-          if (history != null) 'history': jsonEncode(history),
+          'history': jsonEncode(history),
           if (repeats)
             'tasks': writeOccasionTasks(
-              (isRenewal
-                      ? _steps[record.id] ?? readOccasionTasks(fields['tasks'])
-                      : readOccasionTasks(fields['tasks']))
-                  .map((task) => (title: task.title, done: false)),
+              (_steps[record.id] ?? readOccasionTasks(fields['tasks'])).map(
+                (task) => (title: task.title, done: false),
+              ),
             ),
         },
         id: record.id,

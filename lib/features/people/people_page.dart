@@ -16,6 +16,7 @@ import 'milestone_editor.dart';
 import '../lists/task_editor_page.dart';
 import 'birthday_settings_page.dart';
 import '../../data/occasion_plans.dart';
+import '../../data/occasion_rollover.dart';
 import '../occasions/planning_page.dart';
 import 'keep_in_touch_widgets.dart';
 import 'people_gifts.dart';
@@ -561,7 +562,7 @@ class _PersonPageState extends State<PersonPage> {
   _load() async {
     final id = '${widget.personId}';
     try {
-      await moveMilestonesOn(widget.database);
+      await moveOccasionsOn(widget.database);
     } catch (error, stack) {
       logError(error, stack);
     }

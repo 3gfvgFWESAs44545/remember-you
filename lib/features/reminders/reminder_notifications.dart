@@ -18,6 +18,7 @@ import 'reminder_rules.dart';
 import '../../log_error.dart';
 import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
+import '../../data/occasion_rollover.dart';
 
 export 'reminder_messages.dart' show ReminderLink;
 
@@ -368,7 +369,7 @@ class ReminderNotifications {
     for (final source in {settingsDatabase, database}) {
       final workspace = source.isHousehold ? workspaceId : 'personal';
       try {
-        await moveMilestonesOn(source, now: now);
+        await moveOccasionsOn(source, now: now);
       } catch (error, stack) {
         logError(error, stack);
       }

@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 
 import 'support/quick_add.dart';
@@ -23,7 +24,7 @@ void main() {
         final emma = (await database.loadRecords(RecordKind.people)).single;
         await database.saveRecord(RecordKind.occasions, {
           'title': 'Christmas',
-          'date': '2026-12-25',
+          'date': dateValue(OccasionPreset.christmas.nextDate(DateTime.now())),
           'recurrence': 'Yearly',
           'occasionOccurrence': '2',
           'planHistory': jsonEncode([
