@@ -487,7 +487,7 @@ class AppSettingsPage extends StatelessWidget {
             colour: AreaColour.ink,
             title: household ? 'Household' : 'Personal mode',
             subtitle: household
-                ? 'Members, versions, sync and access'
+                ? 'Invite people, versions and sync'
                 : 'Open or set up a shared household',
             onTap: openWorkspace,
           ),

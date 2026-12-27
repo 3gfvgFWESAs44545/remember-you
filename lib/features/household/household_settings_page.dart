@@ -5,7 +5,6 @@ import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/app_database.dart';
 import 'household_invite_page.dart';
-import 'household_members_page.dart';
 import 'household_versions.dart';
 
 typedef HouseholdSyncStatus = ({
@@ -74,22 +73,6 @@ class HouseholdSettingsPage extends StatelessWidget {
                       clipBehavior: Clip.antiAlias,
                       child: Column(
                         children: [
-                          ListTile(
-                            leading: const _HouseholdIcon(
-                              Icons.groups_outlined,
-                            ),
-                            title: const Text('Members'),
-                            subtitle: const Text('See who has access'),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: () => Navigator.of(context).push<void>(
-                              MaterialPageRoute(
-                                builder: (_) => HouseholdMembersPage(
-                                  repository: repository,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const Divider(height: 1, indent: 68, endIndent: 14),
                           ListTile(
                             leading: const _HouseholdIcon(
                               Icons.person_add_alt_1_outlined,
