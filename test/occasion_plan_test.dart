@@ -53,7 +53,10 @@ void main() {
       await tester.tap(find.text('People'));
       await tester.pumpAndSettle();
       expect(find.text('Avery'), findsOneWidget);
-      expect(find.textContaining('Turns 32'), findsOneWidget);
+      expect(
+        find.textContaining('Turns ${birthday.year - 1994}'),
+        findsOneWidget,
+      );
       expect(find.text('James'), findsOneWidget);
       expect(find.text('Leo turns 30'), findsNothing);
       // Tapping someone opens their page, and their birthday card opens
