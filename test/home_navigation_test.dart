@@ -276,7 +276,17 @@ void main() {
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Sync & backup'), findsOneWidget);
+    expect(find.text('Backup'), findsOneWidget);
+    expect(find.text('Personal mode'), findsOneWidget);
+    for (final page in ['Help & feedback', 'Get involved']) {
+      await tester.scrollUntilVisible(find.text(page), 200);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(page));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, page), findsOneWidget);
+      await tester.tap(find.byTooltip('Back').last);
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('More'));

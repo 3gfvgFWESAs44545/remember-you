@@ -9,9 +9,9 @@ import 'package:remember_you/app/design.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/record_fields.dart';
 import 'package:remember_you/features/household/household_locked_page.dart';
+import 'package:remember_you/features/household/household_settings_page.dart';
 import 'package:remember_you/features/household/household_workspace.dart';
 import 'package:remember_you/features/home/home_page.dart';
-import 'package:remember_you/features/settings/about_page.dart';
 import 'package:remember_you/sync/household_sync.dart';
 import 'package:remember_you/sync/household_token_store.dart';
 
@@ -447,50 +447,75 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('About ticks the members who are on the right version', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(420, 1600);
-    addTearDown(tester.view.reset);
-    final phone = (await tester.runAsync(_phone))!;
-    addTearDown(phone.close);
-    await tester.runAsync(() async {
-      await phone.writeSetting(householdLoginKey, 'Robin');
-      await phone.writeSetting(
-        householdVersionsKey,
-        jsonEncode({
-          'owner': 'Robin',
-          'names': ['Jordan', 'Robin', 'Sam', 'Charlie'],
-          'members': {
-            'Robin': {'data': householdDataVersion, 'app': '1.0.3'},
-            'Sam': {'data': householdDataVersion, 'app': '1.0.3'},
-            'Jordan': {'data': older, 'app': '1.0.2'},
-          },
-        }),
-      );
-    });
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: rememberYouTheme(),
-        home: AboutRememberYouPage(
-          version: Future.value('1.0.3'),
-          household: phone,
+  testWidgets(
+    'Household settings tick the members who are on the right version',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(420, 1600);
+      addTearDown(tester.view.reset);
+      final phone = (await tester.runAsync(_phone))!;
+      addTearDown(phone.close);
+      await tester.runAsync(() async {
+        await phone.writeSetting(householdLoginKey, 'Robin');
+        await phone.writeSetting(
+          householdVersionsKey,
+          jsonEncode({
+            'owner': 'Robin',
+            'names': ['Jordan', 'Robin', 'Sam', 'Charlie'],
+            'members': {
+              'Robin': {'data': householdDataVersion, 'app': '1.0.3'},
+              'Sam': {'data': householdDataVersion, 'app': '1.0.3'},
+              'Jordan': {'data': older, 'app': '1.0.2'},
+            },
+          }),
+        );
+      });
+      final status = ValueNotifier<HouseholdSyncStatus>((
+        lastSynced: null,
+        automatic: true,
+        syncing: false,
+        failed: false,
+        tokenSaved: true,
+        problem: null,
+      ));
+      addTearDown(status.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: rememberYouTheme(),
+          home: HomePage(
+            database: phone,
+            householdRepository: _repository,
+            syncStatus: status,
+            onSync: () async {},
+            onStopAutomaticSync: () {},
+          ),
         ),
-      ),
-    );
-    await _settle(tester);
-    expect(find.text('Data version $householdDataVersion'), findsOneWidget);
-    expect(find.text('Robin · owner · you'), findsOneWidget);
-    Finder mark(String name, String label) => find.descendant(
-      of: find.widgetWithText(ListTile, name),
-      matching: find.byWidgetPredicate(
-        (it) => it is Icon && it.semanticLabel == label,
-      ),
-    );
-    expect(mark('Robin · owner · you', 'On the right version'), findsOneWidget);
-    expect(mark('Sam', 'On the right version'), findsOneWidget);
-    expect(mark('Jordan', 'Needs to update'), findsOneWidget);
-    expect(mark('Charlie', 'Not checked yet'), findsOneWidget);
-  });
+      );
+      await _settle(tester);
+      await tester.tap(find.byTooltip('Settings'));
+      await _settle(tester);
+      // A household syncs from its own settings, so there's no backup.
+      expect(find.text('Backup'), findsNothing);
+      await tester.tap(find.widgetWithText(ListTile, 'Household'));
+      await _settle(tester);
+      expect(
+        find.textContaining('is on data version $householdDataVersion.'),
+        findsOneWidget,
+      );
+      expect(find.text('Robin · owner · you'), findsOneWidget);
+      Finder mark(String name, String label) => find.descendant(
+        of: find.widgetWithText(ListTile, name),
+        matching: find.byWidgetPredicate(
+          (it) => it is Icon && it.semanticLabel == label,
+        ),
+      );
+      expect(
+        mark('Robin · owner · you', 'On the right version'),
+        findsOneWidget,
+      );
+      expect(mark('Sam', 'On the right version'), findsOneWidget);
+      expect(mark('Jordan', 'Needs to update'), findsOneWidget);
+      expect(mark('Charlie', 'Not checked yet'), findsOneWidget);
+    },
+  );
 }

@@ -394,7 +394,7 @@ extension _HomeNavigation on _HomePageState {
     MaterialPageRoute(
       builder: (_) => AppSettingsPage(
         household: _household,
-        openSync: _showSyncSettings,
+        openBackup: _household ? null : _showBackupSettings,
         openWorkspace: _showWorkspaceSettings,
         openNotifications: _notificationSettings,
         editDock: _editDock,
@@ -425,25 +425,20 @@ extension _HomeNavigation on _HomePageState {
                 UpdatesPage(settings: _notifications.settingsDatabase),
               )
             : null,
-        openAbout: () => _pushSettings(
-          AboutRememberYouPage(household: _household ? widget.database : null),
-        ),
+        openHelp: () => _pushSettings(const HelpPage()),
+        openInvolved: () => _pushSettings(const GetInvolvedPage()),
+        openAbout: () => _pushSettings(const AboutRememberYouPage()),
         openDebug: _household || !debugToolsEnabled ? null : _showDebug,
       ),
     ),
   );
 
-  void _showSyncSettings() => _sectionNavigator.currentState!.push<void>(
+  void _showBackupSettings() => _sectionNavigator.currentState!.push<void>(
     MaterialPageRoute(
-      builder: (_) => SyncSettingsPage(
+      builder: (_) => BackupSettingsPage(
         database: widget.database,
         backupNow: () => _showBackups(startBackup: true),
         openBackups: _showBackups,
-        repository: widget.householdRepository,
-        syncStatus: widget.syncStatus,
-        onSync: _household ? _syncHousehold : null,
-        stopAutomaticSync: widget.onStopAutomaticSync,
-        forgetToken: widget.onForgetToken,
       ),
     ),
   );
@@ -458,6 +453,7 @@ extension _HomeNavigation on _HomePageState {
             onSync: _syncHousehold,
             onStopAutomaticSync: widget.onStopAutomaticSync!,
             onForgetToken: widget.onForgetToken,
+            household: widget.database,
             onPersonalLists: _personalListsLeft
                 ? () => unawaited(_openPersonalLists())
                 : null,

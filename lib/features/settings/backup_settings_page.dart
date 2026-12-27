@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
@@ -7,7 +6,6 @@ import '../../data/app_database.dart';
 import '../backup/backup_platform.dart'
     if (dart.library.js_interop) '../backup/backup_web.dart';
 import '../backup/backup_status.dart';
-import '../household/household_settings_page.dart';
 
 typedef _BackupStatus = ({
   DateTime? savedAt,
@@ -16,40 +14,32 @@ typedef _BackupStatus = ({
   bool scheduledFailed,
 });
 
-class SyncSettingsPage extends StatefulWidget {
-  const SyncSettingsPage({
+/// Settings → Backup, in personal mode. A household syncs instead, from its own
+/// settings.
+class BackupSettingsPage extends StatefulWidget {
+  const BackupSettingsPage({
     super.key,
     required this.database,
     required this.backupNow,
     required this.openBackups,
-    this.repository,
-    this.syncStatus,
-    this.onSync,
-    this.stopAutomaticSync,
-    this.forgetToken,
   });
 
   final AppDatabase database;
   final Future<void> Function() backupNow;
   final Future<void> Function() openBackups;
-  final String? repository;
-  final ValueListenable<HouseholdSyncStatus>? syncStatus;
-  final VoidCallback? onSync;
-  final VoidCallback? stopAutomaticSync;
-  final VoidCallback? forgetToken;
 
   @override
-  State<SyncSettingsPage> createState() => _SyncSettingsPageState();
+  State<BackupSettingsPage> createState() => _BackupSettingsPageState();
 }
 
-class _SyncSettingsPageState extends State<SyncSettingsPage>
+class _BackupSettingsPageState extends State<BackupSettingsPage>
     with WidgetsBindingObserver {
   late var _backupStatus = _loadBackupStatus();
 
   @override
   void initState() {
     super.initState();
-    if (widget.syncStatus == null) WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
@@ -102,52 +92,6 @@ class _SyncSettingsPageState extends State<SyncSettingsPage>
     final date = MaterialLocalizations.of(context);
     final local = time.toLocal();
     return '${date.formatMediumDate(local)} at ${date.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
-  }
-
-  Widget _householdCard(HouseholdSyncStatus status) {
-    final last = status.lastSynced;
-    return _StatusCard(
-      title: 'GitHub sync',
-      detail: widget.repository,
-      status: status.syncing
-          ? 'Sync in progress'
-          : status.failed
-          ? 'Last sync failed'
-          : last == null
-          ? 'Waiting for first sync'
-          : 'Last sync successful',
-      icon: status.syncing
-          ? Icons.sync_rounded
-          : status.failed
-          ? Icons.error_outline
-          : last == null
-          ? Icons.schedule_outlined
-          : Icons.check_circle_rounded,
-      good: last != null && !status.syncing && !status.failed,
-      warning: status.failed,
-      note: [
-        if (last != null) 'Last successful sync ${_when(last)}',
-        status.automatic ? 'Automatic sync is on' : 'Automatic sync is off',
-        if (status.tokenSaved) 'GitHub token saved on this phone',
-      ].join('\n'),
-      actions: [
-        FilledButton.icon(
-          onPressed: status.syncing ? null : widget.onSync,
-          icon: const Icon(Icons.sync_rounded),
-          label: const Text('Sync now'),
-        ),
-        if (status.automatic)
-          TextButton(
-            onPressed: status.syncing ? null : widget.stopAutomaticSync,
-            child: const Text('Turn off automatic sync'),
-          ),
-        if (status.tokenSaved)
-          TextButton(
-            onPressed: status.syncing ? null : widget.forgetToken,
-            child: const Text('Forget saved token'),
-          ),
-      ],
-    );
   }
 
   Widget _personalCard(_BackupStatus status) {
@@ -209,9 +153,8 @@ class _SyncSettingsPageState extends State<SyncSettingsPage>
 
   @override
   Widget build(BuildContext context) {
-    final sync = widget.syncStatus;
     return Scaffold(
-      appBar: AppBar(title: const Text('Sync & backup')),
+      appBar: AppBar(title: const Text('Backup')),
       body: LandscapeBackdrop(
         child: Center(
           child: ConstrainedBox(
@@ -219,12 +162,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage>
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 105),
               children: [
-                if (sync != null)
-                  ValueListenableBuilder(
-                    valueListenable: sync,
-                    builder: (_, value, _) => _householdCard(value),
-                  )
-                else if (!backupAvailable)
+                if (!backupAvailable)
                   const _StatusCard(
                     title: 'Personal backups',
                     status: 'Unavailable here',
@@ -279,7 +217,6 @@ class _StatusCard extends StatelessWidget {
     required this.title,
     required this.status,
     required this.icon,
-    this.detail,
     this.note = '',
     this.good = false,
     this.warning = false,
@@ -289,7 +226,6 @@ class _StatusCard extends StatelessWidget {
   final String title;
   final String status;
   final IconData icon;
-  final String? detail;
   final String note;
   final bool good;
   final bool warning;
@@ -315,10 +251,6 @@ class _StatusCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: pageHeading.copyWith(fontSize: 25)),
-            if (detail case final value?) ...[
-              const SizedBox(height: 5),
-              Text(value),
-            ],
             const SizedBox(height: 14),
             DecoratedBox(
               decoration: BoxDecoration(

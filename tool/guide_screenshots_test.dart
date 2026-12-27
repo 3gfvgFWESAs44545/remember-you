@@ -28,6 +28,7 @@ import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/household/household_locked_page.dart';
 import 'package:remember_you/features/household/household_settings_page.dart';
 import 'package:remember_you/features/settings/about_page.dart';
+import 'package:remember_you/features/settings/help_pages.dart';
 import 'package:remember_you/features/updates/app_updates.dart';
 import 'package:remember_you/features/updates/updates_page.dart';
 
@@ -437,12 +438,16 @@ void main() {
     });
     await openPage(
       tester,
-      AboutRememberYouPage(
-        version: Future.value(_version),
+      HouseholdSettingsPage(
+        repository: 'robin-sample/remember-you-household',
+        status: ValueNotifier(_synced),
+        onSync: () {},
+        onStopAutomaticSync: () {},
+        onForgetToken: () {},
         household: database,
       ),
     );
-    await shoot(tester, 'about');
+    await shoot(tester, 'household-settings');
     await tester.pumpWidget(
       _app(
         HouseholdLockedPage(
@@ -465,8 +470,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await shoot(tester, 'settings');
     await tap(tester, find.text('Notifications'));
     await shoot(tester, 'notifications');
+    await openPage(
+      tester,
+      AboutRememberYouPage(version: Future.value(_version)),
+    );
+    await shoot(tester, 'about');
+    await openPage(tester, HelpPage(version: Future.value(_version)));
+    await shoot(tester, 'help');
 
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     try {

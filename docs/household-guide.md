@@ -24,7 +24,7 @@ The app then goes one step per screen. Do each one, then tap the button at the b
 
 From then on the household syncs when you open it and keeps syncing while it’s open. A cloud next to the gear on Home shows how it’s going: a tick when it’s up to date, and a crossed-out cloud if something went wrong. Tap it to sync straight away and see the details of any problem.
 
-To stop the phone remembering the token, open **Household settings** and tap **Forget** next to **GitHub token saved**, or use **Forget saved token** in **Sync & backup**. If GitHub stops accepting a saved token, for example when it expires, the app forgets it and asks for a new one.
+To stop the phone remembering the token, go to **Settings → Household** and tap **Forget** next to **GitHub token saved**. If GitHub stops accepting a saved token, for example when it expires, the app forgets it and asks for a new one.
 
 ## 2. Invite your partner
 
@@ -61,7 +61,7 @@ Open **More**, tap the gear and turn on **Tasks** or **Wish List** on each phone
 
 ## Sync day to day
 
-Tap **Settings → Sync & backup → Sync now** for an immediate update. With a saved token, the household syncs when you open it and every minute while it’s open and the app is in the foreground. Without one, the token prompt offers **Keep syncing while this household is open** for that session. Leaving the workspace ends that session. You can still make changes while offline and sync them when you reconnect.
+Tap **Settings → Household → Sync now** for an immediate update. With a saved token, the household syncs when you open it and every minute while it’s open and the app is in the foreground. Without one, the token prompt offers **Keep syncing while this household is open** for that session. Leaving the workspace ends that session. You can still make changes while offline and sync them when you reconnect.
 
 **Leave household** switches workspaces. You can reopen the same household on that device and access its offline records. On a new phone, use **Restore from GitHub** or join the same household again for synced data. Private records remain on the device where you added them.
 
@@ -76,11 +76,11 @@ Anything already on a locked phone stays there and syncs once everyone matches. 
 
 | A member who’s behind | Who’s up to date |
 | :---: | :---: |
-| <img src="screenshots/household-locked.png" width="238" alt="Time to update, with a button to get the update"> | <img src="screenshots/about.png" width="238" alt="About with a tick beside each member on the right version"> |
+| <img src="screenshots/household-locked.png" width="238" alt="Time to update, with a button to get the update"> | <img src="screenshots/household-settings.png" width="238" alt="Household settings with a tick beside each member on the right version"> |
 
 The owner is whoever started the household. If the app doesn’t recognise you, for example because you rejoined under another name, tap **I started this household**.
 
-**Settings → About** shows your data version, with a tick next to each member whose app is on the right one. It updates when the household syncs. Someone who hasn’t opened the household since this was added shows a clock.
+**Settings → Household** shows the household’s data version under **Who’s up to date**, with a tick next to each member whose app is on the right one. It updates when the household syncs. Someone who hasn’t opened the household since this was added shows a clock.
 
 ## Lists from before the household
 

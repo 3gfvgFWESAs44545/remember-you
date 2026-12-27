@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/palette.dart';
+import '../../data/app_database.dart';
 import 'household_invite_page.dart';
 import 'household_members_page.dart';
+import 'household_versions.dart';
 
 typedef HouseholdSyncStatus = ({
   DateTime? lastSynced,
@@ -28,6 +30,7 @@ class HouseholdSettingsPage extends StatelessWidget {
     required this.onStopAutomaticSync,
     this.onForgetToken,
     this.onPersonalLists,
+    this.household,
   });
 
   final String repository;
@@ -38,6 +41,9 @@ class HouseholdSettingsPage extends StatelessWidget {
 
   /// Opens the personal lists still on this phone, when there are any.
   final VoidCallback? onPersonalLists;
+
+  /// The open household, for its members' versions.
+  final AppDatabase? household;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -62,7 +68,7 @@ class HouseholdSettingsPage extends StatelessWidget {
                   ),
                   children: [
                     SectionBanner(title: 'Our Household', subtitle: repository),
-                    const SizedBox(height: 12),
+                    const SettingsLabel('People'),
                     Card(
                       margin: EdgeInsets.zero,
                       clipBehavior: Clip.antiAlias,
@@ -100,7 +106,19 @@ class HouseholdSettingsPage extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const Divider(height: 1, indent: 68, endIndent: 14),
+                        ],
+                      ),
+                    ),
+                    if (household case final household?) ...[
+                      const SettingsLabel('Who’s up to date'),
+                      HouseholdVersions(household: household),
+                    ],
+                    const SettingsLabel('Sync'),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
                           ListTile(
                             leading: const _HouseholdIcon(Icons.lock_outline),
                             title: const Text('Household space'),
@@ -115,11 +133,14 @@ class HouseholdSettingsPage extends StatelessWidget {
                             leading: const _HouseholdIcon(Icons.sync_rounded),
                             title: Text(sync.syncing ? 'Syncing…' : 'Sync now'),
                             subtitle: Text(
-                              sync.failed
-                                  ? 'Last sync failed. Your offline records are available.'
-                                  : lastSynced == null
-                                  ? 'No successful sync recorded'
-                                  : 'Last synced ${localizations.formatShortDate(lastSynced)} at ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(lastSynced))}',
+                              [
+                                if (sync.failed)
+                                  'Last sync failed. Your offline records are available.',
+                                if (lastSynced != null)
+                                  'Last synced ${localizations.formatShortDate(lastSynced)} at ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(lastSynced))}'
+                                else if (!sync.failed)
+                                  'No successful sync recorded',
+                              ].join('\n'),
                             ),
                             trailing: sync.syncing
                                 ? const SizedBox.square(
@@ -189,8 +210,10 @@ class HouseholdSettingsPage extends StatelessWidget {
                     const SizedBox(height: 18),
                     ListTile(
                       leading: Icon(Icons.lock_outline_rounded, color: accent),
-                      title: Text('Private surprises stay on this device.'),
-                      titleTextStyle: TextStyle(color: accent, fontSize: 14),
+                      title: Text(
+                        'Private surprises stay on this device.',
+                        style: TextStyle(color: accent, fontSize: 14),
+                      ),
                     ),
                     Align(
                       alignment: Alignment.centerLeft,
