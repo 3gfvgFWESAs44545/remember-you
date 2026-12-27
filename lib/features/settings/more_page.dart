@@ -406,7 +406,7 @@ class AppSettingsPage extends StatelessWidget {
   const AppSettingsPage({
     super.key,
     required this.household,
-    required this.openSync,
+    this.openBackup,
     required this.openWorkspace,
     required this.openNotifications,
     required this.editDock,
@@ -415,12 +415,16 @@ class AppSettingsPage extends StatelessWidget {
     this.openListsSettings,
     this.openLook,
     this.openUpdates,
+    this.openHelp,
+    this.openInvolved,
     this.openAbout,
     this.openDebug,
   });
 
   final bool household;
-  final VoidCallback openSync;
+
+  /// Only set in personal mode. A household syncs from its own settings.
+  final VoidCallback? openBackup;
   final VoidCallback openWorkspace;
   final VoidCallback openNotifications;
   final VoidCallback editDock;
@@ -431,6 +435,8 @@ class AppSettingsPage extends StatelessWidget {
 
   /// Only set where the app can install its own updates.
   final VoidCallback? openUpdates;
+  final VoidCallback? openHelp;
+  final VoidCallback? openInvolved;
   final VoidCallback? openAbout;
 
   /// Only set in builds made with debug tools, never in a release.
@@ -473,6 +479,20 @@ class AppSettingsPage extends StatelessWidget {
           ],
         ),
       ],
+      const SettingsLabel('Household'),
+      SettingsGroup(
+        children: [
+          _SettingsRow(
+            icon: household ? Icons.home_outlined : Icons.person_outline,
+            colour: AreaColour.ink,
+            title: household ? 'Household' : 'Personal mode',
+            subtitle: household
+                ? 'Invite people, versions and sync'
+                : 'Open or set up a shared household',
+            onTap: openWorkspace,
+          ),
+        ],
+      ),
       const SettingsLabel('App'),
       SettingsGroup(
         children: [
@@ -498,49 +518,57 @@ class AppSettingsPage extends StatelessWidget {
               subtitle: 'Theme, icon, dates',
               onTap: open,
             ),
+          if (openBackup case final open?)
+            _SettingsRow(
+              icon: Icons.cloud_outlined,
+              colour: AreaColour.ink,
+              title: 'Backup',
+              subtitle: 'Back up, schedule and restore',
+              onTap: open,
+            ),
+          if (openUpdates case final open?)
+            _SettingsRow(
+              icon: Icons.system_update_rounded,
+              colour: AreaColour.ink,
+              title: 'Updates',
+              subtitle: 'New versions, and dev builds if you like',
+              onTap: open,
+            ),
         ],
       ),
-      const SettingsLabel('Your data'),
-      SettingsGroup(
-        children: [
-          _SettingsRow(
-            icon: Icons.cloud_outlined,
-            colour: AreaColour.ink,
-            title: 'Sync & backup',
-            subtitle: household
-                ? 'GitHub status and manual sync'
-                : 'Backup status, schedules and restore',
-            onTap: openSync,
-          ),
-          _SettingsRow(
-            icon: household ? Icons.home_outlined : Icons.person_outline,
-            colour: AreaColour.ink,
-            title: household ? 'Household' : 'Personal mode',
-            subtitle: household
-                ? 'Members, invitations and access'
-                : 'Open or set up a shared household',
-            onTap: openWorkspace,
-          ),
-        ],
-      ),
-      if (openUpdates != null || openAbout != null || openDebug != null) ...[
-        const SettingsLabel('Help'),
+      if (openHelp != null || openInvolved != null) ...[
+        const SettingsLabel('Help & get involved'),
         SettingsGroup(
           children: [
-            if (openUpdates case final open?)
+            if (openHelp case final open?)
               _SettingsRow(
-                icon: Icons.system_update_rounded,
-                colour: AreaColour.ink,
-                title: 'Updates',
-                subtitle: 'New versions, and dev builds if you like',
+                icon: Icons.help_outline_rounded,
+                colour: AreaColour.lists,
+                title: 'Help & feedback',
+                subtitle: 'User guide, questions, bugs and ideas',
                 onTap: open,
               ),
+            if (openInvolved case final open?)
+              _SettingsRow(
+                icon: Icons.forum_outlined,
+                colour: AreaColour.birthdays,
+                title: 'Get involved',
+                subtitle: 'Join the conversation, see what’s next',
+                onTap: open,
+              ),
+          ],
+        ),
+      ],
+      if (openAbout != null || openDebug != null) ...[
+        const SizedBox(height: 22),
+        SettingsGroup(
+          children: [
             if (openAbout case final open?)
               _SettingsRow(
                 icon: Icons.info_outline_rounded,
                 colour: AreaColour.ink,
                 title: 'About',
-                subtitle: 'Version, feedback and how to get involved',
+                subtitle: 'Version and licences',
                 onTap: open,
               ),
             if (openDebug case final open?)

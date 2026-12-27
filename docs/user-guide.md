@@ -12,7 +12,9 @@
 | **People** | Everyone you buy for and celebrate, with their birthdays, gift ideas and tasks. |
 | **More** | Shopping, Tasks, Life Admin, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Everything else**. |
 
-Every area has its own gear in the top right for its settings, with **Filter** beside it where a list can be narrowed down. **Settings** on Home gathers them in one place, along with notifications, the bottom bar, the app’s look, sync and backup.
+Every area has its own gear in the top right for its settings, with **Filter** beside it where a list can be narrowed down. **Settings** on Home gathers them in one place, along with your household, notifications, the bottom bar, the app’s look, backup, updates and help.
+
+<img src="screenshots/settings.png" width="238" alt="Settings with each part of the notebook, household, app and help sections">
 
 To rearrange the bottom bar, open **Settings → Bottom bar**. Drag tabs into the first five rows to pin them, then tap **Save**.
 
@@ -169,9 +171,15 @@ Dates are British by default (24 Dec 2026). Turn on **American dates** under **D
 
 ## About
 
-**Settings → About** shows your app icon, the version you have installed, the data version and a short description of the app. In a household, it also shows [who’s on the right version](household-guide.md#keep-everyone-on-the-same-version). It has links to report a bug, suggest an idea or ask a question, and lists the open-source licences.
+**Settings → About** shows your app icon, the version you have installed, a short description of the app and the open-source licences.
 
-<img src="screenshots/about.png" width="238" alt="About with the app version, the data version and a tick beside each household member who’s up to date">
+<img src="screenshots/about.png" width="238" alt="About with the app icon, the version and what the app is for">
+
+## Help and get involved
+
+**Settings → Help & feedback** opens this guide, and has links to ask a question, report a bug or suggest an idea. **Settings → Get involved** takes you to the conversation, the roadmap and the project on GitHub.
+
+<img src="screenshots/help.png" width="238" alt="Help and feedback with the user guide, questions, bugs and ideas">
 
 ## Updates
 
@@ -188,11 +196,11 @@ If you share a household, choose the same builds as its owner, so nobody gets [l
 
 ## Back up and restore
 
-In personal mode, open **Settings → Sync & backup → Back up now**. Choose a password and save the encrypted .rybackup file somewhere you can reach from a new phone. Keep the password so you can restore it. In a browser, check Downloads if the app starts a download.
+In personal mode, open **Settings → Backup → Back up now**. Choose a password and save the encrypted .rybackup file somewhere you can reach from a new phone. Keep the password so you can restore it. In a browser, check Downloads if the app starts a download.
 
-On Android, open **Sync & backup → Backup and restore → Scheduled backups**. Choose **Every day**, **Every 3 days** or **Weekly**, then pick a writable folder. You can use OneDrive or Google Drive when Android’s file picker exposes a writable location. Android schedules the work, so check **Last saved** and confirm the file appears in that folder.
+On Android, open **Settings → Backup → Backup and restore → Scheduled backups**. Choose **Every day**, **Every 3 days** or **Weekly**, then pick a writable folder. You can use OneDrive or Google Drive when Android’s file picker exposes a writable location. Android schedules the work, so check **Last saved** and confirm the file appears in that folder.
 
-On a fresh install, choose **Get started → Restore data → Restore from a backup**. In an empty personal workspace, choose **Settings → Sync & backup → Backup and restore → Restore from a backup**. Select the file and enter its password. Use **Restore from GitHub** for the shared records in a household. Private local records stay on the original device. [Moving a household to a new phone](household-guide.md#sync-day-to-day).
+On a fresh install, choose **Get started → Restore data → Restore from a backup**. In an empty personal workspace, choose **Settings → Backup → Backup and restore → Restore from a backup**. Select the file and enter its password. Use **Restore from GitHub** for the shared records in a household. Private local records stay on the original device. [Moving a household to a new phone](household-guide.md#sync-day-to-day).
 
 <img src="screenshots/backup-android.png" width="238" alt="Android backup and restore screen with daily backups scheduled">
 

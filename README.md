@@ -77,7 +77,7 @@ When you first open the app, tap **Get started**. It asks whether you’re joini
 3. **Life Admin.** Tap things like car insurance or a passport to add the date. You’ll be reminded a month before.
 4. **Lists.** Shopping is on already. Switch others on whenever you like.
 
-Everything stays on your phone, with no account. Back it up to a password-protected file from **Settings → Sync & backup**. The [Quick start](docs/quick-start.md) walks through your first plan.
+Everything stays on your phone, with no account. Back it up to a password-protected file from **Settings → Backup**. The [Quick start](docs/quick-start.md) walks through your first plan.
 
 **With my household.** Share occasions, gifts and the shopping list with a partner or family. Each phone keeps its own copy, so it works offline too.
 

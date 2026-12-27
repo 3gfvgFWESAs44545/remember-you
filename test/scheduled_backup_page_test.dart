@@ -192,11 +192,12 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     for (final label in [
-      'Sync & backup',
+      'Backup',
       'Backup and restore',
       'Restore from a backup',
     ]) {
       await tester.ensureVisible(find.text(label).last);
+      await tester.pump();
       await tester.tap(find.text(label).last);
       for (var i = 0; i < 5; i++) {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
