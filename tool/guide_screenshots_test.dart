@@ -32,7 +32,7 @@ import 'package:remember_you/features/settings/help_pages.dart';
 import 'package:remember_you/features/updates/app_updates.dart';
 import 'package:remember_you/features/updates/updates_page.dart';
 
-const _version = '1.0.3';
+const _version = '1.0.4';
 const _emoji = 'Noto Color Emoji';
 const _symbols = 'Symbols';
 const HouseholdSyncStatus _synced = (
@@ -89,17 +89,17 @@ class _Updater extends AppUpdater {
           (_) async => http.Response(
             jsonEncode([
               {
-                'tag_name': 'v1.0.4',
+                'tag_name': 'v1.0.5',
                 'draft': false,
                 'prerelease': false,
                 'assets': [
                   {
-                    'name': 'remember-you-1.0.4.apk',
+                    'name': 'remember-you-1.0.5.apk',
                     'state': 'uploaded',
                     'size': 1000,
                     'digest': 'sha256:sample',
                     'browser_download_url':
-                        '$projectPage/releases/download/v1.0.4/remember-you-1.0.4.apk',
+                        '$projectPage/releases/download/v1.0.5/remember-you-1.0.5.apk',
                   },
                 ],
               },
