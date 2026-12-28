@@ -1162,9 +1162,11 @@ class _PersonPageState extends State<PersonPage> {
                           ),
                         ),
                       ),
-                      if (about.isNotEmpty)
+                      // Yours are below, and how the others know you is
+                      // theirs to say.
+                      if (!_me && about.isNotEmpty)
                         Text(about, style: TextStyle(color: muted)),
-                      if ((fields['interests'] ?? '').trim().isNotEmpty)
+                      if (!_me && (fields['interests'] ?? '').trim().isNotEmpty)
                         Text(
                           'Interests: ${fields['interests']!.trim()}',
                           style: TextStyle(color: muted),

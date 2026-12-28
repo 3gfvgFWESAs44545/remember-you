@@ -27,6 +27,7 @@ import 'package:remember_you/features/backup/backup_platform.dart';
 import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/household/household_locked_page.dart';
 import 'package:remember_you/features/household/household_settings_page.dart';
+import 'package:remember_you/features/people/people_page.dart';
 import 'package:remember_you/features/settings/about_page.dart';
 import 'package:remember_you/features/settings/help_pages.dart';
 import 'package:remember_you/features/updates/app_updates.dart';
@@ -461,6 +462,90 @@ void main() {
       ),
     );
     await shoot(tester, 'household-locked');
+  });
+
+  testWidgets('household members', (tester) async {
+    usePhone(tester);
+    final robin = await open(tester, household: true, sample: false);
+    final alex = await open(tester, household: true, sample: false);
+    final today = DateTime.now();
+    String soon(int days, int year) {
+      final date = DateTime(today.year, today.month, today.day + days);
+      return dateValue(DateTime(year, date.month, date.day));
+    }
+
+    Future<void> sync() async {
+      await alex.applySharedHousehold(await robin.loadSharedHousehold());
+      await robin.applySharedHousehold(await alex.loadSharedHousehold());
+    }
+
+    late int me;
+    late int partner;
+    await tester.runAsync(() async {
+      await robin.writeSetting(householdLoginKey, 'Robin');
+      await alex.writeSetting(householdLoginKey, 'Alex');
+      await robin.saveMyself({
+        'title': 'Robin',
+        'date': soon(40, 1990),
+        'interests': 'Baking and long walks',
+      });
+      for (final (name, group, days) in [
+        ('Alex', 'Partner', 12),
+        ('Emma Reed', 'Family', 25),
+        ('Sam Patel', 'Friend', 60),
+      ]) {
+        await robin.saveRecord(RecordKind.people, {
+          'title': name,
+          'group': group,
+          'date': soon(days, 1991),
+          'giftOccasions': 'birthday,christmas',
+        });
+      }
+      await sync();
+    });
+    // Alex joins, and is already on the list.
+    await tester.pumpWidget(
+      _app(HomePage(database: alex, householdRepository: 'sample/household')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-about-you')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('about-you-interests')),
+      'Stargazing, vinyl and strong coffee',
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await shoot(tester, 'about-you');
+    await tap(tester, find.text('Save'));
+    await tester.runAsync(() async {
+      me = (await alex.loadMyself())!.id;
+      for (final (title, notes) in [
+        ('Coffee grinder', 'A hand one, for camping'),
+        ('Beginner’s star atlas', ''),
+      ]) {
+        await alex.saveRecord(RecordKind.wishes, {
+          'title': title,
+          'notes': notes,
+          'visibility': 'Household',
+          'addedBy': 'Alex',
+        });
+      }
+      await sync();
+      partner = (await robin.loadRecords(
+        RecordKind.people,
+      )).firstWhere((person) => person.fields['title'] == 'Alex').id;
+      await robin.saveRecord(RecordKind.gifts, {
+        'title': 'Coffee grinder',
+        'person': 'Alex',
+        'personId': '$partner',
+        'status': 'Idea',
+        'visibility': 'Private surprise',
+      });
+    });
+    await openPage(tester, PersonPage(database: alex, personId: me));
+    await shoot(tester, 'your-page');
+    await openPage(tester, PersonPage(database: robin, personId: partner));
+    await shoot(tester, 'member-ideas');
   });
 
   testWidgets('settings', (tester) async {
