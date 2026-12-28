@@ -19,6 +19,7 @@ part 'shared_shopping.dart';
 part 'shared_planning.dart';
 part 'personal_backup.dart';
 part 'personal_move.dart';
+part 'household_people.dart';
 part 'debug_data.dart';
 
 const lastHouseholdSyncKey = 'lastSuccessfulHouseholdSyncAt';
@@ -191,7 +192,12 @@ class AppDatabase extends GeneratedDatabase {
     );
   }
 
-  Future<List<HouseholdRecord>> loadRecords(RecordKind kind) async {
+  /// Records of one kind, oldest first. In a household, whatever is planned
+  /// for whoever uses this phone is left out, so no screen can give it away.
+  Future<List<HouseholdRecord>> loadRecords(RecordKind kind) async =>
+      _withoutSurprises(kind, await _loadEveryRecord(kind));
+
+  Future<List<HouseholdRecord>> _loadEveryRecord(RecordKind kind) async {
     final rows = await customSelect(
       'SELECT id, fields FROM household_records WHERE kind = ? ORDER BY id',
       variables: [Variable(kind.name)],
@@ -219,8 +225,9 @@ class AppDatabase extends GeneratedDatabase {
         if (id != null && expected != null) {
           await _checkExpected(kind, id, expected);
         }
-        final saved = await _storeRecord(kind, fields, id: id);
-        if (journal) await _journalPlanningRecord(kind, saved, fields);
+        final kept = await _keepSurprise(kind, fields, id);
+        final saved = await _storeRecord(kind, kept, id: id);
+        if (journal) await _journalPlanningRecord(kind, saved, kept);
       });
       return;
     }

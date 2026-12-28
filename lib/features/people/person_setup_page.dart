@@ -1,31 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/ry_icons.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
+import 'birthday_fields.dart';
 import 'people_gifts.dart';
 
-const _months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-/// The year saved for a birthday whose year isn't known. Ages are only shown
-/// for years after it.
-const unknownBirthYear = 1900;
+export 'birthday_fields.dart' show unknownBirthYear;
 
 /// Adds a person, or changes one, in three short steps: who they are, which
 /// occasions you buy them presents for, and whether to keep in touch. Returns the person's id once
@@ -177,14 +160,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
 
   bool get _hasBirthday => _day != null && _month != null;
 
-  String? get _birthday {
-    if (!_hasBirthday) return null;
-    final year = int.tryParse(_year.text.trim()) ?? unknownBirthYear;
-    final lastDay = DateTime(year, _month! + 1, 0).day;
-    return dateValue(
-      DateTime(year, _month!, _day! > lastDay ? lastDay : _day!),
-    );
-  }
+  String? get _birthday => birthdayValue(_day, _month, _year.text);
 
   void _next() {
     if (_name.text.trim().isEmpty) {
@@ -254,32 +230,6 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
     ),
   );
 
-  Widget get _dayField => SizedBox(
-    width: 92,
-    child: DropdownButtonFormField<int>(
-      initialValue: _day,
-      decoration: const InputDecoration(labelText: 'Day'),
-      items: [
-        for (var day = 1; day <= 31; day++)
-          DropdownMenuItem(value: day, child: Text('$day')),
-      ],
-      onChanged: (value) => setState(() => _day = value),
-    ),
-  );
-
-  Widget get _monthField => Expanded(
-    child: DropdownButtonFormField<int>(
-      initialValue: _month,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Month'),
-      items: [
-        for (final (index, month) in _months.indexed)
-          DropdownMenuItem(value: index + 1, child: Text(month)),
-      ],
-      onChanged: (value) => setState(() => _month = value),
-    ),
-  );
-
   Widget _who(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
     children: [
@@ -325,30 +275,12 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
         ),
       ),
       const SettingsLabel('Birthday (optional)'),
-      Row(
-        children: [
-          // Day first, or month first with American dates.
-          ...?(americanDates.value
-              ? null
-              : [_dayField, const SizedBox(width: 10)]),
-          _monthField,
-          ...?(americanDates.value
-              ? [const SizedBox(width: 10), _dayField]
-              : null),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 96,
-            child: TextField(
-              controller: _year,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              decoration: const InputDecoration(
-                labelText: 'Year',
-                counterText: '',
-              ),
-            ),
-          ),
-        ],
+      BirthdayFields(
+        day: _day,
+        month: _month,
+        year: _year,
+        onDay: (value) => setState(() => _day = value),
+        onMonth: (value) => setState(() => _month = value),
       ),
       if (_hasBirthday)
         Align(

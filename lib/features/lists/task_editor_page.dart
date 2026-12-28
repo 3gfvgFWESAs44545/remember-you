@@ -35,6 +35,7 @@ Future<bool> editTask(
   }
   final preferences = await loadTaskPreferences(database);
   final people = await database.loadRecords(RecordKind.people);
+  final me = (await database.loadMyself())?.id;
   if (!context.mounted) return false;
   final result = await Navigator.of(context).push<_TaskEdit>(
     MaterialPageRoute(
@@ -44,6 +45,7 @@ Future<bool> editTask(
         people: people,
         members: members,
         login: login,
+        myId: me,
         allowRepeats: preferences.allowRepeats,
         assignToMe: preferences.assignToMe,
         personId: personId,
@@ -95,7 +97,11 @@ class TaskEditorPage extends StatefulWidget {
     required this.allowRepeats,
     required this.assignToMe,
     this.personId,
+    this.myId,
   });
+
+  /// Which of [people] is whoever uses this phone.
+  final int? myId;
 
   final HouseholdRecord? record;
   final List<HouseholdRecord> people;
@@ -121,6 +127,33 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
       widget.personId ?? int.tryParse(_fields['personId'] ?? '');
   late DateTime? _date = DateTime.tryParse(_fields['date'] ?? '');
   late TaskRepeat? _repeat = TaskRepeat.parse(_fields['repeat']);
+
+  /// Whether to keep the task from the household member it's about, once
+  /// they've chosen.
+  bool? _hide;
+
+  /// The member this task is about, when it could be a surprise for them. Not
+  /// when it's you, or when they're the one doing it.
+  HouseholdRecord? get _surpriseFor {
+    final person = widget.people.where((p) => p.id == _person).firstOrNull;
+    return person == null ||
+            person.id == widget.myId ||
+            !isHouseholdMember(person) ||
+            person.fields[memberField]!.toLowerCase() == _assignee.toLowerCase()
+        ? null
+        : person;
+  }
+
+  /// Automatic gift tasks are always kept from whoever they're for.
+  bool get _automatic => (_fields['autoGift'] ?? '').isNotEmpty;
+
+  bool get _hidden =>
+      _surpriseFor != null &&
+      (_automatic ||
+          (_hide ??
+              (widget.record == null ||
+                  '$_person' != _fields['personId'] ||
+                  _fields[surpriseField] == 'yes')));
 
   @override
   void dispose() {
@@ -175,6 +208,8 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
         'personId': person == null ? '' : '${person.id}',
         'person': person?.fields['title'] ?? '',
         'repeat': _repeat?.value ?? '',
+        if (_hidden || _fields.containsKey(surpriseField))
+          surpriseField: _hidden ? 'yes' : '',
       }),
     );
   }
@@ -311,6 +346,29 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                         colour: AreaColour.ink,
                         selected: _person == null,
                         onTap: () => setState(() => _person = null),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_surpriseFor case final person? when !_automatic) ...[
+                  const SizedBox(height: 14),
+                  SettingsGroup(
+                    children: [
+                      SwitchListTile(
+                        key: const ValueKey('task-surprise'),
+                        secondary: Icon(
+                          _hidden
+                              ? Icons.lock_outline_rounded
+                              : Icons.group_outlined,
+                        ),
+                        title: Text('Keep it from ${person.fields['title']}'),
+                        subtitle: Text(
+                          _hidden
+                              ? 'Only on this phone, for you'
+                              : 'Your whole household can see it',
+                        ),
+                        value: _hidden,
+                        onChanged: (on) => setState(() => _hide = on),
                       ),
                     ],
                   ),

@@ -59,9 +59,7 @@ extension _HomeDashboard on _HomePageState {
     final progress = item.progress;
     final ticked = _tickedOff(progress);
     final gifts = _giftStatus(progress);
-    final open = _syncing
-        ? null
-        : () => _open(item.area, recordId: item.recordId);
+    final open = _syncing ? null : () => _openUpcoming(item);
     return Container(
       key: ValueKey(index == 0 ? 'home-next-up' : 'home-next-up-$index'),
       decoration: BoxDecoration(
@@ -217,7 +215,7 @@ extension _HomeDashboard on _HomePageState {
         ?_tickedOff(progress),
     ].join(' · ');
     return InkWell(
-      onTap: _syncing ? null : () => _open(item.area, recordId: item.recordId),
+      onTap: _syncing ? null : () => _openUpcoming(item),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Row(
@@ -444,6 +442,32 @@ extension _HomeDashboard on _HomePageState {
   }
 
   /// Asks about lists left on this phone from before the household.
+  /// Your own birthday opens your page, as there's no plan to show you.
+  Future<void> _openUpcoming(_Upcoming item) =>
+      item.area == Area.people && item.recordId == _me
+      ? _openPerson(item.recordId)
+      : _open(item.area, recordId: item.recordId);
+
+  Widget _aboutYouCard() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        key: const ValueKey('home-about-you'),
+        leading: Icon(Icons.cake_outlined, color: coral),
+        title: const Text('Add yourself to your household'),
+        subtitle: const Text(
+          'So they know when your birthday is and what you’d like.',
+        ),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: _syncing
+            ? null
+            : () => unawaited(showAboutYou(context, widget.database)),
+      ),
+    ),
+  );
+
   Widget _personalListsCard() => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: Card(

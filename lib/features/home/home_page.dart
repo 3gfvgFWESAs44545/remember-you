@@ -10,6 +10,7 @@ import 'home_sections.dart';
 import '../../app/ry_icons.dart';
 import '../../app/quick_add.dart';
 import '../lists/task_editor_page.dart';
+import '../people/about_you_page.dart';
 import '../people/add_chooser.dart';
 import '../people/people_gifts.dart';
 import '../people/people_page.dart';
@@ -35,6 +36,7 @@ import '../life_admin/life_admin_settings_page.dart';
 import '../occasions/occasion_settings_page.dart';
 import '../settings/look_settings_page.dart';
 import '../life_admin/life_admin_steps.dart';
+import '../reminders/reminder_messages.dart' show firstName;
 import '../reminders/reminder_notifications.dart';
 import '../reminders/notification_settings_page.dart';
 import '../recommendations/recommendations_page.dart';
@@ -203,6 +205,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// Home asks what to do with them, until they're dealt with.
   bool _askAboutPersonalLists = false;
+
+  /// Whoever uses this phone isn't on the household's People list yet.
+  bool _askAboutYou = false;
+
+  /// Which person they are, once they've said.
+  int? _me;
   late final _notifications = ReminderNotifications(
     widget.database,
     settingsDatabase: widget.notificationSettingsDatabase,
@@ -422,12 +430,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final records = await Future.wait([
       widget.database.loadRecords(RecordKind.occasions),
       widget.database.loadRecords(RecordKind.renewals),
-      widget.database.loadRecords(RecordKind.people),
+      widget.database.loadPeopleToBuyFor(),
       widget.database.loadRecords(RecordKind.gifts),
       widget.database.loadRecords(RecordKind.tasks),
     ]);
     final upcoming = <_Upcoming>[];
     final today = DateUtils.dateOnly(DateTime.now());
+    _askAboutYou = await widget.database.needsMyself();
+    final me = await widget.database.loadMyself();
+    _me = me?.id;
+    // Your own birthday only shows on the day, with nothing to plan.
+    if (me != null && birthdayPlanDate(me, today) == today) {
+      upcoming.add((
+        area: Area.people,
+        recordId: me.id,
+        title: 'Happy birthday, ${firstName(me.fields['title'] ?? '')}!',
+        due: today,
+        art: OccasionArt.birthday,
+        progress: null,
+        nextStep: null,
+        gentle: false,
+      ));
+    }
     final showLifeAdmin =
         (await widget.database.readEnabledLists()).contains(
           AppList.lifeAdmin,
@@ -570,6 +594,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   padding: padding,
                   children: [
                     header,
+                    if (_askAboutYou) _aboutYouCard(),
                     if (_askAboutPersonalLists) _personalListsCard(),
                     if (snapshot.hasError)
                       OutlinedButton(
@@ -620,6 +645,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final lists = _yourLists();
               final rows = <Widget>[
                 header,
+                if (_askAboutYou) _aboutYouCard(),
                 if (_askAboutPersonalLists) _personalListsCard(),
                 for (final (index, item) in top.indexed)
                   Padding(

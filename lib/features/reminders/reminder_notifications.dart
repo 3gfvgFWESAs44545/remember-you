@@ -384,7 +384,7 @@ class ReminderNotifications {
         logError(error, stack);
       }
       final gifts = await source.loadRecords(RecordKind.gifts);
-      final people = await source.loadRecords(RecordKind.people);
+      final people = await source.loadPeopleToBuyFor();
       final tasks = await source.loadRecords(RecordKind.tasks);
       // In a household, your personal lists only remind you about what the
       // household doesn't have. You can't see or change them from there.
@@ -396,7 +396,11 @@ class ReminderNotifications {
         RecordKind.occasions,
         RecordKind.renewals,
       ]) {
-        for (final record in await source.loadRecords(kind)) {
+        // Your own birthday isn't something to plan for.
+        for (final record
+            in kind == RecordKind.people
+                ? people
+                : await source.loadRecords(kind)) {
           if (keptElsewhere.contains(record.id)) continue;
           final fields = record.fields;
           final milestone = kind == RecordKind.occasions && isMilestone(fields);

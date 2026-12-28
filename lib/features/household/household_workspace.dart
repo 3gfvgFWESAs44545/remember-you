@@ -8,6 +8,7 @@ import '../../sync/household_code.dart';
 import '../../sync/household_sync.dart';
 import '../../sync/household_token_store.dart';
 import '../home/home_page.dart';
+import '../people/about_you_page.dart';
 import '../settings/about_page.dart';
 import '../updates/app_updates.dart';
 import '../updates/updates_page.dart';
@@ -18,6 +19,9 @@ import 'household_owner_setup_page.dart';
 import 'household_settings_page.dart';
 import 'household_setup_guide.dart';
 import '../../log_error.dart';
+
+/// Set once this phone has asked whoever uses it to add themselves.
+const _askedAboutYouKey = 'askedAboutYou';
 
 Future<void> openHousehold(
   BuildContext context, {
@@ -192,6 +196,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
   bool _promptingSync = false;
   bool _offeredInitialSync = false;
   bool _accessDenied = false;
+  bool _offeredAboutYou = false;
   String? _memberName;
 
   /// The household's data version while it doesn't match this phone's. The
@@ -476,6 +481,7 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
           const SnackBar(content: Text('Household is up to date.')),
         );
       }
+      if (!automatic) unawaited(_askAboutYou());
       return true;
     } on HouseholdVersionException catch (error) {
       _problem = error.message;
@@ -509,6 +515,30 @@ class _HouseholdWorkspaceState extends State<HouseholdWorkspace> {
       client.close();
     }
     return false;
+  }
+
+  /// Asks for a name and birthday the first time this phone syncs, so the
+  /// rest of the household know when to buy for whoever uses it. After that,
+  /// Home has a card for it until it's done.
+  Future<void> _askAboutYou() async {
+    if (_offeredAboutYou) return;
+    _offeredAboutYou = true;
+    try {
+      if (!await _database.needsMyself() ||
+          await _database.readSetting(_askedAboutYouKey) != null ||
+          !mounted ||
+          !(ModalRoute.of(context)?.isCurrent ?? false)) {
+        return;
+      }
+      await _database.writeSetting(_askedAboutYouKey, 'yes');
+      if (!mounted) return;
+      if (await showAboutYou(context, _database) && mounted) {
+        await _synchronise(quiet: true);
+      }
+    } catch (error, stack) {
+      logError(error, stack);
+      // Home still offers it.
+    }
   }
 
   @override

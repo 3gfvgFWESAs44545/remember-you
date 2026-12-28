@@ -154,7 +154,7 @@ void main() {
     ]..sort();
     // Changed sharedRecordFields? Raise householdDataVersion, then update
     // both parts of this. Older apps drop fields they don't know.
-    expect(householdDataVersion, 2);
+    expect(householdDataVersion, 3);
     expect(shared, [
       'gifts: birthdayGiftYear cost link notes occasion occasionDate '
           'occasionOccurrence occasionRef person personRef shop status '
@@ -164,7 +164,7 @@ void main() {
           'recurrence reminderStages since starter tasks title tone who '
           'withPerson withPersonRef',
       'people: birthdayTaskHistory birthdayTaskYear birthdayTasks date '
-          'giftOccasions group interests notes relationship '
+          'giftOccasions group interests member notes relationship '
           'reminderStages title',
       'renewals: complete cost date history lead link notes '
           'occasionOccurrence person personRef planHistory provider '
@@ -335,6 +335,13 @@ void main() {
     return (tokens, phone);
   }
 
+  /// The first sync asks for a name and birthday.
+  Future<void> skipAboutYou(WidgetTester tester) async {
+    expect(find.text('About you'), findsOneWidget);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await _settle(tester);
@@ -366,6 +373,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('check-again')));
     await _settle(tester);
     expect(find.byType(HouseholdLockedPage), findsNothing);
+    await skipAboutYou(tester);
     expect(find.byType(HomePage), findsOneWidget);
     await close(tester);
   });
@@ -377,6 +385,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Yes, it’s mine'));
     await _settle(tester);
+    await skipAboutYou(tester);
     expect(find.byType(HomePage), findsOneWidget);
     expect(github.read(_data)['version'], householdDataVersion);
     expect(github.read(_versions)['owner'], 'Robin B');
@@ -389,6 +398,7 @@ void main() {
   ) async {
     final github = _household(householdDataVersion);
     await openHousehold(tester, github, 'Sam');
+    await skipAboutYou(tester);
     expect(find.byType(HomePage), findsOneWidget);
     Navigator.of(
       tester.element(find.byType(HomePage)),

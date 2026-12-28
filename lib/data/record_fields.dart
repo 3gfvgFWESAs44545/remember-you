@@ -33,7 +33,7 @@ typedef RecordLink = ({String field, RecordKind target});
 ///
 /// Version 1 is every build up to 1.0.3-dev.4. Those builds don't know about
 /// versions, but refuse to sync with any number other than 1.
-const householdDataVersion = 2;
+const householdDataVersion = 3;
 
 /// Fields shared with the household, by record kind. A kind that isn't
 /// listed stays on this phone. Fields that aren't listed stay on this phone
@@ -69,6 +69,9 @@ const sharedRecordFields = <String, Set<String>>{
     'birthdayTasks',
     'birthdayTaskHistory',
     'reminderStages',
+    // Which household member they are, if any. See household_people.dart,
+    // which also keeps a member's birthday plan off the shared data.
+    'member',
   },
   'occasions': {
     'title',

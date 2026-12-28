@@ -14,6 +14,8 @@ import '../../log_error.dart';
 import '../occasions/occasion_art.dart';
 import 'milestone_editor.dart';
 import '../lists/task_editor_page.dart';
+import '../lists/wish_editor.dart';
+import 'about_you_page.dart';
 import 'birthday_settings_page.dart';
 import '../../data/occasion_plans.dart';
 import '../../data/occasion_rollover.dart';
@@ -117,6 +119,9 @@ class _PeoplePageState extends State<PeoplePage> {
   var _occasionChoices = giftOccasionChoices(const []);
   var _filter = _PeopleFilter.all;
   var _showAges = true;
+
+  /// Which person whoever uses this phone is, in a household.
+  int? _me;
   StreamSubscription<void>? _sharedChanges;
 
   Future<(List<HouseholdRecord>, Set<int>, Map<int, KeepInTouch>)>
@@ -124,6 +129,7 @@ class _PeoplePageState extends State<PeoplePage> {
     final people = await widget.database.loadRecords(RecordKind.people);
     final tasks = await widget.database.loadRecords(RecordKind.tasks);
     _occasionChoices = await loadGiftOccasionChoices(widget.database);
+    _me = (await widget.database.loadMyself())?.id;
     _showAges = await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
     final giftsDue = {
       for (final task in tasks)
@@ -375,13 +381,17 @@ class _PeoplePageState extends State<PeoplePage> {
                       padding: EdgeInsets.all(24),
                       child: Text('No one in this view.'),
                     ),
-                  for (final group in [...personGroups, ''])
+                  for (final group in [_householdGroup, ...personGroups, ''])
                     if (visible.where((p) => _groupOf(p) == group).toList()
                         case final members when members.isNotEmpty) ...[
                       // "Everyone else" only reads well beside other groups.
                       if (group.isNotEmpty ||
                           visible.any((p) => _groupOf(p) != ''))
-                        SettingsLabel(personGroupHeading(group))
+                        SettingsLabel(
+                          group == _householdGroup
+                              ? 'Your household'
+                              : personGroupHeading(group),
+                        )
                       else if (showKeep)
                         const SettingsLabel('Everyone')
                       else
@@ -391,13 +401,17 @@ class _PeoplePageState extends State<PeoplePage> {
                           for (final person in members)
                             _PersonRow(
                               person: person,
+                              me: person.id == _me,
                               today: today,
                               showAge: _showAges,
                               giftDue: data.$2.contains(person.id),
-                              occasions: giftOccasionsOf(
-                                person.fields,
-                                _occasionChoices,
-                              ),
+                              // What they buy you is their business.
+                              occasions: person.id == _me
+                                  ? const {}
+                                  : giftOccasionsOf(
+                                      person.fields,
+                                      _occasionChoices,
+                                    ),
                               keepInTouch: keep.containsKey(person.id),
                               onTap: () => _open(person.id),
                             ),
@@ -413,7 +427,11 @@ class _PeoplePageState extends State<PeoplePage> {
     ),
   );
 
+  /// Members have a heading of their own, above the other groups.
+  static const _householdGroup = 'household';
+
   static String _groupOf(HouseholdRecord person) {
+    if (isHouseholdMember(person)) return _householdGroup;
     final group = person.fields['group'] ?? '';
     return personGroups.contains(group) && group != 'Other' ? group : '';
   }
@@ -428,9 +446,13 @@ class _PersonRow extends StatelessWidget {
     required this.giftDue,
     required this.onTap,
     this.keepInTouch = false,
+    this.me = false,
   });
 
   final HouseholdRecord person;
+
+  /// Whoever uses this phone.
+  final bool me;
   final Set<GiftOccasion> occasions;
   final DateTime today;
   final bool showAge;
@@ -448,7 +470,7 @@ class _PersonRow extends StatelessWidget {
     return ListTile(
       key: ValueKey('person-${person.id}'),
       leading: _Initial(person.fields['title'] ?? ''),
-      title: Text(person.fields['title'] ?? ''),
+      title: Text('${person.fields['title'] ?? ''}${me ? ' (you)' : ''}'),
       subtitle: summary.isEmpty && !giftDue
           ? null
           : Text(
@@ -528,19 +550,28 @@ class _PersonPageState extends State<PersonPage> {
   var _showTasks = false;
   String? _name;
 
+  /// This page is about whoever uses this phone.
+  bool _me = false;
+
   @override
   void initState() {
     super.initState();
     QuickAdd.register(
       this,
-      () => QuickAddTarget(
-        forName: _name,
-        onGift: () async {
-          final person = (await _data).person;
-          if (person != null && mounted) await _addGift(person);
-        },
-        onTask: _addTask,
-      ),
+      () => _me
+          ? QuickAddTarget(
+              primaryLabel: 'Add a present idea',
+              primaryLeading: const RyIconTile('section-gifts', size: 36),
+              onPrimary: _editIdea,
+            )
+          : QuickAddTarget(
+              forName: _name,
+              onGift: () async {
+                final person = (await _data).person;
+                if (person != null && mounted) await _addGift(person);
+              },
+              onTask: _addTask,
+            ),
     );
   }
 
@@ -556,6 +587,7 @@ class _PersonPageState extends State<PersonPage> {
       List<HouseholdRecord> gifts,
       List<HouseholdRecord> tasks,
       List<HouseholdRecord> milestones,
+      List<HouseholdRecord> ideas,
       KeepInTouch? keep,
     })
   >
@@ -572,8 +604,15 @@ class _PersonPageState extends State<PersonPage> {
     final tasks = await widget.database.loadRecords(RecordKind.tasks);
     _occasionChoices = await loadGiftOccasionChoices(widget.database);
     final keep = (await widget.database.loadKeepInTouch())[widget.personId];
+    final person = people.where((p) => p.id == widget.personId).firstOrNull;
+    _me = (await widget.database.loadMyself())?.id == widget.personId;
     return (
       keep: keep,
+      ideas: _me
+          ? await _myIdeas()
+          : person == null
+          ? const <HouseholdRecord>[]
+          : await widget.database.loadIdeasFrom(person),
       milestones:
           [
             for (final record in occasions)
@@ -584,7 +623,7 @@ class _PersonPageState extends State<PersonPage> {
             (a, b) =>
                 (a.fields['date'] ?? '').compareTo(b.fields['date'] ?? ''),
           ),
-      person: people.where((p) => p.id == widget.personId).firstOrNull,
+      person: person,
       gifts: gifts.where((g) => g.fields['personId'] == id).toList(),
       tasks:
           [
@@ -606,8 +645,77 @@ class _PersonPageState extends State<PersonPage> {
     _data = _load();
   });
 
+  /// Your own present ideas, newest first, including any you keep private.
+  Future<List<HouseholdRecord>> _myIdeas() async {
+    final login = await widget.database.readSetting(householdLoginKey) ?? '';
+    return [
+      for (final wish in (await widget.database.loadRecords(
+        RecordKind.wishes,
+      )).reversed)
+        if (wish.fields['visibility'] != 'Household' ||
+            wish.fields['addedBy']?.toLowerCase() == login.toLowerCase())
+          wish,
+    ];
+  }
+
+  Future<void> _editIdea([HouseholdRecord? idea]) async {
+    try {
+      await editWish(context, widget.database, record: idea, share: true);
+    } catch (error, stack) {
+      logError(error, stack);
+      _message('Could not save the idea. Try again.');
+    }
+    if (mounted) _reload();
+  }
+
+  Future<void> _deleteIdea(HouseholdRecord idea) async {
+    try {
+      await widget.database.deleteRecord(
+        RecordKind.wishes,
+        idea.id,
+        expected: idea.fields,
+      );
+    } catch (error, stack) {
+      logError(error, stack);
+      _message('Could not delete the idea. Try again.');
+    }
+    if (mounted) _reload();
+  }
+
+  void _message(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Saves one of their ideas as a private gift idea for them.
+  Future<void> _planIdea(HouseholdRecord person, HouseholdRecord idea) async {
+    final fields = idea.fields;
+    try {
+      await widget.database.saveRecord(RecordKind.gifts, {
+        'title': fields['title']!,
+        'status': 'Idea',
+        'visibility': 'Private surprise',
+        'person': person.fields['title']!,
+        'personId': '${person.id}',
+        if ((fields['link'] ?? '').isNotEmpty) 'link': fields['link']!,
+        if ((fields['notes'] ?? '').isNotEmpty) 'notes': fields['notes']!,
+      });
+      _message('Added to your gifts. Only you can see it.');
+    } catch (error, stack) {
+      logError(error, stack);
+      _message('Could not add the gift. Try again.');
+    }
+    if (mounted) _reload();
+  }
+
   Future<void> _edit(HouseholdRecord person, {int step = 0}) async {
-    await setUpPerson(context, widget.database, person: person, step: step);
+    if (_me) {
+      await showAboutYou(context, widget.database);
+    } else {
+      await setUpPerson(context, widget.database, person: person, step: step);
+    }
     if (mounted) {
       _reload();
       await widget.onRecordsChanged?.call();
@@ -638,7 +746,13 @@ class _PersonPageState extends State<PersonPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('Delete $name?'),
-        content: const Text('Their gift ideas and tasks stay in your lists.'),
+        content: Text(
+          isHouseholdMember(person)
+              ? 'If $name is still in your household, they’ll be asked to add '
+                    'themselves again. Their gift ideas and tasks stay in '
+                    'your lists.'
+              : 'Their gift ideas and tasks stay in your lists.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -831,13 +945,17 @@ class _PersonPageState extends State<PersonPage> {
                 icon: const Icon(Icons.edit_outlined),
                 onPressed: () => _edit(person),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'More',
-                onSelected: (_) => _delete(person),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'delete', child: Text('Delete person')),
-                ],
-              ),
+              if (!_me)
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  onSelected: (_) => _delete(person),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Delete person'),
+                    ),
+                  ],
+                ),
             ],
           ],
         ),
@@ -859,10 +977,141 @@ class _PersonPageState extends State<PersonPage> {
                 data.tasks,
                 data.keep,
                 data.milestones,
+                data.ideas,
               ),
       );
     },
   );
+
+  /// Your own page: your birthday, and what you'd like, for the others to see.
+  List<Widget> _aboutMe(
+    HouseholdRecord person,
+    String? birthday,
+    List<HouseholdRecord> ideas,
+  ) => [
+    SettingsGroup(
+      children: [
+        ListTile(
+          key: const ValueKey('my-birthday'),
+          leading: const RyIconTile('birthday', size: 36),
+          title: Text(birthday ?? 'Add your birthday'),
+          subtitle: const Text('Your household gets reminded'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => _edit(person),
+        ),
+        ListTile(
+          key: const ValueKey('my-interests'),
+          leading: AreaTile(
+            icon: Icons.interests_outlined,
+            size: 36,
+            colour: AreaColour.lists,
+          ),
+          title: const Text('What you’re into'),
+          subtitle: Text(
+            (person.fields['interests'] ?? '').trim().isEmpty
+                ? 'Give them something to go on'
+                : person.fields['interests']!.trim(),
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => _edit(person),
+        ),
+      ],
+    ),
+    const SettingsLabel('Your present ideas'),
+    SettingsGroup(
+      key: const ValueKey('my-ideas'),
+      children: [
+        for (final idea in ideas)
+          ListTile(
+            key: ValueKey('my-idea-${idea.id}'),
+            leading: const RyIconTile('section-gifts', size: 36),
+            title: Text(idea.fields['title'] ?? ''),
+            subtitle: switch ([
+              if (idea.fields['visibility'] != 'Household')
+                'Private, only you can see it',
+              ..._ideaDetails(idea),
+            ]) {
+              final lines when lines.isNotEmpty => Text(lines.join('\n')),
+              _ => null,
+            },
+            trailing: IconButton(
+              tooltip: 'Delete ${idea.fields['title']}',
+              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+              onPressed: () => _deleteIdea(idea),
+            ),
+            onTap: () => _editIdea(idea),
+          ),
+        ListTile(
+          key: const ValueKey('add-my-idea'),
+          leading: AreaTile(
+            icon: Icons.redeem_outlined,
+            size: 36,
+            colour: AreaColour.birthdays,
+          ),
+          title: const Text('Add a present idea'),
+          subtitle: ideas.isEmpty
+              ? const Text('Your household can see what you’d like')
+              : null,
+          trailing: const Icon(Icons.add_rounded),
+          onTap: _editIdea,
+        ),
+      ],
+    ),
+    const SizedBox(height: 14),
+    const SurpriseNote(
+      'You won’t see what anyone’s planning for you. It’s hidden from this '
+      'phone, so nothing gets spoiled.',
+    ),
+  ];
+
+  static List<String> _ideaDetails(HouseholdRecord idea) => [
+    for (final key in const ['notes', 'link'])
+      if ((idea.fields[key] ?? '').isNotEmpty) idea.fields[key]!,
+  ];
+
+  /// What someone in the household would like, ready to add to your gifts.
+  List<Widget> _memberIdeas(
+    HouseholdRecord person,
+    String firstName,
+    List<HouseholdRecord> ideas,
+    List<HouseholdRecord> gifts,
+  ) {
+    String plain(HouseholdRecord record) =>
+        (record.fields['title'] ?? '').trim().toLowerCase();
+    final planned = {for (final gift in gifts) plain(gift)};
+    return [
+      SettingsLabel('What $firstName would like'),
+      SettingsGroup(
+        key: const ValueKey('member-ideas'),
+        children: [
+          if (ideas.isEmpty)
+            ListTile(
+              title: const Text('No present ideas yet'),
+              subtitle: Text(
+                'Ideas $firstName adds for themselves show up here.',
+              ),
+            ),
+          for (final idea in ideas)
+            ListTile(
+              key: ValueKey('member-idea-${idea.id}'),
+              leading: const RyIconTile('section-gifts', size: 36),
+              title: Text(idea.fields['title'] ?? ''),
+              subtitle: switch (_ideaDetails(idea)) {
+                final lines when lines.isNotEmpty => Text(lines.join('\n')),
+                _ => null,
+              },
+              trailing: planned.contains(plain(idea))
+                  ? Text('In your gifts', style: TextStyle(color: muted))
+                  : IconButton(
+                      tooltip: 'Add ${idea.fields['title']} to your gifts',
+                      icon: const Icon(Icons.add_rounded),
+                      onPressed: () => _planIdea(person, idea),
+                    ),
+            ),
+        ],
+      ),
+    ];
+  }
 
   Widget _body(
     BuildContext context,
@@ -871,6 +1120,7 @@ class _PersonPageState extends State<PersonPage> {
     List<HouseholdRecord> tasks,
     KeepInTouch? keep,
     List<HouseholdRecord> milestones,
+    List<HouseholdRecord> ideas,
   ) {
     final today = _today();
     final firstName = (person.fields['title'] ?? '').trim().split(' ').first;
@@ -905,7 +1155,7 @@ class _PersonPageState extends State<PersonPage> {
                       Semantics(
                         header: true,
                         child: Text(
-                          name,
+                          _me ? '$name (you)' : name,
                           style: const TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
@@ -925,7 +1175,9 @@ class _PersonPageState extends State<PersonPage> {
               ],
             ),
             const SizedBox(height: 14),
-            if (keep != null)
+            if (_me)
+              ..._aboutMe(person, line, ideas)
+            else if (keep != null)
               KeepInTouchCard(
                 firstName: firstName,
                 keep: keep,
@@ -950,7 +1202,7 @@ class _PersonPageState extends State<PersonPage> {
                   ),
                 ],
               ),
-            if (line != null) ...[
+            if (line != null && !_me) ...[
               const SizedBox(height: 10),
               Material(
                 color: porcelain,
@@ -980,7 +1232,9 @@ class _PersonPageState extends State<PersonPage> {
                                 ),
                               ),
                               Text(
-                                'Birthday plan: tasks, gifts and notes',
+                                isHouseholdMember(person)
+                                    ? 'Birthday plan, hidden from $firstName'
+                                    : 'Birthday plan: tasks, gifts and notes',
                                 style: TextStyle(color: muted),
                               ),
                             ],
@@ -993,114 +1247,118 @@ class _PersonPageState extends State<PersonPage> {
                 ),
               ),
             ],
+            if (!_me && isHouseholdMember(person))
+              ..._memberIdeas(person, firstName, ideas, gifts),
             const SettingsLabel('Milestones'),
             _milestones(person, milestones, today),
             if (keep != null && keep.log.isNotEmpty) ...[
               const SettingsLabel('Recent catch-ups'),
               CatchUpHistory(entries: keep.log.take(3).toList()),
             ],
-            const SettingsLabel('I buy presents for'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final occasion in occasions)
-                  Chip(
-                    avatar: RyIconTile(occasion.iconKey, size: 22),
-                    label: Text(occasion.label),
+            if (!_me) ...[
+              const SettingsLabel('I buy presents for'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final occasion in occasions)
+                    Chip(
+                      avatar: RyIconTile(occasion.iconKey, size: 22),
+                      label: Text(occasion.label),
+                    ),
+                  ActionChip(
+                    avatar: const Icon(Icons.edit_outlined, size: 18),
+                    label: Text(
+                      occasions.isEmpty ? 'Choose occasions' : 'Change',
+                    ),
+                    onPressed: () => _edit(person),
                   ),
-                ActionChip(
-                  avatar: const Icon(Icons.edit_outlined, size: 18),
-                  label: Text(
-                    occasions.isEmpty ? 'Choose occasions' : 'Change',
+                ],
+              ),
+              const SizedBox(height: 18),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text('Gifts (${gifts.length})'),
                   ),
-                  onPressed: () => _edit(person),
-                ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(
+                      'Tasks (${tasks.where((t) => t.fields['complete'] != 'yes').length})',
+                    ),
+                  ),
+                ],
+                selected: {_showTasks},
+                showSelectedIcon: false,
+                onSelectionChanged: (value) =>
+                    setState(() => _showTasks = value.first),
+              ),
+              const SizedBox(height: 12),
+              if (!_showTasks) ...[
+                if (gifts.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('No gift ideas yet. Tap + to add one.'),
+                  )
+                else
+                  SettingsGroup(
+                    children: [
+                      for (final gift in gifts)
+                        ListTile(
+                          leading: const RyIconTile('section-gifts', size: 36),
+                          title: Text(gift.fields['title'] ?? ''),
+                          subtitle: Text(
+                            [
+                              if ((gift.fields['occasion'] ?? '').isNotEmpty)
+                                gift.fields['occasion']!,
+                              isGiftOutstanding(gift) ? 'Idea' : 'Bought',
+                            ].join(' · '),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => _openGifts(person),
+                        ),
+                    ],
+                  ),
+              ] else ...[
+                if (tasks.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('No tasks for them yet. Tap + to add one.'),
+                  )
+                else
+                  SettingsGroup(
+                    children: [
+                      for (final task in tasks)
+                        ListTile(
+                          key: ValueKey('person-task-${task.id}'),
+                          leading: Checkbox(
+                            value: task.fields['complete'] == 'yes',
+                            onChanged: (_) => _toggleTask(task),
+                          ),
+                          title: Text(
+                            task.fields['title'] ?? '',
+                            style: task.fields['complete'] == 'yes'
+                                ? TextStyle(
+                                    decoration: TextDecoration.lineThrough,
+                                    color: muted,
+                                  )
+                                : null,
+                          ),
+                          subtitle: Text(
+                            [
+                              if (DateTime.tryParse(task.fields['date'] ?? '')
+                                  case final date?)
+                                'Due ${_shortDate(date)}',
+                              if ((task.fields['autoGift'] ?? '').isNotEmpty)
+                                'Auto',
+                            ].join(' · '),
+                          ),
+                          onTap: () => _editTask(task),
+                        ),
+                    ],
+                  ),
               ],
-            ),
-            const SizedBox(height: 18),
-            SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(
-                  value: false,
-                  label: Text('Gifts (${gifts.length})'),
-                ),
-                ButtonSegment(
-                  value: true,
-                  label: Text(
-                    'Tasks (${tasks.where((t) => t.fields['complete'] != 'yes').length})',
-                  ),
-                ),
-              ],
-              selected: {_showTasks},
-              showSelectedIcon: false,
-              onSelectionChanged: (value) =>
-                  setState(() => _showTasks = value.first),
-            ),
-            const SizedBox(height: 12),
-            if (!_showTasks) ...[
-              if (gifts.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text('No gift ideas yet. Tap + to add one.'),
-                )
-              else
-                SettingsGroup(
-                  children: [
-                    for (final gift in gifts)
-                      ListTile(
-                        leading: const RyIconTile('section-gifts', size: 36),
-                        title: Text(gift.fields['title'] ?? ''),
-                        subtitle: Text(
-                          [
-                            if ((gift.fields['occasion'] ?? '').isNotEmpty)
-                              gift.fields['occasion']!,
-                            isGiftOutstanding(gift) ? 'Idea' : 'Bought',
-                          ].join(' · '),
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => _openGifts(person),
-                      ),
-                  ],
-                ),
-            ] else ...[
-              if (tasks.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text('No tasks for them yet. Tap + to add one.'),
-                )
-              else
-                SettingsGroup(
-                  children: [
-                    for (final task in tasks)
-                      ListTile(
-                        key: ValueKey('person-task-${task.id}'),
-                        leading: Checkbox(
-                          value: task.fields['complete'] == 'yes',
-                          onChanged: (_) => _toggleTask(task),
-                        ),
-                        title: Text(
-                          task.fields['title'] ?? '',
-                          style: task.fields['complete'] == 'yes'
-                              ? TextStyle(
-                                  decoration: TextDecoration.lineThrough,
-                                  color: muted,
-                                )
-                              : null,
-                        ),
-                        subtitle: Text(
-                          [
-                            if (DateTime.tryParse(task.fields['date'] ?? '')
-                                case final date?)
-                              'Due ${_shortDate(date)}',
-                            if ((task.fields['autoGift'] ?? '').isNotEmpty)
-                              'Auto',
-                          ].join(' · '),
-                        ),
-                        onTap: () => _editTask(task),
-                      ),
-                  ],
-                ),
             ],
           ],
         ),

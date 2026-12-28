@@ -12,6 +12,7 @@ import 'occasion_art.dart';
 import 'occasion_history_page.dart';
 import 'occasion_starter_checklists.dart';
 import 'plan_dialogs.dart';
+import '../people/about_you_page.dart' show SurpriseNote;
 import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 import '../../data/milestones.dart';
@@ -113,7 +114,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
     // gift tasks from Tasks.
     final people = widget.isBirthday
         ? const <HouseholdRecord>[]
-        : await widget.database.loadRecords(RecordKind.people);
+        : await widget.database.loadPeopleToBuyFor();
     final tasks = widget.isBirthday
         ? const <HouseholdRecord>[]
         : await widget.database.loadRecords(RecordKind.tasks);
@@ -844,6 +845,12 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                     ],
                   ),
                 ),
+                if (birthday != null && isHouseholdMember(record)) ...[
+                  const SizedBox(height: 12),
+                  SurpriseNote(
+                    'This plan stays on your phone. $name can’t see it.',
+                  ),
+                ],
                 const SizedBox(height: 20),
                 if (lastTime != null) ...[lastTime, const SizedBox(height: 14)],
                 _SectionHeader(
