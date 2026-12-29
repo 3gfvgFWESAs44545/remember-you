@@ -21,7 +21,7 @@ extension SharedPlanningStorage on AppDatabase {
     // Share fields that earlier builds kept on this phone only. Bump the
     // version whenever a field is added to [sharedRecordFields].
     const migration = 'sharedFieldsBackfilled';
-    const version = '3';
+    const version = '4';
     if (await readSetting(migration) == version) return;
     final rows = await customSelect('''
       SELECT record.id, record.kind, record.fields, journal.entry
@@ -30,11 +30,11 @@ extension SharedPlanningStorage on AppDatabase {
     ''').get();
     for (final row in rows) {
       final kind = RecordKind.values.asNameMap()[row.read<String>('kind')];
-      final shareable = sharedRecordFields[kind?.name];
-      if (kind == null || shareable == null) continue;
+      if (kind == null || !sharedRecordFields.containsKey(kind.name)) continue;
       final recorded = Map<String, String>.from(
         jsonDecode(row.read<String>('fields')) as Map,
       );
+      final shareable = _shareableFields(kind, recorded);
       final shared = _readPlanningEntry(row).fields;
       if (shared == null) continue;
       final missing = shareable.any(
@@ -56,7 +56,8 @@ extension SharedPlanningStorage on AppDatabase {
     final share =
         fields != null &&
         (!privateByDefaultKinds.contains(kind.name) ||
-            fields['visibility'] == 'Household');
+            fields['visibility'] == 'Household') &&
+        !(kind == RecordKind.tasks && await _isSurpriseTask(fields));
     if (!share && previous == null) return;
     final actor = await _shoppingActor();
     final random = Random.secure();
@@ -64,6 +65,9 @@ extension SharedPlanningStorage on AppDatabase {
         previous?.id ??
         '${kind.name}:${base64UrlEncode(List.generate(18, (_) => random.nextInt(256)))}';
     final payload = share ? {...fields} : null;
+    if (kind == RecordKind.people && (fields?[memberField] ?? '').isNotEmpty) {
+      payload?.removeWhere((key, _) => _birthdayPlanFields.contains(key));
+    }
     if (payload != null) {
       for (final key in sharedRecordRefs.keys) {
         final linkedId = int.tryParse(payload.remove('${key}Id') ?? '');
@@ -346,6 +350,7 @@ extension SharedPlanningStorage on AppDatabase {
     }
     final names = <String>{login};
     var listed = [login];
+    var saved = false;
     try {
       listed = await service.syncMemberNames(
         repository: repository,
@@ -353,6 +358,7 @@ extension SharedPlanningStorage on AppDatabase {
         name: login,
       );
       names.addAll(listed);
+      saved = true;
     } catch (error, stack) {
       logError(error, stack);
     }
@@ -361,7 +367,19 @@ extension SharedPlanningStorage on AppDatabase {
         repository: repository,
         token: token,
       );
-      names.addAll([for (final member in members) member.login]);
+      // An owner who chose a name when they set the household up isn't on the
+      // list by their GitHub login. It would look like someone else to give
+      // tasks to, who never gets them.
+      final owner = repository.split('/').first;
+      final ownerGoesByName =
+          saved &&
+          !listed.any((name) => GitHubHouseholdSync.sameMember(name, owner));
+      names.addAll([
+        for (final member in members)
+          if (!ownerGoesByName ||
+              !GitHubHouseholdSync.sameMember(member.login, owner))
+            member.login,
+      ]);
     } catch (error, stack) {
       // A token for one repository may not be allowed to list collaborators.
       logError(error, stack);
@@ -388,6 +406,7 @@ extension SharedPlanningStorage on AppDatabase {
         if (row.value.localId != null) row.key: row.value.localId!,
     };
 
+    final joined = <int>{};
     for (final entry in merged) {
       final previous = journal[entry.id];
       if (identical(previous?.entry, entry)) continue;
@@ -406,6 +425,11 @@ extension SharedPlanningStorage on AppDatabase {
         id: previous?.localId,
       );
       localIds[entry.id] = localId;
+      if (kind == RecordKind.people &&
+          (fields[memberField] ?? '').isNotEmpty &&
+          (previous?.entry.fields?[memberField] ?? '').isEmpty) {
+        joined.add(localId);
+      }
       await _writePlanningEntry(entry, localId);
     }
     final linkedKinds = {for (final entry in merged) entry.id: entry.kind};
@@ -444,6 +468,7 @@ extension SharedPlanningStorage on AppDatabase {
         await _storeRecord(kind, fields, id: localId);
       }
     }
+    await _hideGiftTasksAbout(joined);
   }
 
   /// Lays a shared update over this phone's copy, so fields that stay on
@@ -463,7 +488,7 @@ extension SharedPlanningStorage on AppDatabase {
     final local = Map<String, String>.from(
       jsonDecode(row.read<String>('fields')) as Map,
     );
-    final shareable = sharedRecordFields[kind.name] ?? const <String>{};
+    final shareable = _shareableFields(kind, shared);
     bool rebuilt(String key) =>
         key.endsWith('Id') &&
         shareable.contains('${key.substring(0, key.length - 2)}Ref');

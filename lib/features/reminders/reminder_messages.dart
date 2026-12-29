@@ -224,6 +224,28 @@ ReminderMessage taskAssignedMessage(String task, int seed) => (
   ]),
 );
 
+/// Checklist tasks on [plan], such as "Emma’s birthday", that someone in the
+/// household just gave you.
+ReminderMessage planTasksAssignedMessage(
+  List<String> tasks,
+  String plan,
+  int seed,
+) => (
+  title: tasks.length == 1
+      ? '📌 New task for you'
+      : '📌 ${tasks.length} new tasks for you',
+  body: switch (tasks) {
+    [final task] => _pick(seed, [
+      '“$task” for $plan is yours now.',
+      'You’ve been handed “$task” for $plan. Tap to take a look.',
+    ]),
+    [final first, final second] => '“$first” and “$second” for $plan.',
+    [final first, final second, ...final rest] =>
+      '“$first”, “$second” and ${rest.length} more for $plan.',
+    _ => plan,
+  },
+);
+
 /// Which reminder about a catch-up this is: the first on the day it's due,
 /// one you asked for with "Tomorrow" or "Next week", or a weekly follow-up
 /// when the last one went unanswered.

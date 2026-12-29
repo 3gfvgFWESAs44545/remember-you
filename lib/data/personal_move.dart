@@ -297,9 +297,10 @@ extension MoveIntoHousehold on AppDatabase {
       if (record.fields['giftOccasions'] case final String ticked) {
         linked['giftOccasions'] = _renumberOccasions(ticked, renumber);
       }
-      await household._storeRecord(kind, linked, id: id);
+      final kept = await household._keepSurprise(kind, linked, id);
+      await household._storeRecord(kind, kept, id: id);
       if (household._sharesPlanningKind(kind)) {
-        await household._journalPlanningRecord(kind, id, linked);
+        await household._journalPlanningRecord(kind, id, kept);
       }
     }
     final names = await household._shoppingNames();

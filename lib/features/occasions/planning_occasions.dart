@@ -10,7 +10,7 @@ extension _OccasionPlanning on _PlanningPageState {
     }
     final [occasions, people, gifts, tasks] = await Future.wait([
       widget.database.loadRecords(RecordKind.occasions),
-      widget.database.loadRecords(RecordKind.people),
+      widget.database.loadPeopleToBuyFor(),
       widget.database.loadRecords(RecordKind.gifts),
       widget.database.loadRecords(RecordKind.tasks),
     ]);

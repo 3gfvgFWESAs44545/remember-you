@@ -154,8 +154,8 @@ void main() {
       'date': dateValue(days(10)),
       'recurrence': 'One-off',
       'tasks': writeOccasionTasks([
-        (title: 'Buy presents', done: false),
-        (title: 'Order the cake', done: true),
+        planTask('Buy presents'),
+        planTask('Order the cake', done: true),
       ]),
     });
     final party = (await database.loadRecords(RecordKind.occasions)).single;

@@ -62,6 +62,23 @@ class _RecordEditorState extends State<_RecordEditor> {
 
   String? _visibilityHint(Field field) {
     if (!widget.household || field.key != 'visibility') return null;
+    // Only gifts have a private surprise to keep.
+    final member = field.choices.contains('Private surprise')
+        ? widget.linked[RecordKind.people]
+              ?.where(
+                (person) =>
+                    '${person.id}' == _values['personId'] &&
+                    isHouseholdMember(person),
+              )
+              .firstOrNull
+        : null;
+    if (member != null) {
+      final name = member.fields['title'];
+      return widget.initial['visibility'] == 'Household' &&
+              widget.initial['personId'] == _values['personId']
+          ? 'Shared before $name joined. It’s hidden on their phone.'
+          : '$name is in your household, so this stays private to you.';
+    }
     if ((_values[field.key] ?? field.choices.first) == 'Household') {
       return 'Included in the next household sync.';
     }
@@ -132,8 +149,10 @@ class _RecordEditorState extends State<_RecordEditor> {
       ],
       onChanged: (value) {
         if (value == null || value == 'previous') return;
-        _values[idKey] = value;
-        _values[field.key] = value.isEmpty ? '' : options[value]!;
+        setState(() {
+          _values[idKey] = value;
+          _values[field.key] = value.isEmpty ? '' : options[value]!;
+        });
       },
     );
   }

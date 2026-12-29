@@ -253,7 +253,7 @@ Future<int> addDueGiftTasks(
     (now ?? DateTime.now()).month,
     (now ?? DateTime.now()).day,
   );
-  final people = await database.loadRecords(RecordKind.people);
+  final people = await database.loadPeopleToBuyFor();
   if (people.isEmpty) return 0;
   final tasks = await database.loadRecords(RecordKind.tasks);
   final existing = {

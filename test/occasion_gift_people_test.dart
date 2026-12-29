@@ -287,7 +287,7 @@ void main() {
     expect(find.text('Christmas gifts'), findsOneWidget);
     expect(find.textContaining('2 still to buy · Due'), findsOneWidget);
     // Other tasks fit on one short line.
-    expect(find.textContaining('· @sam'), findsOneWidget);
+    expect(find.textContaining('· sam'), findsOneWidget);
     expect(find.textContaining('Assigned to'), findsNothing);
 
     await tester.tap(find.text('Christmas gifts'));

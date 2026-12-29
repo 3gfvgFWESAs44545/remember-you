@@ -11,7 +11,7 @@ extension _GiftPlanning on _PlanningPageState {
     final List<HouseholdRecord> occasions;
     try {
       people = recipient == null
-          ? await widget.database.loadRecords(RecordKind.people)
+          ? await widget.database.loadPeopleToBuyFor()
           : const [];
       occasions = occasionLabel == null
           ? await widget.database.loadRecords(RecordKind.occasions)
@@ -94,6 +94,7 @@ extension _GiftPlanning on _PlanningPageState {
       ).where((field) => field.key != 'occasion').toList(),
       gift.fields,
       canDelete: true,
+      gift: true,
     );
     if (values == null || !mounted) return;
     if (values['__delete'] == 'yes') {

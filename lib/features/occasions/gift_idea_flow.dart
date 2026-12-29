@@ -46,6 +46,10 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
   bool _private = true;
   int _step = 0;
 
+  /// Whoever it's for is in the household, so sharing it would spoil it.
+  bool get _alwaysPrivate =>
+      widget.household && _recipient != null && isHouseholdMember(_recipient!);
+
   bool get _last => _step == _questions.length - 1;
   DateTime? get _birthdayDate =>
       _recipient == null ? null : birthdayPlanDate(_recipient!, DateTime.now());
@@ -71,7 +75,9 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
     Navigator.of(context).pop({
       'title': title,
       'status': 'Idea',
-      'visibility': _private ? 'Private surprise' : 'Household',
+      'visibility': _private || _alwaysPrivate
+          ? 'Private surprise'
+          : 'Household',
       if (_recipient case final recipient?) ...{
         'person': recipient.fields['title']!,
         'personId': '${recipient.id}',
@@ -186,7 +192,16 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
       Card(
         margin: const EdgeInsets.only(top: 8, bottom: 10),
         color: accentSoft,
-        child: widget.household
+        child: _alwaysPrivate
+            ? ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: const Text('Private surprise'),
+                subtitle: Text(
+                  'Only on this phone, so ${_recipient!.fields['title']} '
+                  'won’t see it.',
+                ),
+              )
+            : widget.household
             ? SwitchListTile(
                 secondary: Icon(
                   _private ? Icons.lock_outline : Icons.people_outline,

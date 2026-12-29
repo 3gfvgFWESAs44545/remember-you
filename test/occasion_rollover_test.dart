@@ -21,8 +21,8 @@ void main() {
       final fields = christmas(
         extra: {
           'tasks': writeOccasionTasks([
-            (title: 'Order the turkey', done: true),
-            (title: 'Post the cards', done: false),
+            planTask('Order the turkey', done: true),
+            planTask('Post the cards'),
           ]),
         },
       );
@@ -123,7 +123,7 @@ void main() {
         'title': 'Street party',
         'date': yesterday,
         'recurrence': 'Yearly',
-        'tasks': writeOccasionTasks([(title: 'Bunting', done: true)]),
+        'tasks': writeOccasionTasks([planTask('Bunting', done: true)]),
       });
       await database.saveRecord(RecordKind.occasions, {
         'title': 'Leaving do',

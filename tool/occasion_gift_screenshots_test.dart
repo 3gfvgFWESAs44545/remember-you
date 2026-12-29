@@ -76,10 +76,10 @@ void main() {
         'title': 'Christmas',
         'date': '2026-12-25',
         'recurrence': 'Yearly',
-        'tasks': writeOccasionTasks(const [
-          (title: 'Get the Christmas tree down from storage', done: false),
-          (title: 'Put up the tree and decorations', done: false),
-          (title: 'Plan the Christmas menu', done: false),
+        'tasks': writeOccasionTasks([
+          planTask('Get the Christmas tree down from storage'),
+          planTask('Put up the tree and decorations'),
+          planTask('Plan the Christmas menu'),
         ]),
       });
       final occasion = (await database.loadRecords(

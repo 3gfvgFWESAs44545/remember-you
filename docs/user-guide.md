@@ -72,7 +72,7 @@ Tick off planning tasks and mark gifts as bought as you go. Both count toward th
 
 Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Gift ideas** from the bottom bar or **More** later to search ideas or update their status, and use **Filter** to see only gifts **Still to get** or **Bought**. Tap any gift to edit it, or to **Delete** it.
 
-Keep **Private surprise** on when a gift should stay on your device. Turn it off if you want the household to help with the purchase. Earlier GitHub history can retain details of gifts you previously shared. [How household privacy works](household-guide.md#what-syncs).
+Keep **Private surprise** on when a gift should stay on your device. Turn it off if you want the household to help with the purchase. A gift for someone in your household is always private. Earlier GitHub history can retain details of gifts you previously shared. [How household privacy works](household-guide.md#what-syncs).
 
 | Name the idea | Choose who it’s for | Add details |
 | :---: | :---: | :---: |
@@ -102,7 +102,7 @@ Tap the gear on the Shopping list for **Shopping settings**:
 
 Life Admin is for the things that come round again: car insurance, MOT, boiler service, passport and so on. Open it from **More**, or add one with **+ → Life Admin item**. Save the due date and how often it repeats. Provider, price, reference, link and notes are optional.
 
-Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. Each step has a time to start, such as **6 weeks before** for getting quotes or **On the day** for saving documents. Tap the time under a step to change it. Until a step’s time comes, the item shows a green tick and **Nothing to do for now**, with the date the next step starts. After that it says **What to do now**. Tick steps off as you go and add your own. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
+Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. Each step has a time to start, such as **6 weeks before** for getting quotes or **On the day** for saving documents. Tap the time under a step to change it. Until a step’s time comes, the item shows a green tick and **Nothing to do for now**, with the date the next step starts. After that it says **What to do now**. Tick steps off as you go and add your own. In a household, an item with **Visibility** set to **Household** also shows who’s doing each step. Tap the name to change it. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
 
 Anything due in the next two weeks shows as a **Heads up** on Home, with its next step.
 
@@ -122,7 +122,7 @@ Tap the gear for **Task list settings**: allow repeating tasks, count the next o
 
 ### Wish List
 
-Save items you’d like to receive, with an optional shop link and notes. Use **Copy idea** or **Copy my list** to paste the text into a message. Choose **Share with household** on a wish if you’d like other members to see it after syncing. In a household, use **Filter → My ideas only** to show just your wishes. Use the gear to share new wishes with the household by default.
+Save items you’d like to receive, with an optional shop link and notes. Use **Copy idea** or **Copy my list** to paste the text into a message. Choose **Share with household** on a wish if you’d like other members to see it after syncing. Shared ideas also show on your page in **People**, where the others look for [what you’d like](household-guide.md#3-add-yourselves). In a household, use **Filter → My ideas only** to show just your wishes. Use the gear to share new wishes with the household by default.
 
 ### Recommendations
 

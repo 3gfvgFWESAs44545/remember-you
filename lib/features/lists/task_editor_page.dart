@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
@@ -7,8 +5,10 @@ import '../../app/palette.dart';
 import '../../app/face_picker.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
+import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
 import '../people/people_gifts.dart';
+import 'assignee.dart';
 
 /// Adds or edits a task on its own page, laid out like New gift. Saves or
 /// deletes it, and returns true when something changed.
@@ -18,23 +18,10 @@ Future<bool> editTask(
   HouseholdRecord? record,
   int? personId,
 }) async {
-  final household = database.isHousehold;
-  final login = household
-      ? await database.readSetting(householdLoginKey) ?? ''
-      : '';
-  var members = <String>[];
-  if (household) {
-    try {
-      final parsed = jsonDecode(
-        await database.readSetting(householdMembersKey) ?? '[]',
-      );
-      if (parsed is List) members = parsed.whereType<String>().toList();
-    } on FormatException {
-      // A later sync refreshes the roster.
-    }
-  }
+  final roster = await loadHouseholdRoster(database);
   final preferences = await loadTaskPreferences(database);
   final people = await database.loadRecords(RecordKind.people);
+  final me = (await database.loadMyself())?.id;
   if (!context.mounted) return false;
   final result = await Navigator.of(context).push<_TaskEdit>(
     MaterialPageRoute(
@@ -42,8 +29,8 @@ Future<bool> editTask(
       builder: (_) => TaskEditorPage(
         record: record,
         people: people,
-        members: members,
-        login: login,
+        roster: roster,
+        myId: me,
         allowRepeats: preferences.allowRepeats,
         assignToMe: preferences.assignToMe,
         personId: personId,
@@ -90,17 +77,19 @@ class TaskEditorPage extends StatefulWidget {
     super.key,
     this.record,
     required this.people,
-    required this.members,
-    required this.login,
+    required this.roster,
     required this.allowRepeats,
     required this.assignToMe,
     this.personId,
+    this.myId,
   });
+
+  /// Which of [people] is whoever uses this phone.
+  final int? myId;
 
   final HouseholdRecord? record;
   final List<HouseholdRecord> people;
-  final List<String> members;
-  final String login;
+  final HouseholdRoster roster;
   final bool allowRepeats;
   final bool assignToMe;
   final int? personId;
@@ -115,12 +104,39 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   late final _title = TextEditingController(text: _fields['title']);
   late final _notes = TextEditingController(text: _fields['notes']);
   late String _assignee = widget.record == null
-      ? (widget.assignToMe ? widget.login : '')
+      ? (widget.assignToMe ? widget.roster.me : '')
       : _fields['assignedTo'] ?? '';
   late int? _person =
       widget.personId ?? int.tryParse(_fields['personId'] ?? '');
   late DateTime? _date = DateTime.tryParse(_fields['date'] ?? '');
   late TaskRepeat? _repeat = TaskRepeat.parse(_fields['repeat']);
+
+  /// Whether to keep the task from the household member it's about, once
+  /// they've chosen.
+  bool? _hide;
+
+  /// The member this task is about, when it could be a surprise for them. Not
+  /// when it's you, or when they're the one doing it.
+  HouseholdRecord? get _surpriseFor {
+    final person = widget.people.where((p) => p.id == _person).firstOrNull;
+    return person == null ||
+            person.id == widget.myId ||
+            !isHouseholdMember(person) ||
+            person.fields[memberField]!.toLowerCase() == _assignee.toLowerCase()
+        ? null
+        : person;
+  }
+
+  /// Automatic gift tasks are always kept from whoever they're for.
+  bool get _automatic => (_fields['autoGift'] ?? '').isNotEmpty;
+
+  bool get _hidden =>
+      _surpriseFor != null &&
+      (_automatic ||
+          (_hide ??
+              (widget.record == null ||
+                  '$_person' != _fields['personId'] ||
+                  _fields[surpriseField] == 'yes')));
 
   @override
   void dispose() {
@@ -175,6 +191,8 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
         'personId': person == null ? '' : '${person.id}',
         'person': person?.fields['title'] ?? '',
         'repeat': _repeat?.value ?? '',
+        if (_hidden || _fields.containsKey(surpriseField))
+          surpriseField: _hidden ? 'yes' : '',
       }),
     );
   }
@@ -220,11 +238,6 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.record != null;
-    final members = {
-      if (widget.login.isNotEmpty) widget.login,
-      ...widget.members,
-      if (_assignee.isNotEmpty) _assignee,
-    };
     final people = [...widget.people]
       ..sort(
         (a, b) => (a.fields['title'] ?? '').toLowerCase().compareTo(
@@ -272,27 +285,14 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       ? 'Say what needs doing.'
                       : null,
                 ),
-                if (members.isNotEmpty) ...[
+                if (widget.roster.choices(_assignee).isNotEmpty) ...[
                   _question('Who’s doing it?'),
                   FacePicker(
-                    options: [
-                      for (final member in members)
-                        FaceOption(
-                          label: member == widget.login ? 'Me' : '@$member',
-                          colour: member == widget.login
-                              ? AreaColour.ink
-                              : AreaColour.occasions,
-                          selected: _assignee == member,
-                          onTap: () => setState(() => _assignee = member),
-                        ),
-                      FaceOption(
-                        label: 'Anyone',
-                        icon: Icons.groups_outlined,
-                        colour: AreaColour.admin,
-                        selected: _assignee.isEmpty,
-                        onTap: () => setState(() => _assignee = ''),
-                      ),
-                    ],
+                    options: assigneeOptions(
+                      widget.roster,
+                      assigned: _assignee,
+                      onChanged: (member) => setState(() => _assignee = member),
+                    ),
                   ),
                 ],
                 if (people.isNotEmpty) ...[
@@ -311,6 +311,34 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                         colour: AreaColour.ink,
                         selected: _person == null,
                         onTap: () => setState(() => _person = null),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_surpriseFor case final person? when !_automatic) ...[
+                  const SizedBox(height: 14),
+                  SettingsGroup(
+                    children: [
+                      SwitchListTile(
+                        key: const ValueKey('task-surprise'),
+                        secondary: Icon(
+                          _hidden
+                              ? Icons.lock_outline_rounded
+                              : Icons.group_outlined,
+                        ),
+                        title: Text('Keep it from ${person.fields['title']}'),
+                        subtitle: Text(
+                          _hidden
+                              ? _assignee.isEmpty ||
+                                        widget.roster.isMe(_assignee)
+                                    ? 'Only on this phone, for you'
+                                    : 'Only on this phone, so '
+                                          '${widget.roster.nameOf(_assignee)} '
+                                          'won’t see it either'
+                              : 'Your whole household can see it',
+                        ),
+                        value: _hidden,
+                        onChanged: (on) => setState(() => _hide = on),
                       ),
                     ],
                   ),

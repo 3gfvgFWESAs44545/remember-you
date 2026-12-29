@@ -35,13 +35,27 @@ To stop the phone remembering the token, go to **Settings → Household** and ta
 
 The code holds your token, so anyone with it can see and change your shared household data. Only send it to people in your household. To stop access, delete the token on GitHub under **Settings → Developer settings → Fine-grained tokens**. That stops every phone using it, including yours, so make a new token and send a new code to the people who should keep access.
 
+## 3. Add yourselves
+
+The first time a phone syncs, it asks for your name and birthday and puts you on the household’s **People** list. Everyone who joins does the same, so you each get reminded about the other’s birthday. If someone had already added you, tap your face at the top so you aren’t listed twice. Closed it by mistake? Home keeps a card, **Add yourself to your household**, until it’s done. Phones already in a household are asked too, after updating.
+
+Open yourself in **People** to say what you’re into and **Add a present idea**. The others see your ideas on your page and can tap **+** to add one to their own gifts. You won’t know they have.
+
+| About you | Your page | What your partner sees |
+| :---: | :---: | :---: |
+| <img src="screenshots/about-you.png" width="238" alt="A name, birthday and interests for a fictional household member"> | <img src="screenshots/your-page.png" width="238" alt="Sample present ideas on your own page, with a note that plans for you are hidden"> | <img src="screenshots/member-ideas.png" width="238" alt="A partner’s present ideas, one already in your gifts"> |
+
+**Surprises stay secret.** Gifts, birthday plans and automatic gift tasks for someone in the household stay on the phone that added them. They’re never synced, and can’t be shared by mistake. A task about someone in the household has a **Keep it from…** switch, which starts on. As they’re only on one phone, two people buying for the same person can’t see each other’s plans.
+
+Anything you shared about someone before they added themselves is hidden on their phone. Earlier copies stay in the private repository’s history on GitHub.
+
 ## What syncs
 
 | Records | Where they go |
 | --- | --- |
-| Household people, occasions, shopping and shared gifts or Life Admin | Local household workspace and the private GitHub data repository |
+| Household people, including members’ birthdays and interests, occasions, shopping and shared gifts or Life Admin | Local household workspace and the private GitHub data repository |
 | Household tasks and wishes with **Share with household** enabled | Local household workspace and the private GitHub data repository |
-| Gifts marked **Private surprise**, private Life Admin, private wishes, catch-ups and Recommendations | The device where they were added |
+| Gifts marked **Private surprise**, anything planned for a household member, private Life Admin, private wishes, catch-ups and Recommendations | The device where they were added |
 | Personal mode records | Your separate personal workspace |
 | GitHub access token or household code | Encrypted on the phone when you tick **Remember this token on this phone**, otherwise only in memory while you sync. Never synced or put in a backup |
 | Household member names | `remember-you-members.json` in the private repository, so tasks can be assigned to people who joined with a code |
@@ -54,6 +68,8 @@ Set **Private surprise** before saving a gift for someone who has household acce
 ### Shared tasks and wishes
 
 Open **More**, tap the gear and turn on **Tasks** or **Wish List** on each phone that should show the list. Sync to bring over shared records. If you assign a task, other members can see the task. The assignee gets assignment and due-date alerts after syncing on Android with phone reminders on. Shared wishes appear alongside your own wishes.
+
+The checklists on occasions, birthdays and Life Admin can be shared out too. Tap **Anyone** under a task and choose who’s doing it. They get an alert that opens the plan, and the task stays theirs when the occasion or renewal comes round again. A Life Admin item needs its **Visibility** set to **Household** first. A household member’s own birthday plan can’t be shared out, because it stays on your phone as a surprise for them.
 
 | Assigned tasks | Shared wish list |
 | :---: | :---: |

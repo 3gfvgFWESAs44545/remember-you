@@ -7,7 +7,24 @@ import 'dart:convert';
 import 'app_database.dart';
 import 'birthday_dates.dart';
 
-typedef OccasionTask = ({String title, bool done});
+/// One thing to do on a plan. [assignedTo] is the household member doing it,
+/// by the same name or login as a task in Tasks, or empty for anyone.
+typedef OccasionTask = ({String title, bool done, String assignedTo});
+
+OccasionTask planTask(
+  String title, {
+  bool done = false,
+  String assignedTo = '',
+}) => (title: title, done: done, assignedTo: assignedTo);
+
+extension OccasionTaskChanges on OccasionTask {
+  /// The same task with something changed. It stays with whoever has it.
+  OccasionTask copyWith({String? title, bool? done, String? assignedTo}) => (
+    title: title ?? this.title,
+    done: done ?? this.done,
+    assignedTo: assignedTo ?? this.assignedTo,
+  );
+}
 
 List<OccasionTask> readOccasionTasks(String? encoded) {
   final decoded = jsonDecode(encoded ?? '[]');
@@ -16,13 +33,28 @@ List<OccasionTask> readOccasionTasks(String? encoded) {
   }
   return [
     for (final item in decoded)
-      (title: item['title'] as String, done: item['done'] as bool),
+      planTask(
+        item['title'] as String,
+        done: item['done'] as bool,
+        assignedTo: switch (item['assignedTo']) {
+          final String member => member,
+          _ => '',
+        },
+      ),
   ];
 }
 
-String writeOccasionTasks(Iterable<OccasionTask> tasks) => jsonEncode([
-  for (final task in tasks) {'title': task.title, 'done': task.done},
-]);
+String writeOccasionTasks(Iterable<OccasionTask> tasks) =>
+    jsonEncode(_encodeTasks(tasks));
+
+List<Map<String, Object>> _encodeTasks(Iterable<OccasionTask> tasks) => [
+  for (final task in tasks)
+    {
+      'title': task.title,
+      'done': task.done,
+      if (task.assignedTo.isNotEmpty) 'assignedTo': task.assignedTo,
+    },
+];
 
 /// A past year of a plan's checklist and notes, saved when the occasion moves
 /// on. Both can still be changed from History.
@@ -58,10 +90,7 @@ String writePlanHistory(List<SavedPlan> history, SavedPlan entry) =>
         {
           'order': saved.order,
           'date': saved.date,
-          'tasks': [
-            for (final task in saved.tasks)
-              {'title': task.title, 'done': task.done},
-          ],
+          'tasks': _encodeTasks(saved.tasks),
           if (saved.notes.isNotEmpty) 'notes': saved.notes,
         },
     ]);

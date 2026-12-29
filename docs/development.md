@@ -45,6 +45,8 @@ Everything except shopping items is kept in `household_records`: a kind, such as
 
 `lib/data/record_fields.dart` lists, for each kind, the fields shared with a household and the fields that link to another record. Add a new field there when it should sync with a household; fields not listed stay on the phone and survive other members' edits. When you add one, bump the version in `shared_planning.dart` so existing households share it, and raise `householdDataVersion`.
 
+A household member is a person whose shared `member` field holds the name tasks are assigned to. `household_people.dart` has the rules for them: what's planned for a member isn't put in the sync journal, and `loadRecords` leaves it out on that member's own phone. Use `loadPeopleToBuyFor` in place of `loadRecords(RecordKind.people)` for anything about presents.
+
 `householdDataVersion` in `record_fields.dart` is written into the shared files. `household_sync.dart` compares it before reading or saving anything: a phone that's behind is locked out, and a phone that's ahead is locked out unless it's the owner's, which moves the data up. Raise it whenever the shape or meaning of the shared data changes, and never for changes that stay on the phone, because raising it locks out everyone who hasn't updated. `household_version_test.dart` fails if the shared fields change without it. Each phone reports its version in `remember-you-versions.json`, which the household settings read.
 
 Personal backups carry every setting except those listed in `personal_backup.dart` as belonging to the phone.

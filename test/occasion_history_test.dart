@@ -152,7 +152,7 @@ void main() {
         'title': 'Street party',
         'date': dateValue(yesterday),
         'recurrence': 'Yearly',
-        'tasks': writeOccasionTasks([(title: 'Hang the bunting', done: false)]),
+        'tasks': writeOccasionTasks([planTask('Hang the bunting')]),
       });
       final party = (await database.loadRecords(RecordKind.occasions)).single;
       await database.saveRecord(RecordKind.gifts, {
@@ -249,9 +249,7 @@ void main() {
         'title': 'Emma',
         'date': dateValue(DateTime(1990, next.month, next.day)),
         'birthdayTaskYear': '$last',
-        'birthdayTasks': writeOccasionTasks([
-          (title: 'Bake a cake', done: false),
-        ]),
+        'birthdayTasks': writeOccasionTasks([planTask('Bake a cake')]),
       });
       emma = (await database.loadRecords(RecordKind.people)).single.id;
     });

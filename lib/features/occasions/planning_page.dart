@@ -30,6 +30,8 @@ import '../../log_error.dart';
 import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 import '../../data/occasion_rollover.dart';
+import '../../data/task_assignment.dart';
+import '../lists/assignee.dart';
 
 export '../../data/occasion_calendar.dart' show dateValue;
 
@@ -156,6 +158,7 @@ class _PlanningPageState extends State<PlanningPage> {
   bool _showAges = true;
   bool _showCosts = true;
   Map<int, List<OccasionTask>> _steps = {};
+  HouseholdRoster _roster = HouseholdRoster.none;
   final _giftSearch = TextEditingController();
   StreamSubscription<void>? _sharedChanges;
 
@@ -180,6 +183,7 @@ class _PlanningPageState extends State<PlanningPage> {
     if (widget.kind == RecordKind.renewals) {
       _showCosts =
           await widget.database.readSetting(lifeAdminShowCostsKey) != 'no';
+      _roster = await loadHouseholdRoster(widget.database);
       _steps = {
         for (final record in records)
           record.id: await lifeAdminStepsFor(widget.database, record.fields),
@@ -453,6 +457,7 @@ class _PlanningPageState extends State<PlanningPage> {
                     fields,
                   ),
             canDelete: record != null && widget.kind == RecordKind.gifts,
+            gift: widget.kind == RecordKind.gifts,
           );
     if (values == null || !mounted) return;
     if (values['__delete'] == 'yes' && record != null) {
@@ -570,12 +575,15 @@ class _PlanningPageState extends State<PlanningPage> {
     Map<String, String> values, {
     Future<List<int>> Function(Map<String, String>)? schedule,
     bool canDelete = false,
+    bool gift = false,
   }) async {
     final kinds = fields.map((field) => field.relation).nonNulls.toSet();
     final linked = <RecordKind, List<HouseholdRecord>>{};
     try {
       for (final kind in kinds) {
-        linked[kind] = await widget.database.loadRecords(kind);
+        linked[kind] = gift && kind == RecordKind.people
+            ? await widget.database.loadPeopleToBuyFor()
+            : await widget.database.loadRecords(kind);
       }
     } catch (error, stack) {
       logError(error, stack);

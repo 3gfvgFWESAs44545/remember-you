@@ -3,15 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/app/design.dart';
 import 'package:remember_you/data/extra_tools.dart';
+import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/life_admin/life_admin_steps.dart';
 import 'package:remember_you/features/recommendations/recommendations_page.dart';
 
 void main() {
   test('renewal steps wait until their lead time', () {
-    const steps = [
-      (title: 'Get 3 quotes', done: false),
-      (title: 'Save the new documents', done: false),
+    final steps = [
+      planTask('Get 3 quotes'),
+      planTask('Save the new documents'),
     ];
     final far = lifeAdminStepPlan(steps, {
       'title': 'Car insurance',
