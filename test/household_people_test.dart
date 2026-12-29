@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:remember_you/app/design.dart';
 import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/data/extra_tools.dart';
 import 'package:remember_you/data/occasion_gift_people.dart';
 import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/features/home/home_page.dart';
+import 'package:remember_you/features/lists/optional_list_page.dart';
 import 'package:remember_you/features/lists/task_editor_page.dart';
 import 'package:remember_you/features/occasions/gift_idea_flow.dart';
 import 'package:remember_you/features/people/people_gifts.dart';
@@ -282,7 +284,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('your ideas show to the others, who can plan them quietly', (
+  testWidgets('your wishes show to the others, who can plan them quietly', (
     tester,
   ) async {
     late int me;
@@ -295,15 +297,29 @@ void main() {
     expect(find.text('Alex (you)'), findsOneWidget);
     expect(find.text('I buy presents for'.toUpperCase()), findsNothing);
     expect(find.byKey(const ValueKey('person-birthday-plan')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('add-my-idea')));
+    await tester.tap(find.byKey(const ValueKey('my-wish-list')));
     await tester.pumpAndSettle();
+    expect(find.byType(OptionalListPage), findsOneWidget);
+    await show(
+      tester,
+      OptionalListPage(
+        database: alex,
+        list: AppList.wishes,
+        addOnOpen: true,
+        onChanged: () async {},
+      ),
+    );
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Gift idea'),
+      find.widgetWithText(TextFormField, 'What would you like?'),
       'Star atlas',
     );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('Star atlas'), findsOneWidget);
+    // Nobody had to say it should be shared.
+    expect(find.text('Shared with household'), findsOneWidget);
+    await show(tester, PersonPage(database: alex, personId: me));
+    expect(find.text('1 wish'), findsOneWidget);
+    expect(find.text('Star atlas'), findsNothing);
 
     await tester.runAsync(() async {
       await _sync(robin, alex);
@@ -319,6 +335,48 @@ void main() {
       expect(gift.fields['visibility'], 'Private surprise');
       await _sync(robin, alex);
       expect(await alex.loadRecords(RecordKind.gifts), isEmpty);
+    });
+  });
+
+  testWidgets('the Wish List shows whose wish is whose, ready to plan', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await openPhones();
+      await alex.saveMyself({'title': 'Alex Moss', 'date': '1991-03-09'});
+      for (final (title, visibility) in [
+        ('Star atlas', 'Household'),
+        ('Something silly', 'Private'),
+      ]) {
+        await alex.saveRecord(RecordKind.wishes, {
+          'title': title,
+          'visibility': visibility,
+          'addedBy': visibility == 'Household' ? 'Alex' : '',
+        });
+      }
+      await _sync(robin, alex);
+      // It's on in a household until someone switches it off.
+      expect(await robin.readEnabledLists(), contains(AppList.wishes));
+      await robin.setListEnabled(AppList.wishes, false);
+      expect(await robin.readEnabledLists(), isNot(contains(AppList.wishes)));
+    });
+    await show(
+      tester,
+      OptionalListPage(
+        database: robin,
+        list: AppList.wishes,
+        onChanged: () async {},
+      ),
+    );
+    expect(find.text('Alex Moss’s wishes'), findsOneWidget);
+    expect(find.text('Something silly'), findsNothing);
+    await tester.tap(find.byTooltip('Add Star atlas to your gifts'));
+    await tester.pumpAndSettle();
+    expect(find.text('In your gifts'), findsOneWidget);
+    await tester.runAsync(() async {
+      final gift = (await robin.loadRecords(RecordKind.gifts)).single;
+      expect(gift.fields['visibility'], 'Private surprise');
+      expect(gift.fields['person'], 'Alex Moss');
     });
   });
 

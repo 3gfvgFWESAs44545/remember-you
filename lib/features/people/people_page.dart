@@ -9,11 +9,13 @@ import '../../app/quick_add.dart';
 import '../../app/ry_icons.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/app_database.dart';
+import '../../data/extra_tools.dart';
 import '../../data/milestones.dart';
 import '../../log_error.dart';
 import '../occasions/occasion_art.dart';
 import 'milestone_editor.dart';
 import '../lists/task_editor_page.dart';
+import '../lists/optional_list_page.dart';
 import '../lists/wish_editor.dart';
 import 'about_you_page.dart';
 import 'birthday_settings_page.dart';
@@ -560,9 +562,9 @@ class _PersonPageState extends State<PersonPage> {
       this,
       () => _me
           ? QuickAddTarget(
-              primaryLabel: 'Add a present idea',
+              primaryLabel: 'Add a wish',
               primaryLeading: const RyIconTile('section-gifts', size: 36),
-              onPrimary: _editIdea,
+              onPrimary: () => _openWishList(add: true),
             )
           : QuickAddTarget(
               forName: _name,
@@ -587,7 +589,11 @@ class _PersonPageState extends State<PersonPage> {
       List<HouseholdRecord> gifts,
       List<HouseholdRecord> tasks,
       List<HouseholdRecord> milestones,
-      List<HouseholdRecord> ideas,
+      List<HouseholdRecord> wishes,
+
+      /// How many wishes are yours, or null when the Wish List is off or this
+      /// isn't your page.
+      int? myWishes,
       KeepInTouch? keep,
     })
   >
@@ -608,11 +614,16 @@ class _PersonPageState extends State<PersonPage> {
     _me = (await widget.database.loadMyself())?.id == widget.personId;
     return (
       keep: keep,
-      ideas: _me
-          ? await _myIdeas()
-          : person == null
+      wishes: _me || person == null
           ? const <HouseholdRecord>[]
-          : await widget.database.loadIdeasFrom(person),
+          : await widget.database.loadWishesOf(person),
+      myWishes:
+          _me &&
+              (await widget.database.readEnabledLists()).contains(
+                AppList.wishes,
+              )
+          ? await _countMyWishes()
+          : null,
       milestones:
           [
             for (final record in occasions)
@@ -645,40 +656,29 @@ class _PersonPageState extends State<PersonPage> {
     _data = _load();
   });
 
-  /// Your own present ideas, newest first, including any you keep private.
-  Future<List<HouseholdRecord>> _myIdeas() async {
+  Future<int> _countMyWishes() async {
     final login = await widget.database.readSetting(householdLoginKey) ?? '';
-    return [
-      for (final wish in (await widget.database.loadRecords(
-        RecordKind.wishes,
-      )).reversed)
-        if (wish.fields['visibility'] != 'Household' ||
-            wish.fields['addedBy']?.toLowerCase() == login.toLowerCase())
-          wish,
-    ];
+    return (await widget.database.loadRecords(RecordKind.wishes))
+        .where(
+          (wish) =>
+              wish.fields['visibility'] != 'Household' ||
+              wish.fields['addedBy']?.toLowerCase() == login.toLowerCase(),
+        )
+        .length;
   }
 
-  Future<void> _editIdea([HouseholdRecord? idea]) async {
-    try {
-      await editWish(context, widget.database, record: idea, share: true);
-    } catch (error, stack) {
-      logError(error, stack);
-      _message('Could not save the idea. Try again.');
-    }
-    if (mounted) _reload();
-  }
-
-  Future<void> _deleteIdea(HouseholdRecord idea) async {
-    try {
-      await widget.database.deleteRecord(
-        RecordKind.wishes,
-        idea.id,
-        expected: idea.fields,
-      );
-    } catch (error, stack) {
-      logError(error, stack);
-      _message('Could not delete the idea. Try again.');
-    }
+  Future<void> _openWishList({bool add = false}) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => OptionalListPage(
+          database: widget.database,
+          list: AppList.wishes,
+          addOnOpen: add,
+          showAppBar: true,
+          onChanged: () async => widget.onRecordsChanged?.call(),
+        ),
+      ),
+    );
     if (mounted) _reload();
   }
 
@@ -689,19 +689,10 @@ class _PersonPageState extends State<PersonPage> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  /// Saves one of their ideas as a private gift idea for them.
-  Future<void> _planIdea(HouseholdRecord person, HouseholdRecord idea) async {
-    final fields = idea.fields;
+  /// Saves one of their wishes as a private gift idea for them.
+  Future<void> _planWish(HouseholdRecord person, HouseholdRecord wish) async {
     try {
-      await widget.database.saveRecord(RecordKind.gifts, {
-        'title': fields['title']!,
-        'status': 'Idea',
-        'visibility': 'Private surprise',
-        'person': person.fields['title']!,
-        'personId': '${person.id}',
-        if ((fields['link'] ?? '').isNotEmpty) 'link': fields['link']!,
-        if ((fields['notes'] ?? '').isNotEmpty) 'notes': fields['notes']!,
-      });
+      await widget.database.planWish(person, wish);
       _message('Added to your gifts. Only you can see it.');
     } catch (error, stack) {
       logError(error, stack);
@@ -977,17 +968,19 @@ class _PersonPageState extends State<PersonPage> {
                 data.tasks,
                 data.keep,
                 data.milestones,
-                data.ideas,
+                data.wishes,
+                data.myWishes,
               ),
       );
     },
   );
 
-  /// Your own page: your birthday, and what you'd like, for the others to see.
+  /// Your own page: your birthday and what you're into, for the others to see,
+  /// and the way to your Wish List.
   List<Widget> _aboutMe(
     HouseholdRecord person,
     String? birthday,
-    List<HouseholdRecord> ideas,
+    int? myWishes,
   ) => [
     SettingsGroup(
       children: [
@@ -1015,46 +1008,23 @@ class _PersonPageState extends State<PersonPage> {
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => _edit(person),
         ),
-      ],
-    ),
-    const SettingsLabel('Your present ideas'),
-    SettingsGroup(
-      key: const ValueKey('my-ideas'),
-      children: [
-        for (final idea in ideas)
+        if (myWishes != null)
           ListTile(
-            key: ValueKey('my-idea-${idea.id}'),
-            leading: const RyIconTile('section-gifts', size: 36),
-            title: Text(idea.fields['title'] ?? ''),
-            subtitle: switch ([
-              if (idea.fields['visibility'] != 'Household')
-                'Private, only you can see it',
-              ..._ideaDetails(idea),
-            ]) {
-              final lines when lines.isNotEmpty => Text(lines.join('\n')),
-              _ => null,
-            },
-            trailing: IconButton(
-              tooltip: 'Delete ${idea.fields['title']}',
-              icon: const Icon(Icons.delete_outline_rounded, size: 20),
-              onPressed: () => _deleteIdea(idea),
+            key: const ValueKey('my-wish-list'),
+            leading: AreaTile(
+              icon: Icons.redeem_outlined,
+              size: 36,
+              colour: AreaColour.birthdays,
             ),
-            onTap: () => _editIdea(idea),
+            title: const Text('Wish List'),
+            subtitle: Text(
+              myWishes == 0
+                  ? 'Add what you’d like, for the others to see'
+                  : '$myWishes ${myWishes == 1 ? 'wish' : 'wishes'}',
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openWishList,
           ),
-        ListTile(
-          key: const ValueKey('add-my-idea'),
-          leading: AreaTile(
-            icon: Icons.redeem_outlined,
-            size: 36,
-            colour: AreaColour.birthdays,
-          ),
-          title: const Text('Add a present idea'),
-          subtitle: ideas.isEmpty
-              ? const Text('Your household can see what you’d like')
-              : null,
-          trailing: const Icon(Icons.add_rounded),
-          onTap: _editIdea,
-        ),
       ],
     ),
     const SizedBox(height: 14),
@@ -1064,54 +1034,44 @@ class _PersonPageState extends State<PersonPage> {
     ),
   ];
 
-  static List<String> _ideaDetails(HouseholdRecord idea) => [
-    for (final key in const ['notes', 'link'])
-      if ((idea.fields[key] ?? '').isNotEmpty) idea.fields[key]!,
-  ];
-
-  /// What someone in the household would like, ready to add to your gifts.
-  List<Widget> _memberIdeas(
+  /// What someone in the household has on their Wish List, ready to add to
+  /// your gifts.
+  List<Widget> _wishList(
     HouseholdRecord person,
     String firstName,
-    List<HouseholdRecord> ideas,
+    List<HouseholdRecord> wishes,
     List<HouseholdRecord> gifts,
-  ) {
-    String plain(HouseholdRecord record) =>
-        (record.fields['title'] ?? '').trim().toLowerCase();
-    final planned = {for (final gift in gifts) plain(gift)};
-    return [
-      SettingsLabel('What $firstName would like'),
-      SettingsGroup(
-        key: const ValueKey('member-ideas'),
-        children: [
-          if (ideas.isEmpty)
-            ListTile(
-              title: const Text('No present ideas yet'),
-              subtitle: Text(
-                'Ideas $firstName adds for themselves show up here.',
-              ),
+  ) => [
+    SettingsLabel('$firstName’s Wish List'),
+    SettingsGroup(
+      key: const ValueKey('member-wishes'),
+      children: [
+        if (wishes.isEmpty)
+          ListTile(
+            title: const Text('Nothing on it yet'),
+            subtitle: Text('What $firstName adds shows up here.'),
+          ),
+        for (final wish in wishes)
+          ListTile(
+            key: ValueKey('member-wish-${wish.id}'),
+            leading: const RyIconTile('section-gifts', size: 36),
+            title: Text(wish.fields['title'] ?? ''),
+            subtitle: switch ([
+              for (final key in const ['notes', 'link'])
+                if ((wish.fields[key] ?? '').isNotEmpty) wish.fields[key]!,
+            ]) {
+              final lines when lines.isNotEmpty => Text(lines.join('\n')),
+              _ => null,
+            },
+            trailing: PlanWishButton(
+              wish: wish,
+              planned: isWishPlanned(wish, gifts),
+              onPlan: () => _planWish(person, wish),
             ),
-          for (final idea in ideas)
-            ListTile(
-              key: ValueKey('member-idea-${idea.id}'),
-              leading: const RyIconTile('section-gifts', size: 36),
-              title: Text(idea.fields['title'] ?? ''),
-              subtitle: switch (_ideaDetails(idea)) {
-                final lines when lines.isNotEmpty => Text(lines.join('\n')),
-                _ => null,
-              },
-              trailing: planned.contains(plain(idea))
-                  ? Text('In your gifts', style: TextStyle(color: muted))
-                  : IconButton(
-                      tooltip: 'Add ${idea.fields['title']} to your gifts',
-                      icon: const Icon(Icons.add_rounded),
-                      onPressed: () => _planIdea(person, idea),
-                    ),
-            ),
-        ],
-      ),
-    ];
-  }
+          ),
+      ],
+    ),
+  ];
 
   Widget _body(
     BuildContext context,
@@ -1120,7 +1080,8 @@ class _PersonPageState extends State<PersonPage> {
     List<HouseholdRecord> tasks,
     KeepInTouch? keep,
     List<HouseholdRecord> milestones,
-    List<HouseholdRecord> ideas,
+    List<HouseholdRecord> wishes,
+    int? myWishes,
   ) {
     final today = _today();
     final firstName = (person.fields['title'] ?? '').trim().split(' ').first;
@@ -1178,7 +1139,7 @@ class _PersonPageState extends State<PersonPage> {
             ),
             const SizedBox(height: 14),
             if (_me)
-              ..._aboutMe(person, line, ideas)
+              ..._aboutMe(person, line, myWishes)
             else if (keep != null)
               KeepInTouchCard(
                 firstName: firstName,
@@ -1250,7 +1211,7 @@ class _PersonPageState extends State<PersonPage> {
               ),
             ],
             if (!_me && isHouseholdMember(person))
-              ..._memberIdeas(person, firstName, ideas, gifts),
+              ..._wishList(person, firstName, wishes, gifts),
             const SettingsLabel('Milestones'),
             _milestones(person, milestones, today),
             if (keep != null && keep.log.isNotEmpty) ...[
