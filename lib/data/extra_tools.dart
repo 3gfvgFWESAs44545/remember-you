@@ -60,7 +60,12 @@ enum AppList {
       if (!list.onByDefault) list,
   ];
 
-  bool isOn(String? saved) => onByDefault ? saved != 'yes' : saved == 'yes';
+  /// Whether [saved] leaves the list on. The Wish List starts on in a
+  /// household, as it's how the others know what to get you.
+  bool isOn(String? saved, {bool household = false}) => onByDefault
+      ? saved != 'yes'
+      : saved == 'yes' ||
+            (saved == null && household && this == AppList.wishes);
 
   String settingFor(bool on) => (onByDefault ? !on : on) ? 'yes' : 'no';
 }
@@ -71,7 +76,7 @@ extension AppListSettings on AppDatabase {
     final settings = await readSettings();
     return {
       for (final list in AppList.values)
-        if (list.isOn(settings[list.setting])) list,
+        if (list.isOn(settings[list.setting], household: isHousehold)) list,
     };
   }
 

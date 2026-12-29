@@ -27,6 +27,7 @@ import 'package:remember_you/features/backup/backup_platform.dart';
 import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/household/household_locked_page.dart';
 import 'package:remember_you/features/household/household_settings_page.dart';
+import 'package:remember_you/features/occasions/planning_page.dart';
 import 'package:remember_you/features/people/people_page.dart';
 import 'package:remember_you/features/settings/about_page.dart';
 import 'package:remember_you/features/settings/help_pages.dart';
@@ -546,6 +547,28 @@ void main() {
     await shoot(tester, 'your-page');
     await openPage(tester, PersonPage(database: robin, personId: partner));
     await shoot(tester, 'member-ideas');
+    late int christmas;
+    await tester.runAsync(() async {
+      await robin.saveRecord(RecordKind.occasions, {
+        'title': 'Christmas',
+        'occasionArt': 'christmas',
+        'date': '${DateTime.now().year + 1}-12-25',
+        'recurrence': 'Yearly',
+      });
+      christmas = (await robin.loadRecords(RecordKind.occasions)).single.id;
+    });
+    await openPage(
+      tester,
+      PlanningPage(
+        database: robin,
+        kind: RecordKind.occasions,
+        title: 'Occasions',
+        icon: Icons.event_outlined,
+        tint: paper,
+        openOccasionId: christmas,
+      ),
+    );
+    await shoot(tester, 'occasion-wish-list');
   });
 
   testWidgets('settings', (tester) async {

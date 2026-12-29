@@ -13,10 +13,12 @@ import 'occasion_history_page.dart';
 import 'occasion_starter_checklists.dart';
 import 'plan_dialogs.dart';
 import '../lists/assignee.dart';
+import '../lists/wish_list_sheet.dart';
 import '../people/about_you_page.dart' show SurpriseNote;
 import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 import '../../data/milestones.dart';
+import '../../data/occasion_calendar.dart';
 import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
 
@@ -106,6 +108,9 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       List<HouseholdRecord> people,
       List<HouseholdRecord> tasks,
       HouseholdRoster roster,
+
+      /// What the household members this plan is for would like, by person.
+      Map<int, List<HouseholdRecord>> wishes,
     })
   >
   _load() async {
@@ -121,13 +126,19 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
     final tasks = widget.isBirthday
         ? const <HouseholdRecord>[]
         : await widget.database.loadRecords(RecordKind.tasks);
+    final record = records
+        .where((record) => record.id == widget.recordId)
+        .firstOrNull;
     return (
+      wishes: {
+        for (final person in widget.isBirthday ? [?record] : people)
+          if (isHouseholdMember(person))
+            person.id: await widget.database.loadWishesOf(person),
+      },
       roster: await loadHouseholdRoster(widget.database),
       people: people,
       tasks: tasks,
-      record: records
-          .where((record) => record.id == widget.recordId)
-          .firstOrNull,
+      record: record,
       gifts: gifts
           .where(
             (gift) => widget.isBirthday
@@ -450,6 +461,31 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       secondary: add,
     );
   }
+
+  /// Points to [person]'s Wish List, unless there's nothing on it.
+  Widget? _wishList(
+    HouseholdRecord person,
+    List<HouseholdRecord>? wishes, {
+    required String occasion,
+    required Map<String, String> plan,
+  }) => wishes == null || wishes.isEmpty
+      ? null
+      : WishListCard(
+          key: ValueKey('wish-list-${person.id}'),
+          name: person.fields['title']!.trim().split(' ').first,
+          wishes: wishes,
+          onTap: _saving
+              ? null
+              : () => _change(
+                  () => showWishListSheet(
+                    context,
+                    widget.database,
+                    person: person,
+                    occasion: occasion,
+                    plan: plan,
+                  ),
+                ),
+        );
 
   Future<void> _deleteGift(HouseholdRecord gift) async {
     final confirmed = await showDialog<bool>(
@@ -989,6 +1025,17 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                           style: TextStyle(color: muted),
                         ),
                       ),
+                    if (birthday != null && doneGifts.isEmpty)
+                      ?_wishList(
+                        record,
+                        plan.wishes[record.id],
+                        occasion: 'birthday',
+                        plan: {
+                          'occasion': 'Birthday',
+                          'occasionDate': dateValue(birthday),
+                          'birthdayGiftYear': '${birthday.year}',
+                        },
+                      ),
                     // Whoever is still to buy for comes first.
                     for (final entry in [
                       ...giftPeople.where((entry) => entry.stillToBuyFor),
@@ -1021,6 +1068,13 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                           ],
                         ),
                       ),
+                      if (entry.stillToBuyFor)
+                        ?_wishList(
+                          entry.person,
+                          plan.wishes[entry.person.id],
+                          occasion: name,
+                          plan: giftOccasionFields(record),
+                        ),
                     ],
                     if (otherGifts.isNotEmpty)
                       for (final MapEntry(key: person, value: personGifts)

@@ -1,22 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/design.dart';
+import '../../app/ry_icons.dart';
 import '../../data/app_database.dart';
 import 'wish_settings_page.dart';
 
-/// Adds or edits one of your own present ideas. Returns true once saved.
-/// [share] ticks **Share with household** on a new one; left out, the Wish
-/// List's own setting decides.
+/// Adds or edits something on your own Wish List. Returns true once saved.
 Future<bool> editWish(
   BuildContext context,
   AppDatabase database, {
   HouseholdRecord? record,
-  bool? share,
 }) async {
   final household = database.isHousehold;
   final login = household
       ? await database.readSetting(householdLoginKey) ?? ''
       : '';
-  final shareNew = share ?? await loadWishesShareByDefault(database);
+  final shareNew = await loadWishesShareByDefault(database);
   if (!context.mounted) return false;
   final result = await showDialog<Map<String, String>>(
     context: context,
@@ -97,7 +96,9 @@ class _WishEditorState extends State<_WishEditor> {
           TextFormField(
             controller: _title,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Gift idea'),
+            decoration: const InputDecoration(
+              labelText: 'What would you like?',
+            ),
             validator: (value) =>
                 (value ?? '').trim().isEmpty ? 'Enter a name.' : null,
           ),
@@ -121,7 +122,7 @@ class _WishEditorState extends State<_WishEditor> {
               subtitle: Text(
                 widget.login.isEmpty
                     ? 'Sync with GitHub before sharing.'
-                    : 'Other members can see this idea after they sync.',
+                    : 'The others can see it once they sync.',
               ),
               onChanged: widget.login.isEmpty
                   ? null
@@ -136,6 +137,76 @@ class _WishEditorState extends State<_WishEditor> {
         child: const Text('Cancel'),
       ),
       FilledButton(onPressed: _submit, child: const Text('Save')),
+    ],
+  );
+}
+
+/// Adds a household member's wish to your own gifts, or says it's there.
+class PlanWishButton extends StatelessWidget {
+  const PlanWishButton({
+    super.key,
+    required this.wish,
+    required this.planned,
+    required this.onPlan,
+  });
+
+  final HouseholdRecord wish;
+  final bool planned;
+  final VoidCallback? onPlan;
+
+  @override
+  Widget build(BuildContext context) => planned
+      ? Text('In your gifts', style: TextStyle(color: muted))
+      : IconButton(
+          tooltip: 'Add ${wish.fields['title']} to your gifts',
+          icon: const Icon(Icons.add_rounded),
+          onPressed: onPlan,
+        );
+}
+
+/// A household member's wishes, each ready to add to your gifts.
+class WishGroup extends StatelessWidget {
+  const WishGroup({
+    super.key,
+    required this.wishes,
+    required this.gifts,
+    required this.name,
+    required this.onPlan,
+  });
+
+  final List<HouseholdRecord> wishes;
+
+  /// What you're already getting them.
+  final List<HouseholdRecord> gifts;
+  final String name;
+  final ValueChanged<HouseholdRecord>? onPlan;
+
+  @override
+  Widget build(BuildContext context) => SettingsGroup(
+    children: [
+      if (wishes.isEmpty)
+        ListTile(
+          title: const Text('Nothing on it yet'),
+          subtitle: Text('What $name adds shows up here.'),
+        ),
+      for (final wish in wishes)
+        ListTile(
+          key: ValueKey('member-wish-${wish.id}'),
+          leading: const RyIconTile('section-gifts', size: 36),
+          title: Text(wish.fields['title'] ?? ''),
+          subtitle: switch ([
+            for (final key in const ['notes', 'link'])
+              if ((wish.fields[key] ?? '').isNotEmpty) wish.fields[key]!,
+          ]) {
+            final lines when lines.isNotEmpty => Text(lines.join('\n')),
+            _ => null,
+          },
+          trailing: PlanWishButton(
+            wish: wish,
+            planned: isWishPlanned(wish, gifts),
+            onPlan: onPlan == null ? null : () => onPlan!(wish),
+          ),
+        ),
     ],
   );
 }

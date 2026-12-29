@@ -22,6 +22,19 @@ const _birthdayPlanFields = {
 bool isHouseholdMember(HouseholdRecord person) =>
     (person.fields[memberField] ?? '').isNotEmpty;
 
+/// Whether [gift] is still an idea, and not for any occasion or birthday yet.
+bool isLooseGiftIdea(HouseholdRecord gift) =>
+    isGiftOutstanding(gift) &&
+    (gift.fields['occasionId'] ?? '').isEmpty &&
+    (gift.fields['birthdayGiftYear'] ?? '').isEmpty;
+
+/// Whether one of [gifts] is [wish], going by its name.
+bool isWishPlanned(HouseholdRecord wish, Iterable<HouseholdRecord> gifts) {
+  String plain(HouseholdRecord record) =>
+      (record.fields['title'] ?? '').trim().toLowerCase();
+  return gifts.any((gift) => plain(gift) == plain(wish));
+}
+
 /// The fields of a [kind] of record that are shared, which for a person
 /// depends on whether they're in the household.
 Set<String> _shareableFields(RecordKind kind, Map<String, String> fields) {
@@ -138,8 +151,8 @@ extension HouseholdPeople on AppDatabase {
     return me.id;
   }
 
-  /// Present ideas a member has shared for themselves, newest first.
-  Future<List<HouseholdRecord>> loadIdeasFrom(HouseholdRecord person) async {
+  /// What a member has shared from their Wish List, newest first.
+  Future<List<HouseholdRecord>> loadWishesOf(HouseholdRecord person) async {
     final member = person.fields[memberField] ?? '';
     if (member.isEmpty) return const [];
     return [
@@ -152,6 +165,43 @@ extension HouseholdPeople on AppDatabase {
           wish,
     ];
   }
+
+  /// Saves [wish] as a gift idea for [person], the member who'd like it. It
+  /// stays on this phone. [plan] holds the fields that put it on an occasion
+  /// or birthday; if it's already an idea that isn't for anything, that one
+  /// goes on it.
+  Future<void> planWish(
+    HouseholdRecord person,
+    HouseholdRecord wish, {
+    Map<String, String> plan = const {},
+  }) => transaction(() async {
+    final idea = [
+      for (final gift in await loadRecords(RecordKind.gifts))
+        if (gift.fields['personId'] == '${person.id}' &&
+            isLooseGiftIdea(gift) &&
+            isWishPlanned(wish, [gift]))
+          gift,
+    ].firstOrNull;
+    if (idea != null) {
+      await saveRecord(
+        RecordKind.gifts,
+        {...idea.fields, ...plan},
+        id: idea.id,
+        expected: idea.fields,
+      );
+      return;
+    }
+    await saveRecord(RecordKind.gifts, {
+      'title': wish.fields['title']!,
+      'status': 'Idea',
+      'visibility': 'Private surprise',
+      'person': person.fields['title']!,
+      'personId': '${person.id}',
+      for (final key in const ['link', 'notes'])
+        if ((wish.fields[key] ?? '').isNotEmpty) key: wish.fields[key]!,
+      ...plan,
+    });
+  });
 
   /// Leaves out whatever is planned for whoever uses this phone: gifts, and
   /// the automatic "Arrange and buy a gift" tasks shared by earlier versions.

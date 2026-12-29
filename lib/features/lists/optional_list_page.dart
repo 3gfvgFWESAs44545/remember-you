@@ -26,6 +26,10 @@ typedef _ListData = ({
   List<HouseholdRecord> occasions,
   HouseholdRoster roster,
   TaskPreferences? tasks,
+
+  /// The others in the household by their lower-case login, and what you're
+  /// getting them, to plan their wishes.
+  Map<String, ({HouseholdRecord person, List<HouseholdRecord> gifts})> members,
 });
 
 enum _TaskFilter { all, today, repeating, mine }
@@ -37,6 +41,7 @@ class OptionalListPage extends StatefulWidget {
     required this.list,
     required this.onChanged,
     this.addOnOpen = false,
+    this.showAppBar = false,
     this.highlightRecordId,
   });
 
@@ -44,6 +49,9 @@ class OptionalListPage extends StatefulWidget {
   final AppList list;
   final Future<void> Function() onChanged;
   final bool addOnOpen;
+
+  /// For the way back, when it's opened from another screen.
+  final bool showAppBar;
 
   /// A task opened from a phone reminder: scrolled to and marked.
   final int? highlightRecordId;
@@ -135,8 +143,34 @@ class _OptionalListPageState extends State<OptionalListPage> {
       tasks: widget.list == AppList.tasks
           ? await loadTaskPreferences(db)
           : null,
+      members: {
+        if (widget.list == AppList.wishes && db.isHousehold)
+          ...await _loadMembers(),
+      },
     );
   }
+
+  Future<Map<String, ({HouseholdRecord person, List<HouseholdRecord> gifts})>>
+  _loadMembers() async {
+    final gifts = await widget.database.loadRecords(RecordKind.gifts);
+    return {
+      for (final person in await widget.database.loadPeopleToBuyFor())
+        if (isHouseholdMember(person))
+          person.fields[memberField]!.trim().toLowerCase(): (
+            person: person,
+            gifts: [
+              for (final gift in gifts)
+                if (gift.fields['personId'] == '${person.id}') gift,
+            ],
+          ),
+    };
+  }
+
+  Future<void> _plan(HouseholdRecord person, HouseholdRecord wish) =>
+      _save(() async {
+        await widget.database.planWish(person, wish);
+        if (mounted) _message('Added to your gifts. Only you can see it.');
+      });
 
   void _reload() => setState(() {
     _data = _load();
@@ -247,6 +281,10 @@ class _OptionalListPageState extends State<OptionalListPage> {
             author.toLowerCase() == data.roster.me.toLowerCase());
   }
 
+  /// Who a shared wish belongs to, by their lower-case name or login.
+  static String _owner(HouseholdRecord wish) =>
+      (wish.fields['addedBy'] ?? '').trim().toLowerCase();
+
   Future<void> _copy(Iterable<HouseholdRecord> wishes) async {
     final message = [
       for (final wish in wishes)
@@ -289,12 +327,10 @@ class _OptionalListPageState extends State<OptionalListPage> {
     ].join(' · ');
     final lines = [
       if (taskLine.isNotEmpty) taskLine,
-      if (wish)
-        mine
-            ? (fields['visibility'] == 'Household'
-                  ? 'Shared with household'
-                  : 'Private')
-            : 'From @${fields['addedBy']}',
+      if (wish && mine && widget.database.isHousehold)
+        fields['visibility'] == 'Household'
+            ? 'Shared with household'
+            : 'Private, only you can see it',
       if (wish && (fields['link'] ?? '').isNotEmpty) fields['link']!,
       if (wish && (fields['notes'] ?? '').isNotEmpty) fields['notes']!,
     ];
@@ -354,6 +390,13 @@ class _OptionalListPageState extends State<OptionalListPage> {
                     radius: 14,
                   ),
                 ),
+              if (!mine)
+                if (data.members[_owner(record)] case final member?)
+                  PlanWishButton(
+                    wish: record,
+                    planned: isWishPlanned(record, member.gifts),
+                    onPlan: _saving ? null : () => _plan(member.person, record),
+                  ),
               PopupMenuButton<String>(
                 tooltip: 'Options for $title',
                 enabled: !_saving,
@@ -371,7 +414,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
                   if (wish)
                     const PopupMenuItem(
                       value: 'copy',
-                      child: Text('Copy idea'),
+                      child: Text('Copy wish'),
                     ),
                   if (mine) ...[
                     const PopupMenuItem(value: 'edit', child: Text('Edit')),
@@ -528,7 +571,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
   Widget _list(_ListData data) {
     final filterLabel = switch (widget.list) {
       AppList.tasks => null,
-      AppList.wishes when widget.database.isHousehold => 'My ideas only',
+      AppList.wishes when widget.database.isHousehold => 'My wishes only',
       _ => null,
     };
     final today = DateUtils.dateOnly(DateTime.now());
@@ -697,7 +740,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
             data.records.isNotEmpty &&
             records.isEmpty)
           const Text('No items match this filter.'),
-        if (wish && mine.isNotEmpty && shared.isNotEmpty) _section('My ideas'),
+        if (wish && mine.isNotEmpty && shared.isNotEmpty) _section('My wishes'),
         for (final entry in activeEntries)
           entry.group == null
               ? _item(entry.record!, data)
@@ -709,9 +752,17 @@ class _OptionalListPageState extends State<OptionalListPage> {
                 ? _item(entry.record!, data)
                 : _giftGroup(entry.group!, data),
         ],
-        if (shared.isNotEmpty) ...[
-          _section('From your household'),
-          for (final record in shared) _item(record, data),
+        for (final MapEntry(key: owner, value: name) in {
+          for (final wish in shared)
+            _owner(wish): (wish.fields['addedBy'] ?? '').trim(),
+        }.entries) ...[
+          _section(
+            owner.isEmpty
+                ? 'From your household'
+                : '${data.roster.nameOf(name)}’s wishes',
+          ),
+          for (final record in shared)
+            if (_owner(record) == owner) _item(record, data),
         ],
       ],
     );
@@ -719,6 +770,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    appBar: widget.showAppBar ? AppBar(backgroundColor: paper) : null,
     body: ColoredBox(
       color: paper,
       child: SafeArea(

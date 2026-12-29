@@ -6,8 +6,13 @@ import '../../log_error.dart';
 
 const wishesShareByDefaultKey = 'wishesShareByDefault';
 
+/// Whether a new wish starts shared. In a household it does until someone says
+/// otherwise, since the list is there for the others to see.
 Future<bool> loadWishesShareByDefault(AppDatabase database) async =>
-    await database.readSetting(wishesShareByDefaultKey) == 'yes';
+    switch (await database.readSetting(wishesShareByDefaultKey)) {
+      final saved? => saved == 'yes',
+      null => database.isHousehold,
+    };
 
 /// The settings for the Wish List.
 class WishSettingsPage extends StatefulWidget {

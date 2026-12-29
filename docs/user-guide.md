@@ -122,7 +122,9 @@ Tap the gear for **Task list settings**: allow repeating tasks, count the next o
 
 ### Wish List
 
-Save items you’d like to receive, with an optional shop link and notes. Use **Copy idea** or **Copy my list** to paste the text into a message. Choose **Share with household** on a wish if you’d like other members to see it after syncing. Shared ideas also show on your page in **People**, where the others look for [what you’d like](household-guide.md#3-add-yourselves). In a household, use **Filter → My ideas only** to show just your wishes. Use the gear to share new wishes with the household by default.
+Save what you’d like to receive, with an optional shop link and notes. Use **Copy wish** or **Copy my list** to paste the text into a message.
+
+In a household the Wish List is on from the start, and new wishes are shared. The others see them on [your page in **People**](household-guide.md#3-add-yourselves) and on their own Wish List, where they can tap **+** to add one to their gifts without you knowing. Turn off **Share with household** on a wish to keep it to yourself, or use the gear to start every new one private. **Filter → My wishes only** hides everyone else’s.
 
 ### Recommendations
 
