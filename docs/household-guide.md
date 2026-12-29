@@ -69,6 +69,8 @@ Set **Private surprise** before saving a gift for someone who has household acce
 
 Open **More**, tap the gear and turn on **Tasks** or **Wish List** on each phone that should show the list. Sync to bring over shared records. If you assign a task, other members can see the task. The assignee gets assignment and due-date alerts after syncing on Android with phone reminders on. Shared wishes appear alongside your own wishes.
 
+The checklists on occasions, birthdays and Life Admin can be shared out too. Tap **Anyone** under a task and choose who’s doing it. They get an alert that opens the plan, and the task stays theirs when the occasion or renewal comes round again. A Life Admin item needs its **Visibility** set to **Household** first. A household member’s own birthday plan can’t be shared out, because it stays on your phone as a surprise for them.
+
 | Assigned tasks | Shared wish list |
 | :---: | :---: |
 | <img src="screenshots/household-tasks.png" width="238" alt="Fictional household members assigned to sample tasks"> | <img src="screenshots/household-wishes.png" width="238" alt="Fictional household member’s shared gift wish"> |

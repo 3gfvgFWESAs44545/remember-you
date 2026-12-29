@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
@@ -7,8 +5,10 @@ import '../../app/palette.dart';
 import '../../app/face_picker.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
+import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
 import '../people/people_gifts.dart';
+import 'assignee.dart';
 
 /// Adds or edits a task on its own page, laid out like New gift. Saves or
 /// deletes it, and returns true when something changed.
@@ -18,21 +18,7 @@ Future<bool> editTask(
   HouseholdRecord? record,
   int? personId,
 }) async {
-  final household = database.isHousehold;
-  final login = household
-      ? await database.readSetting(householdLoginKey) ?? ''
-      : '';
-  var members = <String>[];
-  if (household) {
-    try {
-      final parsed = jsonDecode(
-        await database.readSetting(householdMembersKey) ?? '[]',
-      );
-      if (parsed is List) members = parsed.whereType<String>().toList();
-    } on FormatException {
-      // A later sync refreshes the roster.
-    }
-  }
+  final roster = await loadHouseholdRoster(database);
   final preferences = await loadTaskPreferences(database);
   final people = await database.loadRecords(RecordKind.people);
   final me = (await database.loadMyself())?.id;
@@ -43,8 +29,7 @@ Future<bool> editTask(
       builder: (_) => TaskEditorPage(
         record: record,
         people: people,
-        members: members,
-        login: login,
+        roster: roster,
         myId: me,
         allowRepeats: preferences.allowRepeats,
         assignToMe: preferences.assignToMe,
@@ -92,8 +77,7 @@ class TaskEditorPage extends StatefulWidget {
     super.key,
     this.record,
     required this.people,
-    required this.members,
-    required this.login,
+    required this.roster,
     required this.allowRepeats,
     required this.assignToMe,
     this.personId,
@@ -105,8 +89,7 @@ class TaskEditorPage extends StatefulWidget {
 
   final HouseholdRecord? record;
   final List<HouseholdRecord> people;
-  final List<String> members;
-  final String login;
+  final HouseholdRoster roster;
   final bool allowRepeats;
   final bool assignToMe;
   final int? personId;
@@ -121,7 +104,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   late final _title = TextEditingController(text: _fields['title']);
   late final _notes = TextEditingController(text: _fields['notes']);
   late String _assignee = widget.record == null
-      ? (widget.assignToMe ? widget.login : '')
+      ? (widget.assignToMe ? widget.roster.me : '')
       : _fields['assignedTo'] ?? '';
   late int? _person =
       widget.personId ?? int.tryParse(_fields['personId'] ?? '');
@@ -255,11 +238,6 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.record != null;
-    final members = {
-      if (widget.login.isNotEmpty) widget.login,
-      ...widget.members,
-      if (_assignee.isNotEmpty) _assignee,
-    };
     final people = [...widget.people]
       ..sort(
         (a, b) => (a.fields['title'] ?? '').toLowerCase().compareTo(
@@ -307,27 +285,14 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       ? 'Say what needs doing.'
                       : null,
                 ),
-                if (members.isNotEmpty) ...[
+                if (widget.roster.choices(_assignee).isNotEmpty) ...[
                   _question('Who’s doing it?'),
                   FacePicker(
-                    options: [
-                      for (final member in members)
-                        FaceOption(
-                          label: member == widget.login ? 'Me' : '@$member',
-                          colour: member == widget.login
-                              ? AreaColour.ink
-                              : AreaColour.occasions,
-                          selected: _assignee == member,
-                          onTap: () => setState(() => _assignee = member),
-                        ),
-                      FaceOption(
-                        label: 'Anyone',
-                        icon: Icons.groups_outlined,
-                        colour: AreaColour.admin,
-                        selected: _assignee.isEmpty,
-                        onTap: () => setState(() => _assignee = ''),
-                      ),
-                    ],
+                    options: assigneeOptions(
+                      widget.roster,
+                      assigned: _assignee,
+                      onChanged: (member) => setState(() => _assignee = member),
+                    ),
                   ),
                 ],
                 if (people.isNotEmpty) ...[
@@ -364,7 +329,12 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                         title: Text('Keep it from ${person.fields['title']}'),
                         subtitle: Text(
                           _hidden
-                              ? 'Only on this phone, for you'
+                              ? _assignee.isEmpty ||
+                                        widget.roster.isMe(_assignee)
+                                    ? 'Only on this phone, for you'
+                                    : 'Only on this phone, so '
+                                          '${widget.roster.nameOf(_assignee)} '
+                                          'won’t see it either'
                               : 'Your whole household can see it',
                         ),
                         value: _hidden,

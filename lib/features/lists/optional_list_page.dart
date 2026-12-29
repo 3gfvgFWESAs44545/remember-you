@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -9,9 +8,11 @@ import '../../app/list_filter_button.dart';
 import '../../data/extra_tools.dart';
 import '../../data/app_database.dart';
 import '../../data/occasion_gift_people.dart';
+import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
 import '../occasions/occasion_art.dart';
 import '../occasions/planning_page.dart';
+import 'assignee.dart';
 import 'wish_editor.dart';
 import 'wish_settings_page.dart';
 import 'task_editor_page.dart';
@@ -23,8 +24,7 @@ typedef _ListData = ({
 
   /// Occasions, to open the one an automatic gift task belongs to.
   List<HouseholdRecord> occasions,
-  List<String> members,
-  String login,
+  HouseholdRoster roster,
   TaskPreferences? tasks,
 });
 
@@ -126,26 +126,12 @@ class _OptionalListPageState extends State<OptionalListPage> {
 
   Future<_ListData> _load() async {
     final db = widget.database;
-    final login = db.isHousehold
-        ? await db.readSetting(householdLoginKey) ?? ''
-        : '';
-    final rawMembers = db.isHousehold
-        ? await db.readSetting(householdMembersKey)
-        : null;
-    List<String> members = [];
-    try {
-      final parsed = jsonDecode(rawMembers ?? '[]');
-      if (parsed is List) members = parsed.whereType<String>().toList();
-    } on FormatException {
-      // A later household sync refreshes the roster.
-    }
     return (
       records: await db.loadRecords(_kind),
       occasions: widget.list == AppList.tasks
           ? await db.loadRecords(RecordKind.occasions)
           : const <HouseholdRecord>[],
-      members: members,
-      login: login,
+      roster: await loadHouseholdRoster(db),
       tasks: widget.list == AppList.tasks
           ? await loadTaskPreferences(db)
           : null,
@@ -257,7 +243,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
   bool _mine(HouseholdRecord wish, _ListData data) {
     final author = wish.fields['addedBy'];
     return wish.fields['visibility'] != 'Household' ||
-        (author != null && author.toLowerCase() == data.login.toLowerCase());
+        (author != null &&
+            author.toLowerCase() == data.roster.me.toLowerCase());
   }
 
   Future<void> _copy(Iterable<HouseholdRecord> wishes) async {
@@ -289,18 +276,16 @@ class _OptionalListPageState extends State<OptionalListPage> {
     final mine = !wish || _mine(record, data);
     final repeat = task ? TaskRepeat.parse(fields['repeat']) : null;
     final assignee = fields['assignedTo'] ?? '';
-    // One short line for a task: repeat, due date, who it's for, and who
-    // it's assigned to when that isn't you.
+    // One short line for a task: repeat, due date, who it's for, and who's
+    // doing it when that isn't you.
     final taskLine = [
       if (repeat != null) '↻ ${repeat.label}',
       if (task && DateTime.tryParse(fields['date'] ?? '') != null)
         'Due ${_date(fields['date']!)}',
       if (task && (fields['person'] ?? '').isNotEmpty)
         'For ${fields['person']}',
-      if (task &&
-          assignee.isNotEmpty &&
-          assignee.toLowerCase() != data.login.toLowerCase())
-        '@$assignee',
+      if (task && assignee.isNotEmpty && !data.roster.isMe(assignee))
+        data.roster.nameOf(assignee),
     ].join(' · ');
     final lines = [
       if (taskLine.isNotEmpty) taskLine,
@@ -358,6 +343,17 @@ class _OptionalListPageState extends State<OptionalListPage> {
                       )
                     : ListTile(title: Text(title), subtitle: footer),
               ),
+              if (task && assignee.isNotEmpty)
+                Tooltip(
+                  message: data.roster.isMe(assignee)
+                      ? 'You’re doing it'
+                      : '${data.roster.nameOf(assignee)} is doing it',
+                  child: AssigneeFace(
+                    roster: data.roster,
+                    assigned: assignee,
+                    radius: 14,
+                  ),
+                ),
               PopupMenuButton<String>(
                 tooltip: 'Options for $title',
                 enabled: !_saving,
@@ -555,14 +551,14 @@ class _OptionalListPageState extends State<OptionalListPage> {
                 fields['date']!.compareTo(dateValue(today)) <= 0,
           _TaskFilter.repeating => TaskRepeat.parse(fields['repeat']) != null,
           _TaskFilter.mine =>
-            fields['assignedTo']?.toLowerCase() == data.login.toLowerCase(),
+            fields['assignedTo']?.toLowerCase() == data.roster.me.toLowerCase(),
         };
       }
       if (!_filtered || filterLabel == null) return true;
       return switch (widget.list) {
         AppList.tasks =>
           record.fields['assignedTo']?.toLowerCase() ==
-              data.login.toLowerCase(),
+              data.roster.me.toLowerCase(),
         AppList.wishes => _mine(record, data),
         _ => false,
       };
@@ -665,7 +661,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
             runSpacing: 8,
             children: [
               for (final filter in _TaskFilter.values)
-                if (filter != _TaskFilter.mine || data.login.isNotEmpty)
+                if (filter != _TaskFilter.mine || data.roster.me.isNotEmpty)
                   ChoiceChip(
                     label: Text(switch (filter) {
                       _TaskFilter.all => 'All',

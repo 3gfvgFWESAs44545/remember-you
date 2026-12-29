@@ -116,7 +116,7 @@ void main() {
         ...person.fields,
         'birthdayTaskYear': '2027',
         'birthdayTasks': writeOccasionTasks([
-          (title: 'Order the secret cake', done: false),
+          planTask('Order the secret cake'),
         ]),
       },
       id: person.id,
@@ -155,9 +155,7 @@ void main() {
       'giftOccasions': 'birthday,christmas',
       'date': '1991-03-09',
       'birthdayTaskYear': '2027',
-      'birthdayTasks': writeOccasionTasks([
-        (title: 'Hire a hall', done: false),
-      ]),
+      'birthdayTasks': writeOccasionTasks([planTask('Hire a hall')]),
     });
     final before = await _person(robin, 'Alex Moss');
     await robin.saveRecord(RecordKind.gifts, {

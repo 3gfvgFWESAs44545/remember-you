@@ -248,7 +248,7 @@ Map<String, String>? movedOnMilestone(
         ),
       );
       updated['tasks'] = writeOccasionTasks(
-        tasks.map((task) => (title: task.title, done: false)),
+        tasks.map((task) => task.copyWith(done: false)),
       );
     }
   }

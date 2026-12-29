@@ -90,7 +90,7 @@ void main() {
           'title': 'Milo graduated uni',
           'date': '2026-06-28',
           'occasionOccurrence': '2026',
-          'tasks': writeOccasionTasks([(title: 'Send a card', done: true)]),
+          'tasks': writeOccasionTasks([planTask('Send a card', done: true)]),
         },
       );
       // On the day itself, nothing changes.
@@ -98,9 +98,7 @@ void main() {
       final moved = movedOnMilestone(fields, DateTime(2026, 6, 29))!;
       expect(moved['date'], '2027-06-28');
       expect(moved['occasionOccurrence'], '2027');
-      expect(readOccasionTasks(moved['tasks']), [
-        (title: 'Send a card', done: false),
-      ]);
+      expect(readOccasionTasks(moved['tasks']), [planTask('Send a card')]);
       final history = readPlanHistory(moved['planHistory']);
       expect(history.single.order, 2026);
       expect(history.single.tasks.single.done, isTrue);

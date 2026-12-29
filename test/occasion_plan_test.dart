@@ -26,9 +26,9 @@ void main() {
           'title': 'Avery',
           'date': dateValue(DateTime(1994, birthday.month, birthday.day)),
           'birthdayTaskYear': '${birthday.year}',
-          'birthdayTasks': writeOccasionTasks(const [
-            (title: 'Choose a card', done: true),
-            (title: 'Bake the cake', done: false),
+          'birthdayTasks': writeOccasionTasks([
+            planTask('Choose a card', done: true),
+            planTask('Bake the cake'),
           ]),
         });
         await database.saveRecord(RecordKind.people, {'title': 'James'});
@@ -532,8 +532,8 @@ void main() {
         'occasionArt': 'halloween',
         'date': dateValue(DateTime.now()),
         'recurrence': 'Yearly',
-        'tasks': writeOccasionTasks(const [
-          (title: 'Ask neighbours about the street party', done: false),
+        'tasks': writeOccasionTasks([
+          planTask('Ask neighbours about the street party'),
         ]),
       });
       await database.saveRecord(RecordKind.occasions, {
@@ -573,8 +573,8 @@ void main() {
         'title': 'Avery',
         'date': dateValue(DateTime(1994, birthday.month, birthday.day)),
         'birthdayTaskYear': '${birthday.year - 1}',
-        'birthdayTasks': writeOccasionTasks(const [
-          (title: 'Order or bake a birthday cake', done: true),
+        'birthdayTasks': writeOccasionTasks([
+          planTask('Order or bake a birthday cake', done: true),
         ]),
       });
     });

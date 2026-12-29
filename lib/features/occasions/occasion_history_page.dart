@@ -134,7 +134,7 @@ class _OccasionHistoryPageState extends State<OccasionHistoryPage> {
       () => widget.onSaveTasks(entry, [
         ...entry.tasks,
         // Most often something you did but hadn't written down.
-        (title: title, done: true),
+        planTask(title, done: true),
       ]),
     );
   }
@@ -150,7 +150,7 @@ class _OccasionHistoryPageState extends State<OccasionHistoryPage> {
     if (title.isEmpty) {
       tasks.removeAt(index);
     } else {
-      tasks[index] = (title: title, done: task.done);
+      tasks[index] = task.copyWith(title: title);
     }
     await _change(() => widget.onSaveTasks(entry, tasks));
   }
@@ -176,8 +176,7 @@ class _OccasionHistoryPageState extends State<OccasionHistoryPage> {
           : (done) => _change(
               () => widget.onSaveTasks(
                 entry,
-                [...entry.tasks]
-                  ..[index] = (title: task.title, done: done ?? false),
+                [...entry.tasks]..[index] = task.copyWith(done: done ?? false),
               ),
             ),
       secondary: IconButton(

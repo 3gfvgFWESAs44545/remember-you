@@ -79,7 +79,7 @@ Future<List<OccasionTask>> lifeAdminStepsFor(
       database,
       fields['title'] ?? '',
     ))
-      (title: title, done: false),
+      planTask(title),
   ];
 }
 

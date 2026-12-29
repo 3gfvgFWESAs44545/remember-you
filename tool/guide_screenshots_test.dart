@@ -283,10 +283,10 @@ void main() {
         'planHistory': writePlanHistory(const [], (
           order: 0,
           date: dateValue(lastYear),
-          tasks: const [
-            (title: 'Post the cards', done: true),
-            (title: 'Order the turkey', done: true),
-            (title: 'Buy spare batteries', done: false),
+          tasks: [
+            planTask('Post the cards', done: true),
+            planTask('Order the turkey', done: true),
+            planTask('Buy spare batteries'),
           ],
           notes: 'Order the turkey earlier. Everyone loved the paper hats.',
         )),

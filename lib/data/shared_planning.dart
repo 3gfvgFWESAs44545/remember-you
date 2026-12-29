@@ -350,6 +350,7 @@ extension SharedPlanningStorage on AppDatabase {
     }
     final names = <String>{login};
     var listed = [login];
+    var saved = false;
     try {
       listed = await service.syncMemberNames(
         repository: repository,
@@ -357,6 +358,7 @@ extension SharedPlanningStorage on AppDatabase {
         name: login,
       );
       names.addAll(listed);
+      saved = true;
     } catch (error, stack) {
       logError(error, stack);
     }
@@ -365,7 +367,19 @@ extension SharedPlanningStorage on AppDatabase {
         repository: repository,
         token: token,
       );
-      names.addAll([for (final member in members) member.login]);
+      // An owner who chose a name when they set the household up isn't on the
+      // list by their GitHub login. It would look like someone else to give
+      // tasks to, who never gets them.
+      final owner = repository.split('/').first;
+      final ownerGoesByName =
+          saved &&
+          !listed.any((name) => GitHubHouseholdSync.sameMember(name, owner));
+      names.addAll([
+        for (final member in members)
+          if (!ownerGoesByName ||
+              !GitHubHouseholdSync.sameMember(member.login, owner))
+            member.login,
+      ]);
     } catch (error, stack) {
       // A token for one repository may not be allowed to list collaborators.
       logError(error, stack);

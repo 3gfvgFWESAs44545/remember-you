@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -19,6 +20,7 @@ import '../../log_error.dart';
 import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 import '../../data/occasion_rollover.dart';
+import '../../data/task_assignment.dart';
 
 export 'reminder_messages.dart' show ReminderLink;
 
@@ -371,8 +373,8 @@ class ReminderNotifications {
             AppDatabase source,
             int id,
             String marker,
-            String login,
-            String title,
+            String saved,
+            ReminderMessage message,
             ReminderLink link,
           })
         >[];
@@ -391,6 +393,11 @@ class ReminderNotifications {
       final keptElsewhere = !source.isHousehold && database.isHousehold
           ? await source.recordsKeptBy(database)
           : const <int>{};
+      final taskSettings = source.isHousehold
+          ? await source.readSettings()
+          : const <String, String>{};
+      final login = taskSettings[householdLoginKey]?.toLowerCase();
+      final planNotices = <String>{};
       for (final kind in [
         RecordKind.people,
         RecordKind.occasions,
@@ -403,6 +410,45 @@ class ReminderNotifications {
                 : await source.loadRecords(kind)) {
           if (keptElsewhere.contains(record.id)) continue;
           final fields = record.fields;
+          // Checklist tasks someone in the household gave you.
+          final yours = planTasksFor(kind, record, login ?? '', now);
+          if (yours.isNotEmpty) {
+            final marker = '$planTaskNoticePrefix${record.id}';
+            planNotices.add(marker);
+            final known = readPlanTaskNotice(taskSettings[marker]);
+            final fresh = [
+              for (final task in yours)
+                if (!task.done && !known.contains(task.title)) task.title,
+            ];
+            final kept = [
+              for (final task in yours)
+                if (known.contains(task.title)) task.title,
+            ];
+            final noticeId = _stageId(
+              '$workspace/assigned',
+              record.id,
+              timezone.TZDateTime(zone, 2000),
+            );
+            if (yours.any((task) => !task.done)) visibleIds.add(noticeId);
+            if (fresh.isNotEmpty) {
+              assignments.add((
+                source: source,
+                id: noticeId,
+                marker: marker,
+                saved: jsonEncode([...kept, ...fresh]),
+                message: planTasksAssignedMessage(
+                  fresh,
+                  kind == RecordKind.people
+                      ? '${fields['title']}’s birthday'
+                      : fields['title']!,
+                  record.id,
+                ),
+                link: (kind: kind, recordId: record.id, workspace: workspace),
+              ));
+            } else if (kept.length != known.length) {
+              await source.writeSetting(marker, jsonEncode(kept));
+            }
+          }
           final milestone = kind == RecordKind.occasions && isMilestone(fields);
           final gentle = milestone && milestoneGentle(fields);
           final progress = reminderPlanProgress(
@@ -519,10 +565,14 @@ class ReminderNotifications {
           }
         }
       }
-      final taskSettings = source.isHousehold
-          ? await source.readSettings()
-          : const <String, String>{};
-      // Forget assignment notices for tasks that no longer exist.
+      // Forget notices for plans with nothing of yours left on them, and for
+      // tasks that no longer exist.
+      for (final key in taskSettings.keys) {
+        if (key.startsWith(planTaskNoticePrefix) &&
+            !planNotices.contains(key)) {
+          await source.deleteSetting(key);
+        }
+      }
       final taskIds = {for (final task in tasks) '${task.id}'};
       for (final key in taskSettings.keys) {
         if (key.startsWith(_assignmentNoticePrefix) &&
@@ -530,7 +580,6 @@ class ReminderNotifications {
           await source.deleteSetting(key);
         }
       }
-      final login = taskSettings[householdLoginKey]?.toLowerCase();
       for (final task in tasks) {
         if (keptElsewhere.contains(task.id)) continue;
         final fields = task.fields;
@@ -560,8 +609,8 @@ class ReminderNotifications {
               source: source,
               id: noticeId,
               marker: marker,
-              login: login,
-              title: fields['title']!,
+              saved: login,
+              message: taskAssignedMessage(fields['title']!, task.id),
               link: (
                 kind: RecordKind.tasks,
                 recordId: task.id,
@@ -735,18 +784,14 @@ class ReminderNotifications {
       await _plugin.cancel(id: id);
     }
     for (final assignment in assignments) {
-      final message = taskAssignedMessage(
-        assignment.title,
-        assignment.link.recordId,
-      );
       await _plugin.show(
         id: assignment.id,
-        title: message.title,
-        body: message.body,
+        title: assignment.message.title,
+        body: assignment.message.body,
         notificationDetails: _details,
         payload: encodeReminderLink(assignment.link),
       );
-      await assignment.source.writeSetting(assignment.marker, assignment.login);
+      await assignment.source.writeSetting(assignment.marker, assignment.saved);
     }
     for (final entry in scheduled) {
       if (entry.kind == RecordKind.catchUp && activeIds.contains(entry.id)) {

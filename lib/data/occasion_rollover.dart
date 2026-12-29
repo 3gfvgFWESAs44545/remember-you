@@ -52,7 +52,7 @@ Map<String, String>? movedOnOccasion(
     if ((fields['notes'] ?? '').isNotEmpty) 'notes': '',
     if (tasks.isNotEmpty)
       'tasks': writeOccasionTasks(
-        tasks.map((task) => (title: task.title, done: false)),
+        tasks.map((task) => task.copyWith(done: false)),
       ),
   };
 }

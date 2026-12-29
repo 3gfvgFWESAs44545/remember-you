@@ -12,10 +12,12 @@ import 'occasion_art.dart';
 import 'occasion_history_page.dart';
 import 'occasion_starter_checklists.dart';
 import 'plan_dialogs.dart';
+import '../lists/assignee.dart';
 import '../people/about_you_page.dart' show SurpriseNote;
 import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 import '../../data/milestones.dart';
+import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
 
 class OccasionPlanPage extends StatefulWidget {
@@ -103,6 +105,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       List<HouseholdRecord> gifts,
       List<HouseholdRecord> people,
       List<HouseholdRecord> tasks,
+      HouseholdRoster roster,
     })
   >
   _load() async {
@@ -119,6 +122,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
         ? const <HouseholdRecord>[]
         : await widget.database.loadRecords(RecordKind.tasks);
     return (
+      roster: await loadHouseholdRoster(widget.database),
       people: people,
       tasks: tasks,
       record: records
@@ -218,14 +222,37 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       builder: (_) => const PlanTaskDialog(),
     );
     if (title == null || !mounted) return;
-    await saveTasks([...tasks, (title: title, done: false)]);
+    await saveTasks([...tasks, planTask(title)]);
   }
 
-  Widget _task(
+  Future<void> _assignTask(
+    HouseholdRoster roster,
     List<OccasionTask> tasks,
     int index,
     Future<void> Function(List<OccasionTask>) saveTasks,
-  ) {
+  ) async {
+    final task = tasks[index];
+    final member = await pickAssignee(
+      context,
+      roster,
+      task: task.title,
+      assigned: task.assignedTo,
+    );
+    if (member == null || member == task.assignedTo || !mounted) return;
+    if (roster.isMe(member)) {
+      await notePlanTaskTaken(widget.database, widget.recordId, task.title);
+    }
+    await saveTasks([...tasks]..[index] = task.copyWith(assignedTo: member));
+  }
+
+  /// [roster] is who the task can be given to, or null when this plan stays
+  /// on the phone and nobody else would see it.
+  Widget _task(
+    List<OccasionTask> tasks,
+    int index,
+    Future<void> Function(List<OccasionTask>) saveTasks, {
+    HouseholdRoster? roster,
+  }) {
     final task = tasks[index];
     return CheckboxListTile(
       controlAffinity: ListTileControlAffinity.leading,
@@ -236,11 +263,27 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           color: task.done ? inkFor(const Color(0xff536158)) : ink,
         ),
       ),
+      subtitle:
+          roster == null ||
+              (task.done ? task.assignedTo.isEmpty : !roster.canAssign)
+          ? null
+          : Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AssigneeChip(
+                key: ValueKey('plan-task-assignee-$index'),
+                roster: roster,
+                assigned: task.assignedTo,
+                task: task.title,
+                onTap: _saving || task.done
+                    ? null
+                    : () => _assignTask(roster, tasks, index, saveTasks),
+              ),
+            ),
       value: task.done,
       onChanged: _saving
           ? null
           : (checked) => saveTasks(
-              [...tasks]..[index] = (title: task.title, done: checked ?? false),
+              [...tasks]..[index] = task.copyWith(done: checked ?? false),
             ),
       secondary: Row(
         mainAxisSize: MainAxisSize.min,
@@ -256,11 +299,20 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                       builder: (_) => PlanTaskDialog(initial: task.title),
                     );
                     if (result == null || !mounted) return;
+                    // Your own new wording isn't news to you.
+                    if (result.isNotEmpty &&
+                        (roster?.isMe(task.assignedTo) ?? false)) {
+                      await notePlanTaskTaken(
+                        widget.database,
+                        widget.recordId,
+                        result,
+                      );
+                    }
                     final updated = [...tasks];
                     if (result.isEmpty) {
                       updated.removeAt(index);
                     } else {
-                      updated[index] = (title: result, done: task.done);
+                      updated[index] = task.copyWith(title: result);
                     }
                     await saveTasks(updated);
                   },
@@ -876,7 +928,15 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                       child: Column(
                         children: [
                           for (final index in [...pending, ...done])
-                            _task(tasks, index, saveTasks),
+                            _task(
+                              tasks,
+                              index,
+                              saveTasks,
+                              roster:
+                                  birthday != null && isHouseholdMember(record)
+                                  ? null
+                                  : plan.roster,
+                            ),
                         ],
                       ),
                     ),
@@ -890,7 +950,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                             ? null
                             : () => saveTasks([
                                 for (final title in starter.tasks)
-                                  (title: title, done: false),
+                                  planTask(title),
                               ]),
                         icon: const Icon(Icons.checklist_rounded, size: 18),
                         label: Text('Add ${starter.label} starter checklist'),
