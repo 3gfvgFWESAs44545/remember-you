@@ -1043,33 +1043,12 @@ class _PersonPageState extends State<PersonPage> {
     List<HouseholdRecord> gifts,
   ) => [
     SettingsLabel('$firstName’s Wish List'),
-    SettingsGroup(
+    WishGroup(
       key: const ValueKey('member-wishes'),
-      children: [
-        if (wishes.isEmpty)
-          ListTile(
-            title: const Text('Nothing on it yet'),
-            subtitle: Text('What $firstName adds shows up here.'),
-          ),
-        for (final wish in wishes)
-          ListTile(
-            key: ValueKey('member-wish-${wish.id}'),
-            leading: const RyIconTile('section-gifts', size: 36),
-            title: Text(wish.fields['title'] ?? ''),
-            subtitle: switch ([
-              for (final key in const ['notes', 'link'])
-                if ((wish.fields[key] ?? '').isNotEmpty) wish.fields[key]!,
-            ]) {
-              final lines when lines.isNotEmpty => Text(lines.join('\n')),
-              _ => null,
-            },
-            trailing: PlanWishButton(
-              wish: wish,
-              planned: isWishPlanned(wish, gifts),
-              onPlan: () => _planWish(person, wish),
-            ),
-          ),
-      ],
+      wishes: wishes,
+      gifts: gifts,
+      name: firstName,
+      onPlan: (wish) => _planWish(person, wish),
     ),
   ];
 

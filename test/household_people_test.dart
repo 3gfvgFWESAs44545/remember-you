@@ -12,6 +12,7 @@ import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/lists/optional_list_page.dart';
 import 'package:remember_you/features/lists/task_editor_page.dart';
 import 'package:remember_you/features/occasions/gift_idea_flow.dart';
+import 'package:remember_you/features/occasions/occasion_plan_page.dart';
 import 'package:remember_you/features/people/people_gifts.dart';
 import 'package:remember_you/features/people/people_page.dart';
 
@@ -378,6 +379,87 @@ void main() {
       expect(gift.fields['visibility'], 'Private surprise');
       expect(gift.fields['person'], 'Alex Moss');
     });
+  });
+
+  testWidgets('an occasion points to the Wish List of who’s left to buy for', (
+    tester,
+  ) async {
+    late int christmas;
+    late int them;
+    await tester.runAsync(() async {
+      await openPhones();
+      await alex.saveMyself({'title': 'Alex Moss', 'date': '1991-03-09'});
+      for (final title in ['Star atlas', 'Coffee grinder', 'Socks']) {
+        await alex.saveRecord(RecordKind.wishes, {
+          'title': title,
+          'visibility': 'Household',
+          'addedBy': 'Alex',
+        });
+      }
+      final date = DateTime.now().add(const Duration(days: 30));
+      await robin.saveRecord(RecordKind.occasions, {
+        'title': 'Christmas',
+        'date': date.toIso8601String().substring(0, 10),
+        'recurrence': 'Yearly',
+      });
+      await _sync(robin, alex);
+      christmas = (await robin.loadRecords(RecordKind.occasions)).single.id;
+      them = (await _person(robin, 'Alex Moss')).id;
+      // An idea that isn't for anything yet goes on the plan, not a copy.
+      await robin.planWish(
+        await _person(robin, 'Alex Moss'),
+        (await robin.loadRecords(
+          RecordKind.wishes,
+        )).firstWhere((wish) => wish.fields['title'] == 'Socks'),
+      );
+    });
+    Widget plan(AppDatabase phone, int id) => OccasionPlanPage(
+      database: phone,
+      occasionId: id,
+      onEdit: (_) async {},
+      onDelete: (_) async {},
+      onAddGift: (_, _) async {},
+    );
+    final box = find.text('Check out Alex’s Wish List');
+    await show(tester, plan(robin, christmas));
+    // Which come first depends on the order they synced in.
+    expect(find.textContaining('and 1 more'), findsOneWidget);
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add Socks to your gifts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add Star atlas to your gifts'));
+    await tester.pumpAndSettle();
+    expect(find.text('In your gifts'), findsNWidgets(2));
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+    // They're only ideas so far, so the box stays until one is bought.
+    expect(box, findsOneWidget);
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Socks'));
+    await tester.pumpAndSettle();
+    expect(box, findsNothing);
+    // The open plan would reload on the test's clock and block the sync.
+    await show(tester, const SizedBox());
+    await tester.runAsync(() async {
+      final gifts = await robin.loadRecords(RecordKind.gifts);
+      expect(gifts, hasLength(2));
+      for (final gift in gifts) {
+        expect(gift.fields['occasionId'], '$christmas');
+        expect(gift.fields['visibility'], 'Private surprise');
+      }
+      await _sync(robin, alex);
+      expect(await alex.loadRecords(RecordKind.gifts), isEmpty);
+    });
+
+    // Their birthday has it too, but never their own phone.
+    await show(tester, birthdayPlanPage(database: robin, personId: them));
+    expect(box, findsOneWidget);
+    late int theirs;
+    await tester.runAsync(() async {
+      theirs = (await alex.loadRecords(RecordKind.occasions)).single.id;
+    });
+    await show(tester, plan(alex, theirs));
+    expect(box, findsNothing);
   });
 
   testWidgets('a gift for a member can’t be shared by mistake', (tester) async {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
+import '../../app/ry_icons.dart';
 import '../../data/app_database.dart';
 import 'wish_settings_page.dart';
 
@@ -161,4 +162,51 @@ class PlanWishButton extends StatelessWidget {
           icon: const Icon(Icons.add_rounded),
           onPressed: onPlan,
         );
+}
+
+/// A household member's wishes, each ready to add to your gifts.
+class WishGroup extends StatelessWidget {
+  const WishGroup({
+    super.key,
+    required this.wishes,
+    required this.gifts,
+    required this.name,
+    required this.onPlan,
+  });
+
+  final List<HouseholdRecord> wishes;
+
+  /// What you're already getting them.
+  final List<HouseholdRecord> gifts;
+  final String name;
+  final ValueChanged<HouseholdRecord>? onPlan;
+
+  @override
+  Widget build(BuildContext context) => SettingsGroup(
+    children: [
+      if (wishes.isEmpty)
+        ListTile(
+          title: const Text('Nothing on it yet'),
+          subtitle: Text('What $name adds shows up here.'),
+        ),
+      for (final wish in wishes)
+        ListTile(
+          key: ValueKey('member-wish-${wish.id}'),
+          leading: const RyIconTile('section-gifts', size: 36),
+          title: Text(wish.fields['title'] ?? ''),
+          subtitle: switch ([
+            for (final key in const ['notes', 'link'])
+              if ((wish.fields[key] ?? '').isNotEmpty) wish.fields[key]!,
+          ]) {
+            final lines when lines.isNotEmpty => Text(lines.join('\n')),
+            _ => null,
+          },
+          trailing: PlanWishButton(
+            wish: wish,
+            planned: isWishPlanned(wish, gifts),
+            onPlan: onPlan == null ? null : () => onPlan!(wish),
+          ),
+        ),
+    ],
+  );
 }

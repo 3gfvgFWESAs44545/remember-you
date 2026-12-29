@@ -39,11 +39,11 @@ The code holds your token, so anyone with it can see and change your shared hous
 
 The first time a phone syncs, it asks for your name and birthday and puts you on the household’s **People** list. Everyone who joins does the same, so you each get reminded about the other’s birthday. If someone had already added you, tap your face at the top so you aren’t listed twice. Closed it by mistake? Home keeps a card, **Add yourself to your household**, until it’s done. Phones already in a household are asked too, after updating.
 
-Open yourself in **People** to say what you’re into. Put what you’d like on your **[Wish List](user-guide.md#wish-list)**, from your page or from **More**. The others see your wishes on your page and on their own Wish List, and can tap **+** to add one to their gifts. You won’t know they have.
+Open yourself in **People** to say what you’re into. Put what you’d like on your **[Wish List](user-guide.md#wish-list)**, from your page or from **More**. The others see your wishes on your page and on their own Wish List, and can tap **+** to add one to their gifts. You won’t know they have. When there’s still a present to buy you for Christmas, your birthday or another occasion, its plan has a **Check out … Wish List** box that opens your wishes and adds one straight to that plan.
 
-| About you | Your page | What your partner sees |
-| :---: | :---: | :---: |
-| <img src="screenshots/about-you.png" width="238" alt="A name, birthday and interests for a fictional household member"> | <img src="screenshots/your-page.png" width="238" alt="Your own page, with your birthday, interests and Wish List, and a note that plans for you are hidden"> | <img src="screenshots/member-ideas.png" width="238" alt="A partner’s Wish List, with one wish already in your gifts"> |
+| About you | Your page | What your partner sees | On an occasion |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/about-you.png" width="176" alt="A name, birthday and interests for a fictional household member"> | <img src="screenshots/your-page.png" width="176" alt="Your own page, with your birthday, interests and Wish List, and a note that plans for you are hidden"> | <img src="screenshots/member-ideas.png" width="176" alt="A partner’s Wish List, with one wish already in your gifts"> | <img src="screenshots/occasion-wish-list.png" width="176" alt="A sample Christmas plan with a box pointing to a partner’s Wish List"> |
 
 **Surprises stay secret.** Gifts, birthday plans and automatic gift tasks for someone in the household stay on the phone that added them. They’re never synced, and can’t be shared by mistake. A task about someone in the household has a **Keep it from…** switch, which starts on. As they’re only on one phone, two people buying for the same person can’t see each other’s plans.
 
