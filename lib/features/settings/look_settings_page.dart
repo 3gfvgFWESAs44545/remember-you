@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_look.dart';
 import '../../app/date_style.dart';
 import '../../app/design.dart';
+import '../../app/festive_art.dart';
 import '../../app/palette.dart';
 import '../../data/app_database.dart';
 import 'theme_settings_page.dart';
 import '../../log_error.dart';
 
-/// Settings > App > Look: the theme, the home screen icon and dates.
+/// Settings > App > Look: the theme, the home screen icon, festive cards and
+/// dates.
 class LookSettingsPage extends StatefulWidget {
   const LookSettingsPage({
     super.key,
@@ -145,6 +147,38 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
                     ],
                   ),
                 ),
+              ),
+              const SettingsLabel('Home'),
+              SettingsGroup(
+                children: [
+                  ValueListenableBuilder(
+                    valueListenable: festiveCards,
+                    builder: (context, festive, _) => SwitchListTile(
+                      key: const ValueKey('festive-cards'),
+                      title: const Text('Festive cards'),
+                      subtitle: Text(
+                        festive
+                            ? 'Dresses up the Next up card'
+                            : 'The Next up card stays plain',
+                      ),
+                      value: festive,
+                      onChanged: (on) async {
+                        try {
+                          await saveFestiveCards(widget.database, on);
+                        } catch (error, stack) {
+                          logError(error, stack);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Could not change the cards.'),
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                ],
               ),
               const SettingsLabel('Dates'),
               SettingsGroup(

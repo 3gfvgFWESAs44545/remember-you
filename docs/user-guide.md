@@ -160,6 +160,8 @@ To change one item, open its **Reminder schedule** and choose a custom schedule,
 
 Open **Settings → Look** to choose the app icon. The heart-and-tick comes in eight colours: Highlighter, Ink blue, Midnight, Blush, Coral, Washi green, Paper and Lavender. Your home screen icon updates a moment after you pick one. Some launchers take a few seconds.
 
+Prefer a plain **Next up** card? Turn off **Festive cards** to take away the painted icons, colours and decorations. It’s only for your phone, so everyone in a household can choose.
+
 Tap **Theme** to choose how the app looks:
 
 - **Light** (paper), **Dark** (ink) or **Black**, which saves battery on OLED screens.

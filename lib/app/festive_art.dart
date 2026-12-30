@@ -3,9 +3,25 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_drawing/path_drawing.dart';
 
+import '../data/app_database.dart';
 import 'design.dart';
 import 'festive_drawings.dart';
 import 'palette.dart';
+
+const festiveCardsKey = 'festiveCards';
+
+/// Whether the Next up card dresses up for birthdays and occasions. Home
+/// follows it.
+final festiveCards = ValueNotifier<bool>(true);
+
+/// On unless it's been turned off in Settings → Look.
+Future<bool> loadFestiveCards(AppDatabase database) async =>
+    await database.readSetting(festiveCardsKey) != 'no';
+
+Future<void> saveFestiveCards(AppDatabase database, bool on) async {
+  await database.writeSetting(festiveCardsKey, on ? 'yes' : 'no');
+  festiveCards.value = on;
+}
 
 /// How a piece of a drawing moves while the card plays.
 enum FestiveMove { twinkle, bob, sway, drop, fall, rise, flicker }

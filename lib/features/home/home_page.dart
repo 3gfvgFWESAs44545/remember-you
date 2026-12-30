@@ -227,6 +227,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Area? _activeArea;
   List<DockDestination> _dock = defaultDock;
   final _homeChanges = ValueNotifier(0);
+  late final _homeLooks = Listenable.merge([_homeChanges, festiveCards]);
   bool get _household => widget.householdRepository != null;
   StreamSubscription<void>? _sharedChanges;
   StreamSubscription<ReminderLink>? _reminderTaps;
@@ -560,7 +561,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             onGenerateRoute: (settings) => MaterialPageRoute<void>(
               settings: settings,
               builder: (_) => ListenableBuilder(
-                listenable: _homeChanges,
+                listenable: _homeLooks,
                 builder: (context, _) => _buildHome(context),
               ),
             ),

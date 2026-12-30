@@ -81,7 +81,11 @@ extension _HomeDashboard on _HomePageState {
     };
     final lit = days == 0 && item.area != Area.admin && !item.gentle;
     final quiet = lit ? colour.onFill : muted;
-    final festive = days < 0 || item.area == Area.admin || item.gentle
+    final festive =
+        !festiveCards.value ||
+            days < 0 ||
+            item.area == Area.admin ||
+            item.gentle
         ? null
         : FestiveLook.of(item.art.iconKey, age: item.age);
     final progress = item.progress;

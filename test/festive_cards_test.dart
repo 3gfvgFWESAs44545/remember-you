@@ -187,6 +187,35 @@ void main() {
     expect(icon, findsNothing);
   });
 
+  testWidgets('turning festive cards off brings the plain card back', (
+    tester,
+  ) async {
+    addTearDown(() => festiveCards.value = true);
+    await openHome(tester, [
+      (
+        RecordKind.occasions,
+        {
+          ...occasion('Christmas'),
+          'tasks': '[{"title":"Send cards","done":true}]',
+        },
+      ),
+    ]);
+    expect(decoration, findsOneWidget);
+    expect(find.byType(CandyStripes), findsOneWidget);
+    // Home changes straight away, without being opened again.
+    festiveCards.value = false;
+    await tester.pumpAndSettle();
+    expect(find.text('Christmas'), findsOneWidget);
+    expect(decoration, findsNothing);
+    expect(icon, findsNothing);
+    expect(find.byType(CandyStripes), findsNothing);
+    expect(find.byType(OccasionArtwork), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('NEXT UP · IN 5 DAYS')).style!.color,
+      AreaColour.occasions.foreground,
+    );
+  });
+
   testWidgets('a long title fades the drawing behind it', (tester) async {
     await openHome(tester, [(RecordKind.people, birthday('Emma', 34))]);
     expect(shown(tester).crowded, isFalse);

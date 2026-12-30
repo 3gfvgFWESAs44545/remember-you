@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/app/app_look.dart';
 import 'package:remember_you/app/design.dart';
+import 'package:remember_you/app/festive_art.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/settings/look_settings_page.dart';
 
@@ -19,7 +20,31 @@ class _FakeSwitcher extends AppIconSwitcher {
 }
 
 void main() {
-  tearDown(() => appLook.value = defaultAppLook);
+  tearDown(() {
+    appLook.value = defaultAppLook;
+    festiveCards.value = true;
+  });
+
+  testWidgets('Festive cards can be turned off and on again', (tester) async {
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(database.initialize);
+    expect(await tester.runAsync(() => loadFestiveCards(database)), isTrue);
+    await tester.pumpWidget(
+      MaterialApp(home: LookSettingsPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    final option = find.byKey(const ValueKey('festive-cards'));
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
+    for (final on in [false, true]) {
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+      expect(festiveCards.value, on);
+      expect(tester.widget<SwitchListTile>(option).value, on);
+      expect(await tester.runAsync(() => loadFestiveCards(database)), on);
+    }
+  });
 
   testWidgets('Look settings switches the app icon and accent colour', (
     tester,
