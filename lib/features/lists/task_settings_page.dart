@@ -143,33 +143,10 @@ class _TaskSettingsPageState extends State<TaskSettingsPage> {
                   ],
                 ),
               ),
-              const SettingsLabel('Defaults for new tasks'),
-              SettingsGroup(
-                children: [
-                  ListTile(
-                    title: const Text('Sort by'),
-                    trailing: DropdownButton<TaskSort>(
-                      value: preferences.sort,
-                      underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(
-                          value: TaskSort.due,
-                          child: Text('Due date'),
-                        ),
-                        DropdownMenuItem(
-                          value: TaskSort.newest,
-                          child: Text('Newest first'),
-                        ),
-                      ],
-                      onChanged: _saving
-                          ? null
-                          : (value) => _write(
-                              tasksSortKey,
-                              value == TaskSort.newest ? 'newest' : 'due',
-                            ),
-                    ),
-                  ),
-                  if (widget.database.isHousehold)
+              if (widget.database.isHousehold) ...[
+                const SettingsLabel('New tasks'),
+                SettingsGroup(
+                  children: [
                     SwitchListTile(
                       title: const Text('Assign new tasks to me'),
                       value: preferences.assignToMe,
@@ -178,8 +155,9 @@ class _TaskSettingsPageState extends State<TaskSettingsPage> {
                           : (value) =>
                                 _write(tasksAssignKey, value ? 'me' : 'none'),
                     ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
           );
         },

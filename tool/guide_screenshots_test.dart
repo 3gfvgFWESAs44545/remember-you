@@ -234,6 +234,14 @@ void main() {
       await shoot(tester, '${folder}gift-idea');
       await openList(tester, 'Shopping');
       await shoot(tester, '${folder}shopping');
+      await tap(tester, find.byTooltip('Shopping options'));
+      await shoot(tester, '${folder}list-options');
+      if (!dark) {
+        await tap(tester, find.text('Send a copy'));
+        await shoot(tester, 'send-list');
+      }
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
       if (!dark) {
         await tester.scrollUntilVisible(
           find.textContaining('Collected'),

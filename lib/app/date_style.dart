@@ -52,3 +52,12 @@ String shortDayDate(DateTime date) {
       ? '$day, $month ${date.day}'
       : '$day ${date.day} $month';
 }
+
+/// [shortDayDate] for something that's kept, such as a printed list, with the
+/// year once the date is far enough from [today] to be mistaken.
+String datedFrom(DateTime date, DateTime today) {
+  final near = date.difference(today).inDays.abs() < 300;
+  return near
+      ? shortDayDate(date)
+      : '${shortDayDate(date)}${americanDates.value ? ',' : ''} ${date.year}';
+}

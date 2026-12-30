@@ -87,8 +87,8 @@ class _WishSettingsPageState extends State<WishSettingsPage> {
               Padding(
                 padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
                 child: Text(
-                  'To send your list to someone, use Copy my list on the '
-                  'Wish List page.',
+                  'To send your wishes to someone, use Send a copy in the '
+                  'Wish List’s ⋯ menu.',
                   style: TextStyle(color: muted),
                 ),
               ),

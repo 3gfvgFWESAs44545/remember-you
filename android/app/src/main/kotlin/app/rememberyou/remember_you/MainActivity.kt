@@ -16,11 +16,13 @@ import java.io.ByteArrayOutputStream
 class MainActivity : FlutterActivity() {
     private data class Picker(val call: MethodCall, val result: MethodChannel.Result)
     private var picker: Picker? = null
+    private var lists: ListActions? = null
     private val shoppingPlayers = mutableSetOf<MediaPlayer>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         AppUpdater(this, flutterEngine.dartExecutor.binaryMessenger)
+        lists = ListActions(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "remember_you/shopping_sounds")
             .setMethodCallHandler { call, result ->
                 val effect = call.arguments as? String
@@ -87,6 +89,11 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        lists?.opened(intent)
     }
 
     private val appIcons = listOf(

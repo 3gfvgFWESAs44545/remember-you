@@ -12,7 +12,7 @@
 | **People** | Everyone you buy for and celebrate, with their birthdays, gift ideas and tasks. |
 | **More** | Shopping, Tasks, Life Admin, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Everything else**. |
 
-Every area has its own gear in the top right for its settings, with **Filter** beside it where a list can be narrowed down. **Settings** on Home gathers them in one place, along with your household, notifications, the bottom bar, the app’s look, backup, updates and help.
+Every list has one **⋯** button in the top right for everything to do with the whole list, [down to its settings](#list-options). Occasions, People and Gift ideas have a gear for settings or **Filter** to narrow them down. **Settings** on Home gathers them in one place, along with your household, notifications, the bottom bar, the app’s look, backup, updates and help.
 
 <img src="screenshots/settings.png" width="238" alt="Settings with each part of the notebook, household, app and help sections">
 
@@ -87,17 +87,38 @@ Keep **Private surprise** on when a gift should stay on your device. Turn it off
 3. Tick off items as you go. The **Undo** banner stays for about ten seconds.
 4. In **Collected**, re-add a past item or tap the pencil to change its saved details. Tap the bin and confirm to remove it from the catalogue and from future matches.
 
-Tap the gear on the Shopping list for **Shopping settings**:
+Tap **⋯ → Shopping settings** on the Shopping List to change:
 
 - **Aisles**: drag them into the order you walk round the shop, rename or hide one, or delete it and move its items to another aisle. Tap **⋯ → Name, icon and colour** to change how one looks.
 - **New aisle**: type a name and the app suggests an icon. Pick your own from the list, or search for one, such as “dog” or “paint”. Then choose a colour, which shows softly on the aisle’s card. Icons and colours are only for your phone.
-- **Show items**: by aisle or as one list.
 - **Ticked-off items**: hide them straight away, or keep them struck through until you tap **Finish the trip**.
 - **Tick sounds**: on or off.
 
 | Shopping by aisle | Aisles and your catalogue |
 | :---: | :---: |
 | <img src="screenshots/shopping.png" width="238" alt="Shopping items grouped into aisle cards"> | <img src="screenshots/shopping-frozen.png" width="238" alt="The end of the shopping list with the Frozen aisle and the Collected catalogue"> |
+
+### My usuals
+
+Buy the same things most weeks? Tap **⋯ → Add my usuals** and tick what they are, from everything that’s been on your list. Next time, the same button offers them all together. Untick anything you don’t need, then tap **Add to the list**. Tap **Edit usuals** to change them. They’re only for your phone.
+
+## List options
+
+Tap **⋯** at the top of Shopping, Tasks, Life Admin, Wish List or Recommendations:
+
+- **Show** narrows the list down, such as to one kind of recommendation or what’s due soon in Life Admin. The **⋯** button is filled in while something is hidden.
+- **Sort by** changes the order: by aisle, due date, A to Z, newest first, who’s doing it or who recommended it, depending on the list. Everyone in a household can sort their own way.
+- **My own order**, under **Sort by**, lets you drag things where you want them on every list except Life Admin. New things go to the top until you move them. Your order is kept if you sort another way for a while and come back to it.
+- **Send a copy** turns the list into a message. Choose what to leave out, then **Copy** it or tap **Send** to pick an app. It sends what’s showing on the list. Gift tasks are left out unless you turn them on, so nobody spots a surprise. On the Wish List it only sends your own wishes, and Life Admin leaves out reference numbers.
+- **Print or save as PDF** shows the first page before you choose a printer, with boxes to tick by hand. Shopping and Tasks have room to write more on. Pick **Large text** if that’s easier to read.
+- **Add to home screen** puts an icon for the list on your phone’s home screen, which opens straight to it.
+- The list’s own settings are at the bottom.
+
+Printing and home screen icons need the Android app.
+
+| List options | Send a copy |
+| :---: | :---: |
+| <img src="screenshots/list-options.png" width="238" alt="Shopping options, from Sort by to Shopping settings"> | <img src="screenshots/send-list.png" width="238" alt="A shopping list as a message, with Copy and Send buttons"> |
 
 ## Life Admin
 
@@ -107,7 +128,7 @@ Each item has steps to work through before it renews, such as **Get 3 quotes** a
 
 Anything due in the next two weeks shows as a **Heads up** on Home, with its next step.
 
-Tap the gear for **Life Admin settings**: when to warn you, whether to show Life Admin on Home, whether to show costs and a total for the year, and the steps each type starts with. **Add a renewal type** adds your own, such as a TV licence.
+Tap **⋯ → Life Admin settings** to choose when to warn you, whether to show Life Admin on Home, whether to show costs and a total for the year, and the steps each type starts with. **Add a renewal type** adds your own, such as a TV licence.
 
 <img src="screenshots/life-admin.png" width="238" alt="Sample renewals and costs in Life Admin">
 
@@ -119,21 +140,21 @@ Open **More** to see every list as a card. Tap the gear to switch lists on or of
 
 Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), who it’s for, and when: **Today**, **Tomorrow**, **Weekend** or a date. Repeat, a reminder and notes are below. Tick it off when it’s done, or tap it to edit or delete it. A repeating task (daily, weekly on chosen days, monthly, yearly or every few days) adds the next one when you tick it off. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
 
-Tap the gear for **Task list settings**: allow repeating tasks, count the next one from the due date or the day you did it, keep ticked-off tasks, hide them after a day or move them to a **Ticked off** section, sort by due date or newest, and assign new tasks to yourself in a household.
+Tap **⋯ → Task settings** to allow repeating tasks, count the next one from the due date or the day you did it, keep ticked-off tasks, hide them after a day or move them to a **Ticked off** section, and assign new tasks to yourself in a household.
 
 ### Wish List
 
-Save what you’d like to receive, with an optional shop link and notes. Use **Copy wish** or **Copy my list** to paste the text into a message.
+Save what you’d like to receive, with an optional shop link and notes. Use **Copy wish** to paste one into a message, or **⋯ → Send a copy** for all of yours.
 
-In a household the Wish List is on from the start, and new wishes are shared. The others see them on [your page in **People**](household-guide.md#3-add-yourselves) and on their own Wish List, where they can tap **+** to add one to their gifts without you knowing. Turn off **Share with household** on a wish to keep it to yourself, or use the gear to start every new one private. **Filter → My wishes only** hides everyone else’s.
+In a household the Wish List is on from the start, and new wishes are shared. The others see them on [your page in **People**](household-guide.md#3-add-yourselves) and on their own Wish List, where they can tap **+** to add one to their gifts without you knowing. Turn off **Share with household** on a wish to keep it to yourself, or use **⋯ → Wish List settings** to start every new one private. **⋯ → Show → My wishes only** hides everyone else’s.
 
 ### Recommendations
 
-Save a movie, show, game, book, podcast or other recommendation and who sent it. As you type who recommended it, people already in the app are offered, but you can type any name. The app records the date you added it. Tap **Filter** and choose a category to narrow the list, including finished items. When you tick one off, a task to thank whoever recommended it goes on your Tasks, with a ready-made message in its notes. Untick it and the task goes away, unless you’ve already done it. Recommendations stay on your device.
+Save a movie, show, game, book, podcast or other recommendation and who sent it. As you type who recommended it, people already in the app are offered, but you can type any name. The app records the date you added it. Tap **⋯ → Show** and choose a category to narrow the list, including finished items. When you tick one off, a task to thank whoever recommended it goes on your Tasks, with a ready-made message in its notes. Untick it and the task goes away, unless you’ve already done it. Recommendations stay on your device.
 
 | Tasks | Wish List | Recommendations |
 | :---: | :---: | :---: |
-| <img src="screenshots/task-list.png" width="176" alt="Sample tasks with due dates and completed items"> | <img src="screenshots/wish-list.png" width="176" alt="Sample wishes with notes and a copy button"> | <img src="screenshots/recommendations.png" width="176" alt="Fictional movie and book recommendations with category filters"> |
+| <img src="screenshots/task-list.png" width="176" alt="Sample tasks with due dates and completed items"> | <img src="screenshots/wish-list.png" width="176" alt="Sample wishes with notes"> | <img src="screenshots/recommendations.png" width="176" alt="Fictional movie and book recommendations"> |
 
 ## Notifications on Android
 

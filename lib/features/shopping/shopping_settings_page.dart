@@ -22,7 +22,6 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
   late var _loading = _load();
   List<ShoppingAisle> _aisles = [];
   Map<String, int> _counts = {};
-  bool _byAisle = true;
   ShoppingTicked _ticked = ShoppingTicked.hide;
   bool _sounds = true;
   bool _saving = false;
@@ -36,7 +35,6 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
     if (!mounted) return;
     setState(() {
       _aisles = preferences.aisles;
-      _byAisle = preferences.byAisle;
       _ticked = preferences.ticked;
       _sounds = preferences.sounds;
       _counts = {};
@@ -350,17 +348,6 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
               const SettingsLabel('On the list'),
               SettingsGroup(
                 children: [
-                  _choice(
-                    title: 'Show items',
-                    options: const {true: 'By aisle', false: 'All items'},
-                    value: _byAisle,
-                    onChanged: (value) => _save(
-                      () => widget.database.writeSetting(
-                        shoppingViewKey,
-                        value ? 'aisle' : 'all',
-                      ),
-                    ),
-                  ),
                   _choice(
                     title: 'Ticked-off items',
                     options: const {

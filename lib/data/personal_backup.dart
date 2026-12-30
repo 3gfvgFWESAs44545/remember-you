@@ -235,6 +235,8 @@ extension PersonalBackup on AppDatabase {
                     .split('\n')
                     .map((line) => renumberAutoGiftKey(line, renumber) ?? line)
                     .join('\n')
+              : recordOrderKeys.contains(key)
+              ? renumberListOrder(value, renumber)
               : value,
         );
       }

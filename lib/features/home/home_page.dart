@@ -32,6 +32,7 @@ import '../backup/backup_page.dart';
 import '../household/household_workspace.dart';
 import '../household/household_settings_page.dart';
 import '../household/personal_lists_page.dart';
+import '../lists/list_platform.dart';
 import '../lists/optional_list_page.dart';
 import '../occasions/planning_page.dart';
 import '../occasions/occasion_art.dart';
@@ -242,6 +243,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool get _household => widget.householdRepository != null;
   StreamSubscription<void>? _sharedChanges;
   StreamSubscription<ReminderLink>? _reminderTaps;
+  StreamSubscription<AppList>? _listTaps;
 
   @override
   void initState() {
@@ -259,6 +261,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     festiveCards.addListener(_refreshNotifications);
     _reminderTaps = ReminderNotifications.taps.listen(_openReminder);
     unawaited(_openLaunchReminder());
+    _listTaps = ListPlatform.opened.listen(_openListFromHomeScreen);
+    unawaited(_openLaunchList());
     unawaited(_addGiftTasks());
   }
 
@@ -291,6 +295,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     festiveCards.removeListener(_refreshNotifications);
     _reminderTaps?.cancel();
+    _listTaps?.cancel();
     _sharedChanges?.cancel();
     _homeChanges.dispose();
     super.dispose();
@@ -387,6 +392,41 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     unawaited(_open(area, recordId: link.recordId));
+  }
+
+  Future<void> _openLaunchList() async {
+    final list = await ListPlatform.launchedWith();
+    if (list != null && mounted) await _openListFromHomeScreen(list);
+  }
+
+  /// Opens the list whose own icon on the phone's home screen was tapped.
+  Future<void> _openListFromHomeScreen(AppList list) async {
+    final bool on;
+    try {
+      on = (await widget.database.readEnabledLists()).contains(list);
+    } catch (error, stack) {
+      logError(error, stack);
+      return;
+    }
+    if (!mounted) return;
+    if (!on) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${list.label} is turned off. Turn it on in Settings, under Lists.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (_sectionNavigator.currentState == null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_openListFromHomeScreen(list)),
+      );
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await _open(Area.forAppList(list), replaceStack: true);
   }
 
   Future<_ListsToDo> _loadListsToDo(DateTime today) async {

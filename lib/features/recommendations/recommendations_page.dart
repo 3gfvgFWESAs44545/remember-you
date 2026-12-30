@@ -2,11 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/design.dart';
-import '../../app/list_filter_button.dart';
+import '../../app/list_menu.dart';
 import '../../data/extra_tools.dart';
 import '../../data/app_database.dart';
+import '../../data/list_sort.dart';
 import '../../data/occasion_calendar.dart';
 import '../../log_error.dart';
+import '../lists/list_copy.dart';
+import '../lists/list_options.dart';
 
 enum _Category {
   movie('Movie', Icons.movie_outlined, 'watched'),
@@ -29,6 +32,14 @@ enum _Category {
       other;
 }
 
+typedef _Recommendations = ({
+  List<HouseholdRecord> records,
+  ListSort sort,
+
+  /// The order they were dragged into, for My own order.
+  List<String> order,
+});
+
 class RecommendationsPage extends StatefulWidget {
   const RecommendationsPage({
     super.key,
@@ -44,7 +55,7 @@ class RecommendationsPage extends StatefulWidget {
 }
 
 class _RecommendationsPageState extends State<RecommendationsPage> {
-  late var _records = widget.database.loadRecords(RecordKind.recommendations);
+  late var _loaded = _load();
   _Category? _categoryFilter;
   bool _saving = false;
 
@@ -58,8 +69,17 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     }
   }
 
+  Future<_Recommendations> _load() async {
+    final db = widget.database;
+    return (
+      records: await db.loadRecords(RecordKind.recommendations),
+      sort: await db.readListSort(AppList.recommendations),
+      order: await db.readListOrder(AppList.recommendations),
+    );
+  }
+
   void _reload() {
-    _records = widget.database.loadRecords(RecordKind.recommendations);
+    _loaded = _load();
   }
 
   void _message(String text) {
@@ -295,14 +315,98 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     );
   }
 
-  Widget _categoryPicker() => ListFilterButton<_Category?>(
-    value: _categoryFilter,
-    options: {
-      null: 'All categories',
-      for (final category in _Category.values) category: category.label,
-    },
-    onChanged: (category) => setState(() => _categoryFilter = category),
+  Widget _section(String label) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 8),
+    child: Text(label, style: pageHeading.copyWith(fontSize: 22)),
   );
+
+  static String _friend(HouseholdRecord record) =>
+      (record.fields['recommendedBy'] ?? '').trim();
+
+  /// [records] as they're sorted. They come in the order they were added.
+  List<HouseholdRecord> _sorted(
+    Iterable<HouseholdRecord> records,
+    _Recommendations data,
+  ) {
+    final newest = records.toList().reversed.toList();
+    if (data.sort == ListSort.own) {
+      return inOwnOrder(newest, data.order, (record) => ['${record.id}']);
+    }
+    String key(HouseholdRecord record) => switch (data.sort) {
+      ListSort.name => record.fields['title']!.toLowerCase(),
+      // Anything without a name goes last.
+      ListSort.who when _friend(record).isEmpty => '\u{10ffff}',
+      ListSort.who => _friend(record).toLowerCase(),
+      _ => '',
+    };
+    return newest..sort((a, b) {
+      final first = key(a).compareTo(key(b));
+      return first == 0 ? b.id.compareTo(a.id) : first;
+    });
+  }
+
+  /// Everything to do with the whole list, from its ⋯ button.
+  Future<void> _openOptions(
+    _Recommendations data, {
+    required List<HouseholdRecord> pending,
+    required List<HouseholdRecord> finished,
+  }) async {
+    await showListOptions(
+      context,
+      database: widget.database,
+      list: AppList.recommendations,
+      sort: data.sort,
+      copy: ListCopy(
+        title: 'Recommendations',
+        detailsLabel: 'What each one is',
+        whoLabel: 'Who recommended it',
+        left: 'to try',
+        sections: [
+          (
+            heading: '',
+            items: [
+              for (final record in [...pending, ...finished])
+                CopyItem(
+                  record.fields['title']!,
+                  about: _Category.fromFields(record.fields).label,
+                  who: _friend(record).isEmpty ? '' : 'from ${_friend(record)}',
+                  done: record.fields['finished'] == 'yes',
+                ),
+            ],
+          ),
+        ],
+      ),
+      order: [
+        for (final record in pending)
+          (
+            keys: ['${record.id}'],
+            title: record.fields['title']!,
+            detail: _Category.fromFields(record.fields).label,
+          ),
+      ],
+      known: {for (final record in data.records) '${record.id}'},
+      show: data.records.isEmpty
+          ? null
+          : (
+              detail: _categoryFilter?.label ?? 'All categories',
+              pick: () async {
+                final picked = await pickFromList<_Category?>(
+                  context,
+                  title: 'Show',
+                  selected: _categoryFilter,
+                  choices: [
+                    (value: null, label: 'All categories', detail: ''),
+                    for (final category in _Category.values)
+                      (value: category, label: category.label, detail: ''),
+                  ],
+                );
+                if (picked == null || !mounted) return;
+                setState(() => _categoryFilter = picked.value);
+              },
+            ),
+    );
+    if (mounted) setState(_reload);
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -316,7 +420,7 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
               child: FutureBuilder(
-                future: _records,
+                future: _loaded,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return Center(
@@ -328,10 +432,12 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                       ),
                     );
                   }
-                  final records = snapshot.data;
-                  if (records == null) {
+                  final data = snapshot.data;
+                  if (data == null) {
                     return const Center(child: CircularProgressIndicator());
                   }
+                  final records = data.records;
+                  final byFriend = data.sort == ListSort.who;
                   final matching = records
                       .where(
                         (record) =>
@@ -340,10 +446,13 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                                 _categoryFilter,
                       )
                       .toList();
-                  final pending = matching
-                      .where((record) => record.fields['finished'] != 'yes')
-                      .toList();
-                  final finished = matching
+                  final pending = _sorted(
+                    matching.where(
+                      (record) => record.fields['finished'] != 'yes',
+                    ),
+                    data,
+                  );
+                  final finished = matching.reversed
                       .where((record) => record.fields['finished'] == 'yes')
                       .toList();
                   return ListView(
@@ -358,7 +467,19 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                             : pending.isEmpty
                             ? 'All caught up'
                             : '${pending.length} to try',
-                        actions: [if (records.isNotEmpty) _categoryPicker()],
+                        actions: [
+                          ListMenuButton(
+                            label: listOptionsLabel(AppList.recommendations),
+                            narrowed: _categoryFilter != null,
+                            onPressed: _saving
+                                ? null
+                                : () => _openOptions(
+                                    data,
+                                    pending: pending,
+                                    finished: finished,
+                                  ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       if (records.isNotEmpty) ...[
@@ -376,17 +497,21 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
                             style: TextStyle(color: muted),
                           ),
                         ),
-                      for (final record in pending.reversed) _item(record),
-                      if (finished.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            'Finished',
-                            style: pageHeading.copyWith(fontSize: 22),
+                      for (final (index, record) in pending.indexed) ...[
+                        if (byFriend &&
+                            (index == 0 ||
+                                _friend(record).toLowerCase() !=
+                                    _friend(pending[index - 1]).toLowerCase()))
+                          _section(
+                            _friend(record).isEmpty
+                                ? 'Nobody named'
+                                : 'From ${_friend(record)}',
                           ),
-                        ),
-                        for (final record in finished.reversed) _item(record),
+                        _item(record),
+                      ],
+                      if (finished.isNotEmpty) ...[
+                        _section('Finished'),
+                        for (final record in finished) _item(record),
                       ],
                     ],
                   );

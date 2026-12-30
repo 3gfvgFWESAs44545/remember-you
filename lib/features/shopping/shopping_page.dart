@@ -4,10 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/festive_cards.dart';
+import '../../app/list_menu.dart';
 import '../../app/palette.dart';
 import '../../data/app_database.dart';
+import '../../data/extra_tools.dart';
+import '../../data/list_sort.dart';
+import '../lists/list_copy.dart';
+import '../lists/list_options.dart';
 import 'shopping_aisles.dart';
 import 'shopping_settings_page.dart';
+import 'usuals.dart';
 import '../../log_error.dart';
 import 'shopping_sound_platform.dart'
     if (dart.library.js_interop) 'shopping_sound_web.dart';
@@ -17,6 +23,13 @@ typedef _ShoppingDraft = ({
   String aisle,
   String quantity,
   String notes,
+});
+typedef _Shopping = ({
+  List<ShoppingItem> items,
+  ShoppingPreferences preferences,
+
+  /// The order things were dragged into, for My own order.
+  List<String> order,
 });
 typedef _ShoppingChoice = ({_ShoppingDraft? draft, int? restoreId});
 
@@ -70,15 +83,18 @@ class _ShoppingPageState extends State<ShoppingPage> {
     super.dispose();
   }
 
-  Future<({List<ShoppingItem> items, ShoppingPreferences preferences})>
-  _loadShopping() async {
+  Future<_Shopping> _loadShopping() async {
     final items = await widget.database.loadItems();
     final preferences = await loadShoppingPreferences(
       widget.database,
       items: items,
     );
     _sounds = preferences.sounds;
-    return (items: items, preferences: preferences);
+    return (
+      items: items,
+      preferences: preferences,
+      order: await widget.database.readListOrder(AppList.shopping),
+    );
   }
 
   void _reload() {
@@ -94,6 +110,75 @@ class _ShoppingPageState extends State<ShoppingPage> {
       ),
     );
     if (mounted) _reload();
+  }
+
+  /// Everything to do with the whole list, from its ⋯ button. [aisles] is
+  /// what's on the list as it's shown, under its aisle names when it has them.
+  Future<void> _openOptions(
+    _Shopping shopping,
+    Map<String, List<ShoppingItem>> aisles,
+  ) async {
+    final shown = aisles.values.expand((items) => items);
+    final byName = {
+      for (final item in shown) shoppingOrderKey(item.name): item,
+    };
+    await showListOptions(
+      context,
+      database: widget.database,
+      list: AppList.shopping,
+      sort: shopping.preferences.sort,
+      copy: ListCopy(
+        title: 'Shopping List',
+        detailsLabel: 'Amounts and notes',
+        left: 'to get',
+        roomToAdd: true,
+        sections: [
+          for (final MapEntry(key: aisle, value: items) in aisles.entries)
+            (
+              heading: aisle,
+              items: [
+                for (final item in items)
+                  CopyItem(
+                    item.name,
+                    amount: item.quantity,
+                    notes: item.notes,
+                    done: item.checked,
+                  ),
+              ],
+            ),
+        ],
+      ),
+      order: [
+        for (final MapEntry(:key, value: item) in byName.entries)
+          (keys: [key], title: item.name, detail: item.aisle),
+      ],
+      known: {for (final item in shopping.items) shoppingOrderKey(item.name)},
+      extra: [
+        (
+          art: 'menu-usuals',
+          label: 'Add my usuals',
+          detail: 'What you buy most weeks',
+          run: () => _addUsuals(shopping.items),
+        ),
+      ],
+      settings: (
+        detail: 'Aisles, ticked-off items, sounds',
+        open: _openSettings,
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _addUsuals(List<ShoppingItem> items) async {
+    final ids = await pickUsuals(context, widget.database, items);
+    if (ids == null || ids.isEmpty || !mounted) return;
+    await _save(() async {
+      await widget.database.addBackItems(ids);
+      final trip = await _trip();
+      if (trip.any(ids.contains)) {
+        await saveTickedThisTrip(widget.database, trip.difference(ids));
+      }
+    }, sound: 'add');
   }
 
   Future<Set<int>> _trip() async {
@@ -170,13 +255,16 @@ class _ShoppingPageState extends State<ShoppingPage> {
       builder: (_) => _ShoppingItemDialog(
         item: item,
         database: widget.database,
-        onSave: (draft) => widget.database.editItem(
-          item,
-          name: draft.name,
-          aisle: draft.aisle,
-          quantity: draft.quantity,
-          notes: draft.notes,
-        ),
+        onSave: (draft) async {
+          await widget.database.editItem(
+            item,
+            name: draft.name,
+            aisle: draft.aisle,
+            quantity: draft.quantity,
+            notes: draft.notes,
+          );
+          await renameShoppingItem(widget.database, item.name, draft.name);
+        },
       ),
     );
     if (result != null && mounted) _reload();
@@ -213,6 +301,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
     if (confirmed != true || !mounted) return;
     await _save(() async {
       await widget.database.deleteCollectedItem(item);
+      await forgetUsual(widget.database, item.name);
       if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
     });
   }
@@ -481,7 +570,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
           }
           final items = shopping.items;
           final preferences = shopping.preferences;
-          final byAisle = preferences.byAisle;
+          final byAisle = preferences.sort == ListSort.aisle;
           final keep = preferences.ticked == ShoppingTicked.keep;
           final trip = preferences.tickedThisTrip;
           final known = {
@@ -510,15 +599,29 @@ class _ShoppingPageState extends State<ShoppingPage> {
               aisles.putIfAbsent(item.aisle.toLowerCase(), () => []).add(item);
             }
           }
-          for (final group in aisles.values) {
-            group.sort(
-              (a, b) => a.checked == b.checked
-                  ? 0
-                  : a.checked
-                  ? 1
-                  : -1,
-            );
-          }
+          final inOrder = switch (preferences.sort) {
+            ListSort.own => inOwnOrder(
+              // Whatever was added last goes above the rest.
+              onList..sort((a, b) => b.id.compareTo(a.id)),
+              shopping.order,
+              (item) => [shoppingOrderKey(item.name)],
+            ),
+            _ =>
+              onList..sort(
+                (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+              ),
+          };
+          List<ShoppingItem> tickedLast(List<ShoppingItem> items) => [
+            ...items.where((item) => !item.checked),
+            ...items.where((item) => item.checked),
+          ];
+          // What's on the list, as it's shown.
+          final shown = {
+            if (byAisle)
+              for (final MapEntry(:key, value: aisle) in ordered.entries)
+                if (aisles[key] case final items?) aisle: tickedLast(items),
+          };
+          final all = byAisle ? const <ShoppingItem>[] : tickedLast(inOrder);
 
           final active = items.where((item) => !item.checked).toList();
           final ticked = onList.where((item) => item.checked).length;
@@ -553,10 +656,23 @@ class _ShoppingPageState extends State<ShoppingPage> {
                         title: widget.title,
                         subtitle: summary,
                         actions: [
-                          CircleIconButton(
-                            icon: Icons.settings_outlined,
-                            tooltip: 'Shopping settings: aisles, view, sounds',
-                            onPressed: _saving ? null : _openSettings,
+                          ListMenuButton(
+                            label: listOptionsLabel(AppList.shopping),
+                            onPressed: _saving
+                                ? null
+                                : () => _openOptions(
+                                    shopping,
+                                    byAisle
+                                        ? {
+                                            for (final MapEntry(
+                                                  key: aisle,
+                                                  :value,
+                                                )
+                                                in shown.entries)
+                                              aisle.name: value,
+                                          }
+                                        : {if (all.isNotEmpty) '': all},
+                                  ),
                           ),
                         ],
                       ),
@@ -591,11 +707,11 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       if (onList.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         if (byAisle) ...[
-                          for (final entry in ordered.entries)
-                            if (aisles[entry.key] case final items?)
-                              _itemsCard(items, aisle: entry.value),
+                          for (final MapEntry(key: aisle, value: items)
+                              in shown.entries)
+                            _itemsCard(items, aisle: aisle),
                         ] else
-                          _itemsCard(onList),
+                          _itemsCard(all),
                       ],
                       if (keep && ticked > 0) ...[
                         const SizedBox(height: 4),
