@@ -116,7 +116,7 @@ def print_shopping():
     tap("Print or save as PDF")
     tap("Choose a printer or PDF")
     # Android's own print screen, with the page already laid out.
-    visible_node("Save as PDF")
+    visible_node("Page 1 of 1")
     print("The Shopping List reached Android's print screen.")
     for label in ("Choose a printer or PDF", "Shopping options"):
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
