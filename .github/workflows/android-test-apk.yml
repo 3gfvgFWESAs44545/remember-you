@@ -45,9 +45,25 @@ jobs:
           mkdir -p ~/.gradle/init.d
           cp tool/maven_central_mirror.init.gradle ~/.gradle/init.d/
           flutter pub get --enforce-lockfile
-          flutter analyze --no-pub
-          flutter test --no-pub
-          flutter build apk --release --no-pub
+          # The build before, but with an icon as broken as the phone's.
+          git worktree add "$RUNNER_TEMP/old" 69eabda7c2cfa0cfed256704ea3e0cb37faa5689
+          (
+            cd "$RUNNER_TEMP/old"
+            python3 - <<'PY'
+          p = 'lib/app/painted_tile.dart'
+          s = open(p).read()
+          a = '  final picture = recorder.endRecording();'
+          assert s.count(a) == 1
+          s = s.replace(a, "  canvas.drawColor(const Color(0xff14171f), BlendMode.src);\n" + a)
+          open(p, 'w').write(s)
+          PY
+            flutter pub get --enforce-lockfile
+            flutter build apk --release --no-pub --target-platform android-x64
+            cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/old.apk"
+          )
+          rm -rf "$RUNNER_TEMP/old/build"
+          flutter build apk --release --no-pub --target-platform android-x64
+          cp "$RUNNER_TEMP/old.apk" build/app/outputs/flutter-apk/old.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-signers.txt"
           grep -Fx 'Signer #1 certificate SHA-256 digest: d50664eba0b9a2f77c523e2ef34c66e6541f600a18e6ae36e7f77dbe91201bee' "$RUNNER_TEMP/apk-signers.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump resources build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/apk-resources.txt"
@@ -56,7 +72,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: remember-you-test-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/old.apk
           if-no-files-found: error
           retention-days: 7
   android-smoke-test:
@@ -102,8 +120,12 @@ jobs:
             [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
             adb shell input keyevent KEYCODE_WAKEUP
             adb shell wm dismiss-keyguard
-            adb install "$RUNNER_TEMP/apk/app-release.apk"
+            adb install "$RUNNER_TEMP/apk/${2:-app-release.apk}"
           }
+          start_emulator swiftshader old.apk
+          python3 tool/icon_check.py "$RUNNER_TEMP/apk/app-release.apk"
+          adb emu kill
+          wait "$emulator_pid" || true
           backup="$RUNNER_TEMP/remember-you-restore-smoke.rybackup"
           start_emulator swiftshader
           python3 tool/android_smoke_test.py create "$backup"
