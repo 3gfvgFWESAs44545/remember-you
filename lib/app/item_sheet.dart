@@ -9,7 +9,7 @@ import 'sheet.dart';
 typedef ItemRun = Future<void> Function();
 
 /// What can be done to one thing, wherever it's opened: the pencil edits it,
-/// and ⋯ holds the same edit first, anything extra, then Delete in red.
+/// and ⋯ holds anything extra, then Delete in red.
 class ItemMenu {
   const ItemMenu({this.edit, this.more = const [], this.delete});
 
@@ -19,7 +19,7 @@ class ItemMenu {
   /// Asks first, with [confirmDelete].
   final ItemRun? delete;
 
-  /// Whether ⋯ has anything the pencil doesn't.
+  /// Whether there's anything for ⋯ to show.
   bool get hasMore => more.isNotEmpty || delete != null;
 }
 
@@ -56,8 +56,6 @@ Future<ItemRun?> _pickFromItemMenu(
       title: title,
       child: SettingsGroup(
         children: [
-          if (menu.edit case final edit?)
-            row('stationery', 'Edit', 'The same as the pencil', edit),
           for (final action in menu.more)
             row(action.art, action.label, action.detail, action.run),
           if (menu.delete case final delete?)

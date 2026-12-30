@@ -31,7 +31,7 @@ Pressing or swiping back closes an open menu first, and leaves you on the same s
 
 | Tap an item | ⋯ for everything else | The pencil to edit |
 | :---: | :---: | :---: |
-| <img src="screenshots/shopping-item.png" width="220" alt="A menu pulled up for Milk, with how many, its aisle and a Tick off button"> | <img src="screenshots/item-options.png" width="220" alt="Edit, Add to my usuals and Delete for Milk"> | <img src="screenshots/task-edit.png" width="220" alt="A task’s name, date, repeat and notes ready to change, with Cancel and Save changes"> |
+| <img src="screenshots/shopping-item.png" width="220" alt="A menu pulled up for Milk, with how many, its aisle and a Tick off button"> | <img src="screenshots/item-options.png" width="220" alt="Add to my usuals and Delete for Milk"> | <img src="screenshots/task-edit.png" width="220" alt="A task’s name, date, repeat and notes ready to change, with Cancel and Save changes"> |
 
 To rearrange the bottom bar, open **Settings → Bottom bar**. Drag tabs into the first five rows to pin them, then tap **Save**.
 

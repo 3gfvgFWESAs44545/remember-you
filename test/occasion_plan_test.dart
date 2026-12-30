@@ -140,7 +140,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Options for Christmas'));
       await tester.pumpAndSettle();
-      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
       expect(find.text('Mark occasion complete'), findsNothing);
       await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();

@@ -167,7 +167,9 @@ void main() {
     await tap(tester, find.text('Walking boots'));
     expect(button('Open the link'), findsOneWidget);
     await tap(tester, find.byTooltip('Options for Walking boots'));
-    for (final option in ['Edit', 'Copy wish', 'Delete']) {
+    // The pencil edits, so ⋯ doesn't offer it again.
+    expect(find.widgetWithText(ListTile, 'Edit'), findsNothing);
+    for (final option in ['Copy wish', 'Delete']) {
       expect(find.widgetWithText(ListTile, option), findsOneWidget);
     }
     // Back closes the menu, then the panel, and leaves the page.
@@ -194,7 +196,9 @@ void main() {
     await tap(tester, find.text('Tunic'));
     await tap(tester, find.byTooltip('Options for Tunic'));
     expect(find.text('Copy a thank-you'), findsOneWidget);
-    await tap(tester, find.widgetWithText(ListTile, 'Edit'));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip('Edit Tunic').hitTestable());
     expect(find.text('Edit recommendation'), findsOneWidget);
     await tap(tester, find.text('Cancel'));
     await tap(tester, find.text('Tunic'));
