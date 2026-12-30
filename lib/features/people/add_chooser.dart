@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/painted_tile.dart';
 import '../../app/design.dart';
 import '../../app/ry_icons.dart';
+import '../../app/sheet.dart';
 
 /// One of the smaller choices under "Something else".
 typedef AddOption = ({String key, String label, Widget leading});
@@ -18,11 +19,8 @@ Future<String?> showAddChooser(
   bool showTask = true,
   AddOption? primary,
   List<AddOption> others = const [],
-}) => showModalBottomSheet<String>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  backgroundColor: paper,
+}) => showSheet<String>(
+  context,
   builder: (sheetContext) => SafeArea(
     child: Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -122,10 +120,10 @@ class _BigChoice extends StatelessWidget {
     excludeSemantics: true,
     onTap: onTap,
     child: Material(
-      color: porcelain,
+      color: sheetCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: rule),
+        side: BorderSide(color: sheetRule),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

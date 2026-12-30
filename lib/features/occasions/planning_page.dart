@@ -19,8 +19,8 @@ import '../../app/design.dart';
 import '../../app/festive_art.dart';
 import '../../app/palette.dart';
 import '../../app/quick_add.dart';
-import '../../app/list_filter_button.dart';
 import '../../app/list_menu.dart';
+import '../../app/sheet.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/milestones.dart';
 import '../../data/app_database.dart';
@@ -537,11 +537,8 @@ class _PlanningPageState extends State<PlanningPage> {
   Future<void> _addRecord() async {
     final isRenewal = widget.kind == RecordKind.renewals;
     if (isRenewal) {
-      final template = await showModalBottomSheet<String>(
-        context: context,
-        useRootNavigator: true,
-        showDragHandle: true,
-        isScrollControlled: true,
+      final template = await showSheet<String>(
+        context,
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * .8,
         ),
@@ -882,17 +879,10 @@ class _PlanningPageState extends State<PlanningPage> {
                         ? '${sorted.length} ${sorted.length == 1 ? 'person' : 'people'} you celebrate'
                         : _introduction,
                     actions: [
-                      if (widget.kind == RecordKind.occasions &&
-                          list.occasions.isNotEmpty)
-                        _occasionFilterButton(),
-                      if (widget.kind == RecordKind.gifts && sorted.isNotEmpty)
-                        _giftFilterButton(),
                       if (widget.kind == RecordKind.occasions)
-                        CircleIconButton(
-                          icon: Icons.settings_outlined,
-                          tooltip: 'Occasion settings: reminders',
-                          onPressed: _saving ? null : _openOccasionSettings,
-                        ),
+                        _occasionMenuButton(any: list.occasions.isNotEmpty),
+                      if (widget.kind == RecordKind.gifts && sorted.isNotEmpty)
+                        _giftMenuButton(),
                       if (widget.kind == RecordKind.renewals)
                         ListMenuButton(
                           label: listOptionsLabel(AppList.lifeAdmin),
@@ -906,20 +896,6 @@ class _PlanningPageState extends State<PlanningPage> {
                                   overdue: overdue.length,
                                 ),
                         ),
-                      if (widget.kind == RecordKind.people &&
-                          giftScope == null) ...[
-                        CircleIconButton(
-                          icon: Icons.card_giftcard_rounded,
-                          tooltip: 'All gift ideas',
-                          onPressed: _saving ? null : _openAllGiftIdeas,
-                        ),
-                        CircleIconButton(
-                          icon: Icons.settings_outlined,
-                          tooltip:
-                              'Birthday settings: reminders, ages, checklist',
-                          onPressed: _saving ? null : _openBirthdaySettings,
-                        ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 12),

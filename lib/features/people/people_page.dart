@@ -9,6 +9,7 @@ import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/festive_art.dart';
 import '../../app/festive_cards.dart';
+import '../../app/list_menu.dart';
 import '../../app/palette.dart';
 import '../../app/quick_add.dart';
 import '../../app/ry_icons.dart';
@@ -217,6 +218,41 @@ class _PeoplePageState extends State<PeoplePage> {
     if (mounted) _reload();
   }
 
+  Future<void> _openOptions() => showListMenu(
+    context,
+    title: 'People options',
+    actions: [
+      (
+        art: 'section-gifts',
+        label: 'All gift ideas',
+        detail: 'For everyone, in one place',
+        run: _openGiftIdeas,
+      ),
+      (
+        art: 'menu-settings',
+        label: 'People settings',
+        detail: 'Birthdays, gift tasks, keeping in touch',
+        run: _openSettings,
+      ),
+    ],
+  );
+
+  Future<void> _openGiftIdeas() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PlanningPage(
+          database: widget.database,
+          kind: RecordKind.gifts,
+          title: 'All gift ideas',
+          icon: Icons.card_giftcard_rounded,
+          tint: AreaColour.birthdays.background,
+          onRecordsChanged: widget.onRecordsChanged,
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
   Future<void> _openSettings() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -286,11 +322,9 @@ class _PeoplePageState extends State<PeoplePage> {
                   title: 'People',
                   subtitle: 'Everyone you buy for and keep up with',
                   actions: [
-                    CircleIconButton(
-                      icon: Icons.settings_outlined,
-                      tooltip:
-                          'People settings: birthdays, gift tasks and keeping in touch',
-                      onPressed: _openSettings,
+                    ListMenuButton(
+                      label: 'People options',
+                      onPressed: _openOptions,
                     ),
                   ],
                 ),
@@ -944,6 +978,7 @@ class _PersonPageState extends State<PersonPage> {
               if (!_me)
                 PopupMenuButton<String>(
                   tooltip: 'More',
+                  icon: const Icon(Icons.more_horiz_rounded),
                   onSelected: (_) => _delete(person),
                   itemBuilder: (_) => const [
                     PopupMenuItem(

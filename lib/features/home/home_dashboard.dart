@@ -695,9 +695,9 @@ extension _HomeDashboard on _HomePageState {
 
   Future<void> _showSyncSheet() async {
     final status = widget.syncStatus!;
-    final sheet = showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
+    final sheet = showSheet<void>(
+      context,
+      isScrollControlled: false,
       builder: (context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 22),

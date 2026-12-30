@@ -55,6 +55,7 @@ extension _HomeNavigation on _HomePageState {
         database: widget.database,
         openList: (list) => _open(Area.forAppList(list)),
         openListSettings: _openListSettings,
+        editDock: _editDock,
         offTheBar: [
           for (final (destination, area) in const [
             (DockDestination.occasions, Area.occasions),

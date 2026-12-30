@@ -79,11 +79,8 @@ extension _OccasionPlanning on _PlanningPageState {
   }
 
   Future<void> _pickOccasion() async {
-    final template = await showModalBottomSheet<String>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
+    final template = await showSheet<String>(
+      context,
       builder: (context) => SafeArea(
         child: FractionallySizedBox(
           heightFactor: .78,
@@ -155,12 +152,40 @@ extension _OccasionPlanning on _PlanningPageState {
     }
   }
 
-  Widget _occasionFilterButton() => ListFilterButton(
-    value: _occasionFilter,
-    options: {
-      for (final filter in _OccasionFilter.values) filter: filter.label,
-    },
-    onChanged: (filter) => _update(() => _occasionFilter = filter),
+  /// [any] is whether there are occasions to narrow down.
+  Widget _occasionMenuButton({required bool any}) => ListMenuButton(
+    label: 'Occasion options',
+    narrowed: _occasionFilter != _OccasionFilter.all,
+    onPressed: _saving
+        ? null
+        : () => showListMenu(
+            context,
+            title: 'Occasion options',
+            actions: [
+              if (any)
+                (
+                  art: 'menu-show',
+                  label: 'Show',
+                  detail: _occasionFilter.label,
+                  run: () => pickWhatShows(
+                    context,
+                    selected: _occasionFilter,
+                    options: {
+                      for (final filter in _OccasionFilter.values)
+                        filter: filter.label,
+                    },
+                    onPicked: (filter) =>
+                        _update(() => _occasionFilter = filter),
+                  ),
+                ),
+              (
+                art: 'menu-settings',
+                label: 'Occasion settings',
+                detail: 'When you’re reminded',
+                run: _openOccasionSettings,
+              ),
+            ],
+          ),
   );
 
   List<Widget> _occasionRows(

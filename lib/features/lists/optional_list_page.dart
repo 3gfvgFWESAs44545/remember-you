@@ -504,6 +504,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
                   ),
               PopupMenuButton<String>(
                 tooltip: 'Options for $title',
+                icon: const Icon(Icons.more_horiz_rounded),
                 enabled: !_saving,
                 onSelected: (action) {
                   switch (action) {
