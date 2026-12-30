@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/painted_tile.dart';
 import '../../app/design.dart';
 import '../../app/list_menu.dart';
-import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
@@ -213,29 +212,6 @@ class _ListsPageState extends State<ListsPage> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: palette.outline, width: 1.5),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Every list has its own settings. Tap ⋯ inside a list to change them.',
-                            style: TextStyle(fontSize: 13.5, color: muted),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        FilledButton.tonal(
-                          onPressed: _openSettings,
-                          child: const Text('Choose lists'),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               );
             },

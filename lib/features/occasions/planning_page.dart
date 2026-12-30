@@ -158,6 +158,8 @@ class _PlanningPageState extends State<PlanningPage> {
   _RenewalFilter _renewalFilter = _RenewalFilter.all;
   _OccasionFilter _occasionFilter = _OccasionFilter.all;
   _GiftFilter _giftFilter = _GiftFilter.all;
+  _GiftSort _giftSort = _GiftSort.newest;
+  bool _boughtExpanded = false;
   bool _showAges = true;
   bool _showCosts = true;
   ListSort _renewalSort = ListSort.due;
@@ -193,6 +195,12 @@ class _PlanningPageState extends State<PlanningPage> {
         for (final record in records)
           record.id: await lifeAdminStepsFor(widget.database, record.fields),
       };
+    }
+    if (widget.kind == RecordKind.gifts) {
+      final saved = await widget.database.readSetting(_giftSortKey);
+      _giftSort =
+          _GiftSort.values.where((sort) => sort.name == saved).firstOrNull ??
+          _GiftSort.newest;
     }
     final people = widget.kind == RecordKind.gifts
         ? await widget.database.loadRecords(RecordKind.people)
@@ -757,32 +765,29 @@ class _PlanningPageState extends State<PlanningPage> {
                           : 'No renewals in this view.',
                     ),
                   ),
-                for (final (index, record) in visible.indexed) ...[
-                  if (widget.kind == RecordKind.people &&
-                      detailId == null &&
-                      giftScope == null)
-                    if (_monthLabel(
-                          record,
-                          index == 0 ? null : visible.elementAt(index - 1),
-                        )
-                        case final label?)
-                      SettingsLabel(label),
-                  if (renewalId != null)
-                    _renewalDetail(context, record)
-                  else
-                    Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: widget.kind == RecordKind.renewals
-                          ? _renewalRow(context, record)
-                          : _personOrGiftCard(
-                              context,
-                              record,
-                              recipientName: widget.kind == RecordKind.gifts
-                                  ? _giftRecipientName(record, list.people)
-                                  : null,
-                            ),
-                    ),
-                ],
+                if (widget.kind == RecordKind.gifts)
+                  ..._giftRows(visible, list.people)
+                else
+                  for (final (index, record) in visible.indexed) ...[
+                    if (widget.kind == RecordKind.people &&
+                        detailId == null &&
+                        giftScope == null)
+                      if (_monthLabel(
+                            record,
+                            index == 0 ? null : visible.elementAt(index - 1),
+                          )
+                          case final label?)
+                        SettingsLabel(label),
+                    if (renewalId != null)
+                      _renewalDetail(context, record)
+                    else
+                      Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: widget.kind == RecordKind.renewals
+                            ? _renewalRow(context, record)
+                            : _personCard(context, record),
+                      ),
+                  ],
                 if (widget.kind == RecordKind.people &&
                     detailId == null &&
                     list.occasions.isNotEmpty) ...[
@@ -816,7 +821,15 @@ class _PlanningPageState extends State<PlanningPage> {
 
 enum _RenewalFilter { all, upcoming, overdue }
 
-enum _GiftFilter { all, toGet, bought }
+enum _GiftFilter {
+  all('All gifts'),
+  toGet('Still to get'),
+  bought('Bought');
+
+  const _GiftFilter(this.label);
+
+  final String label;
+}
 
 enum _OccasionFilter {
   all('All', 'Add an occasion to get started.'),

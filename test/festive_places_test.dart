@@ -339,6 +339,8 @@ void main() {
         tint: Colors.purple,
       ),
     );
+    await tester.tap(find.text('Bought (1)'));
+    await tester.pumpAndSettle();
     for (final (status, icon) in [
       ('Idea', 'gift-idea'),
       ('To buy', 'gift-to-buy'),

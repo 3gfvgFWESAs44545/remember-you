@@ -87,7 +87,7 @@ Tick off planning tasks and mark gifts as bought as you go. Both count toward th
 
 <img src="screenshots/add.png" width="238" alt="The + sheet asking what you’re adding, with A gift and A task at the bottom">
 
-Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Gift ideas** from the bottom bar or **More** later to search ideas or update their status, and tap **⋯** to see only gifts **Still to get** or **Bought**. Tap any gift to see its details, mark it as bought, edit it or delete it.
+Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Gift ideas** from the bottom bar or **More** later to search ideas or update their status. New ideas go at the top, and gifts you’ve bought fold away under **Bought** at the bottom. Tap **⋯** to sort by who it’s for, occasion or name, or to see only gifts **Still to get** or **Bought**. Tap any gift to see its details, mark it as bought, edit it or delete it.
 
 Keep **Private surprise** on when a gift should stay on your device. Turn it off if you want the household to help with the purchase. A gift for someone in your household is always private. Earlier GitHub history can retain details of gifts you previously shared. [How household privacy works](household-guide.md#what-syncs).
 
