@@ -212,12 +212,16 @@ class FestiveBirthdayCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.underneath = false,
   });
 
   final FestiveLook look;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+
+  /// Runs the subtitle under the balloons, which get short strings.
+  final bool underneath;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -227,51 +231,59 @@ class FestiveBirthdayCard extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: LayoutBuilder(
-        builder: (context, card) => Stack(
-          children: [
-            Positioned.fill(child: FestiveDecoration(look)),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 94),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 18, 8, 14),
-                child: Row(
-                  children: [
-                    FestiveIconTile(look.icon!, tint: look.tint, size: 48),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              height: 1.25,
-                              fontWeight: FontWeight.w800,
+        builder: (context, card) {
+          // Keeps the words off the balloons.
+          final clear = 84 * FestiveDecoration.scaleFor(card.maxWidth);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: FestiveDecoration(look, short: underneath),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 94),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 8, 14),
+                  child: Row(
+                    children: [
+                      FestiveIconTile(look.icon!, tint: look.tint, size: 48),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.only(
+                                right: underneath ? clear : 0,
+                              ),
+                              child: Text(
+                                title,
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  height: 1.25,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            style: TextStyle(
-                              color: look.ink,
-                              fontWeight: FontWeight.w600,
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: TextStyle(
+                                color: look.ink,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    // Keeps the words off the balloons.
-                    SizedBox(
-                      width: 84 * FestiveDecoration.scaleFor(card.maxWidth),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: muted),
-                  ],
+                      if (!underneath) SizedBox(width: clear),
+                      Icon(Icons.chevron_right_rounded, color: muted),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     ),
   );

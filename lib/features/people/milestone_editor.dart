@@ -489,9 +489,9 @@ class _MilestoneEditorPageState extends State<MilestoneEditorPage> {
                     ),
                     child: Row(
                       children: [
-                        RyIconTile(
-                          OccasionArt.forRecord(fields).iconKey,
-                          size: 36,
+                        OccasionArtwork(
+                          art: OccasionArt.forRecord(fields),
+                          plain: milestoneGentle(fields),
                         ),
                         const SizedBox(width: 12),
                         Expanded(

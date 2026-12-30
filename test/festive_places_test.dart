@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:remember_you/app/design.dart';
 import 'package:remember_you/app/festive_art.dart';
 import 'package:remember_you/app/festive_cards.dart';
+import 'package:remember_you/app/painted_tile.dart';
 import 'package:remember_you/app/ry_icons.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/home/home_page.dart';
@@ -40,12 +41,16 @@ Finder picture(String name) => find.byWidgetPredicate(
 
 Future<AppDatabase> start(
   WidgetTester tester,
-  Future<void> Function(AppDatabase) seed,
-) async {
+  Future<void> Function(AppDatabase) seed, {
+  bool household = false,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 1400);
   addTearDown(tester.view.reset);
-  final database = AppDatabase.withExecutor(NativeDatabase.memory());
+  final database = AppDatabase.withExecutor(
+    NativeDatabase.memory(),
+    isHousehold: household,
+  );
   addTearDown(database.close);
   addTearDown(() => festiveCards.value = true);
   await tester.runAsync(() async {
@@ -211,6 +216,7 @@ void main() {
     expect(find.byType(FeatureBanner), findsOneWidget);
     expect(find.byType(FestiveDecoration), findsNothing);
     expect(find.byType(FestivePicture), findsNothing);
+    expect(find.byType(PaintedTile), findsNothing);
   });
 
   testWidgets('Occasions shows painted icons, and follows the switch', (
@@ -277,6 +283,79 @@ void main() {
     await show(tester, PersonPage(database: database, personId: soon));
     expect(picture('party-hat'), findsNothing);
     expect(find.byType(FestiveBirthdayCard), findsNothing);
+  });
+
+  testWidgets('your own page has a birthday card and No spoilers', (
+    tester,
+  ) async {
+    late int me;
+    final database = await start(tester, (database) async {
+      await database.writeSetting(householdLoginKey, 'alex');
+      me = await database.saveMyself(person('Alex', 40, 31));
+    }, household: true);
+    final birthday = find.byKey(const ValueKey('my-birthday'));
+    await show(tester, PersonPage(database: database, personId: me));
+    expect(tester.widget(birthday), isA<FestiveBirthdayCard>());
+    expect(find.textContaining('Turns 40\non '), findsOneWidget);
+    expect(decoration(tester).look.number, 40);
+    expect(find.text('No spoilers'), findsOneWidget);
+    expect(picture('no-spoilers'), findsOneWidget);
+
+    // The everyday icons stay painted when Festive cards is off.
+    await tester.pumpWidget(const SizedBox());
+    festiveCards.value = false;
+    await show(tester, PersonPage(database: database, personId: me));
+    expect(tester.widget(birthday), isA<ListTile>());
+    expect(find.byType(FestiveDecoration), findsNothing);
+    expect({
+      for (final tile in tester.widgetList<PaintedTile>(
+        find.byType(PaintedTile),
+      ))
+        tile.name,
+    }, containsAll(['interests', 'wish', 'milestone']));
+  });
+
+  testWidgets('a gift’s icon shows how far along it is', (tester) async {
+    final database = await start(tester, (database) async {
+      for (final status in ['Idea', 'To buy', 'Bought']) {
+        await save(database, RecordKind.gifts, {
+          'title': 'Gift $status',
+          'status': status,
+        });
+      }
+    });
+    await show(
+      tester,
+      PlanningPage(
+        database: database,
+        kind: RecordKind.gifts,
+        title: 'Gift ideas',
+        icon: Icons.card_giftcard,
+        tint: Colors.purple,
+      ),
+    );
+    for (final (status, icon) in [
+      ('Idea', 'gift-idea'),
+      ('To buy', 'gift-to-buy'),
+      ('Bought', 'present-'),
+    ]) {
+      final row = find.ancestor(
+        of: find.text('Gift $status'),
+        matching: find.byType(ListTile),
+      );
+      expect(
+        tester
+            .widget<PaintedTile>(
+              find.descendant(of: row, matching: find.byType(PaintedTile)),
+            )
+            .name,
+        startsWith(icon),
+      );
+      expect(
+        find.descendant(of: row, matching: find.text(status)),
+        findsOneWidget,
+      );
+    }
   });
 
   testWidgets('empty screens have a picture', (tester) async {

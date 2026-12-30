@@ -15,7 +15,11 @@ import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/occasions/occasion_plan_page.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 import 'package:remember_you/features/people/people_page.dart';
+import 'package:remember_you/features/settings/more_page.dart';
+import 'package:remember_you/features/shopping/aisle_editor_page.dart';
+import 'package:remember_you/features/shopping/shopping_aisles.dart';
 import 'package:remember_you/features/shopping/shopping_page.dart';
+import 'package:remember_you/features/shopping/shopping_settings_page.dart';
 
 final _today = DateUtils.dateOnly(DateTime.now());
 
@@ -157,13 +161,17 @@ void main() {
     bool dark = true,
     Size size = const Size(390, 844),
     double text = 1,
+    bool household = false,
   }) async {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     tester.platformDispatcher.textScaleFactorTestValue = text;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    final database = AppDatabase.withExecutor(
+      NativeDatabase.memory(),
+      isHousehold: household,
+    );
     addTearDown(database.close);
     await tester.runAsync(() async {
       await database.initialize();
@@ -388,6 +396,116 @@ void main() {
         dark: dark,
         size: const Size(390, 500),
       );
+    }
+  });
+
+  testWidgets('painted icons', (tester) async {
+    Future<void> shopping(AppDatabase database) async {
+      await database.writeSetting(
+        'shoppingAisles',
+        '[{"name":"Frozen"},{"name":"Dog food"},'
+            '{"name":"Barbecue and garden party","icon":"bbq","colour":"plum"},'
+            '{"name":"Bakery"},{"name":"Treats & Snacks"},{"name":"Drinks"}]',
+      );
+      for (final (item, aisle) in const [
+        ('Peas', 'Frozen'),
+        ('Chew sticks', 'Dog food'),
+        ('Charcoal', 'Barbecue and garden party'),
+        ('Bread', 'Bakery'),
+        ('Crisps', 'Treats & Snacks'),
+        ('Squash', 'Drinks'),
+      ]) {
+        await database.addItem(item, aisle, '', '');
+      }
+    }
+
+    const small = Size(330, 700);
+    for (final (name, dark, size, text) in const [
+      ('dark', true, Size(390, 844), 1.0),
+      ('light', false, Size(390, 844), 1.0),
+      ('small', true, small, 1.0),
+      ('large-text', false, Size(390, 844), 1.6),
+    ]) {
+      Future<void> shot(
+        String what,
+        Future<void> Function(AppDatabase) seed,
+        Widget Function(AppDatabase) build, {
+        bool household = false,
+      }) => page(
+        tester,
+        '$name-$what',
+        seed,
+        build,
+        dark: dark,
+        size: size,
+        text: text,
+        household: household,
+      );
+      await shot(
+        'aisles',
+        shopping,
+        (database) => ShoppingPage(database: database),
+      );
+      await shot(
+        'aisle-settings',
+        shopping,
+        (database) => ShoppingSettingsPage(database: database),
+      );
+      for (final (what, aisle) in const [
+        ('new-aisle', null),
+        (
+          'edit-aisle',
+          (
+            name: 'Dog food',
+            hidden: false,
+            icon: null,
+            colour: AisleColour.purple,
+          ),
+        ),
+      ]) {
+        await shot(
+          what,
+          (_) async {},
+          (_) => AisleEditorPage(aisles: const [], aisle: aisle),
+        );
+      }
+      await shot(
+        'more',
+        shopping,
+        (database) => ListsPage(
+          database: database,
+          openList: (_) {},
+          openListSettings: (_) {},
+          offTheBar: [
+            for (final (label, art) in const [
+              ('Occasions', 'section-occasions'),
+              ('Gift ideas', 'section-gifts'),
+            ])
+              (label: label, art: art, open: () {}),
+          ],
+        ),
+      );
+      for (final (age, days) in const [(40, 31), (34, 100)]) {
+        await shot(
+          'your-page-$age',
+          (database) async {
+            await database.writeSetting(householdLoginKey, 'alex');
+            await database.saveMyself({
+              ...person('Alex', age, days),
+              'interests': 'Vinyl, walking',
+            });
+            await database.saveRecord(RecordKind.occasions, {
+              'title': 'Graduation',
+              'date': inDays(60),
+              'personId': '1',
+              'milestone': 'yes',
+              'recurrence': 'Yearly',
+            });
+          },
+          (database) => PersonPage(database: database, personId: 1),
+          household: true,
+        );
+      }
     }
   });
 }

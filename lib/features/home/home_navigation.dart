@@ -56,16 +56,15 @@ extension _HomeNavigation on _HomePageState {
         openList: (list) => _open(Area.forAppList(list)),
         openListSettings: _openListSettings,
         offTheBar: [
-          for (final (destination, area, colour) in [
-            (DockDestination.occasions, Area.occasions, AreaColour.occasions),
-            (DockDestination.people, Area.people, AreaColour.birthdays),
-            (DockDestination.gifts, Area.gifts, AreaColour.birthdays),
+          for (final (destination, area) in const [
+            (DockDestination.occasions, Area.occasions),
+            (DockDestination.people, Area.people),
+            (DockDestination.gifts, Area.gifts),
           ])
             if (!_dock.contains(destination))
               (
                 label: destination.label,
-                icon: destination.icon,
-                colour: colour,
+                art: area.art,
                 open: () => _open(area),
               ),
         ],
@@ -257,7 +256,7 @@ extension _HomeNavigation on _HomePageState {
           (
             key: 'person',
             label: 'Person',
-            leading: const RyIconTile('section-people', size: 36),
+            leading: const PaintedTile('person', size: 44),
           ),
         for (final option in options)
           if (option.$1 != Area.gifts &&

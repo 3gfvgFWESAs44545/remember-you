@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/painted_tile.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
@@ -7,20 +8,13 @@ import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
 import '../../log_error.dart';
 
-IconData appListIcon(AppList list) => switch (list) {
-  AppList.shopping => Icons.shopping_basket_outlined,
-  AppList.tasks => Icons.checklist_rounded,
-  AppList.lifeAdmin => Icons.verified_user_outlined,
-  AppList.wishes => Icons.redeem_outlined,
-  AppList.recommendations => Icons.star_outline_rounded,
-};
-
-AreaColour appListColour(AppList list) => switch (list) {
-  AppList.shopping => AreaColour.lists,
-  AppList.tasks => AreaColour.ink,
-  AppList.lifeAdmin => AreaColour.admin,
-  AppList.wishes => AreaColour.birthdays,
-  AppList.recommendations => AreaColour.admin,
+/// The painted icon for a list.
+String appListArt(AppList list) => switch (list) {
+  AppList.shopping => 'section-shopping',
+  AppList.tasks => 'tasks',
+  AppList.lifeAdmin => 'section-life-admin',
+  AppList.wishes => 'wish',
+  AppList.recommendations => 'section-recommendations',
 };
 
 /// The Lists area: every list as a card, with one gear for which lists show.
@@ -39,10 +33,7 @@ class ListsPage extends StatefulWidget {
 
   /// Parts of the notebook that aren't pinned to the bottom bar, so they can
   /// still be reached from here.
-  final List<
-    ({String label, IconData icon, AreaColour colour, VoidCallback open})
-  >
-  offTheBar;
+  final List<({String label, String art, VoidCallback open})> offTheBar;
 
   @override
   State<ListsPage> createState() => _ListsPageState();
@@ -194,11 +185,7 @@ class _ListsPageState extends State<ListsPage> {
                       children: [
                         for (final area in widget.offTheBar)
                           ListTile(
-                            leading: AreaTile(
-                              icon: area.icon,
-                              colour: area.colour,
-                              size: 36,
-                            ),
+                            leading: PaintedTile(area.art, size: 40),
                             title: Text(area.label),
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: area.open,
@@ -262,11 +249,7 @@ class _ListCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            AreaTile(
-              icon: appListIcon(list),
-              colour: appListColour(list),
-              size: 42,
-            ),
+            PaintedTile(appListArt(list), size: 44),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -364,11 +347,7 @@ class _ListsSettingsPageState extends State<ListsSettingsPage> {
                 children: [
                   for (final list in AppList.values)
                     ListTile(
-                      leading: AreaTile(
-                        icon: appListIcon(list),
-                        colour: appListColour(list),
-                        size: 36,
-                      ),
+                      leading: PaintedTile(appListArt(list), size: 40),
                       title: Text(list.label),
                       subtitle: Text(list.description),
                       trailing: Row(

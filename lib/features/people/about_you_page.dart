@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/festive_art.dart';
+import '../../app/painted_tile.dart';
 import '../../app/design.dart';
 import '../../app/face_picker.dart';
 import '../../data/app_database.dart';
@@ -276,24 +278,54 @@ class _AboutYouPageState extends State<AboutYouPage> {
 
 /// A line with a padlock, saying who can't see something.
 class SurpriseNote extends StatelessWidget {
-  const SurpriseNote(this.text, {super.key});
+  const SurpriseNote(this.text, {super.key, this.title});
 
   final String text;
 
+  /// Makes it a bigger card, with a locked-up present beside the words.
+  final String? title;
+
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
+    padding: title == null
+        ? const EdgeInsets.all(14)
+        : const EdgeInsets.fromLTRB(16, 14, 8, 12),
     decoration: BoxDecoration(
       color: accentSoft,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(title == null ? 16 : 20),
     ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.lock_outline_rounded, color: accent),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text)),
-      ],
-    ),
+    child: switch (title) {
+      null => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const PaintedPadlock(),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text)),
+        ],
+      ),
+      final title => Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(text),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const FestivePicture('no-spoilers', width: 92, still: true),
+        ],
+      ),
+    },
   );
 }

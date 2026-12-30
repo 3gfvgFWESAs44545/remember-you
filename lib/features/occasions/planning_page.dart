@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'gift_idea_flow.dart';
+import 'gift_art.dart';
 import '../life_admin/life_admin_artwork.dart';
 import '../life_admin/life_admin_settings_page.dart';
 import '../life_admin/life_admin_steps.dart';
@@ -12,6 +13,7 @@ import '../reminders/reminder_rules.dart';
 import 'occasion_art.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/painted_tile.dart';
 import '../../app/design.dart';
 import '../../app/festive_art.dart';
 import '../../app/palette.dart';
@@ -23,7 +25,6 @@ import '../../data/app_database.dart';
 import 'occasion_plan_page.dart';
 import 'occasion_history_page.dart' show PlanHistoryEntry, giftsByPerson;
 import '../../data/birthday_dates.dart';
-import '../../app/ry_icons.dart';
 import '../people/people_page.dart' show PersonPage;
 import '../people/milestone_editor.dart';
 import '../people/birthday_settings_page.dart';

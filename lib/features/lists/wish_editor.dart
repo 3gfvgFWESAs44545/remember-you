@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/painted_tile.dart';
 import '../../app/design.dart';
-import '../../app/ry_icons.dart';
 import '../../data/app_database.dart';
 import 'wish_settings_page.dart';
 
@@ -192,7 +192,7 @@ class WishGroup extends StatelessWidget {
       for (final wish in wishes)
         ListTile(
           key: ValueKey('member-wish-${wish.id}'),
-          leading: const RyIconTile('section-gifts', size: 36),
+          leading: const PaintedTile('wish', size: 40),
           title: Text(wish.fields['title'] ?? ''),
           subtitle: switch ([
             for (final key in const ['notes', 'link'])

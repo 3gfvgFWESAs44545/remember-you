@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/painted_tile.dart';
 import '../../app/design.dart';
 import '../../app/ry_icons.dart';
 import '../../data/keep_in_touch.dart';
@@ -386,11 +387,7 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
           children: [
             SwitchListTile(
               key: const ValueKey('keep-in-touch-switch'),
-              secondary: AreaTile(
-                icon: Icons.forum_outlined,
-                size: 40,
-                colour: AreaColour.lists,
-              ),
+              secondary: const PaintedTile('keep-in-touch', size: 40),
               title: const Text('Keep in touch'),
               value: _keep,
               onChanged: (on) => setState(() => _keep = on),

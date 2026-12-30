@@ -2,120 +2,58 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/design.dart';
-import '../../app/palette.dart';
-import '../../app/ry_icons.dart';
+import '../../app/painted_tile.dart';
 import '../../data/app_database.dart';
+import 'aisle_icons.dart';
 
-enum AislePreset {
-  fresh(
-    'Fruit & Veg',
-    Icons.eco_outlined,
-    Color(0xffdef0e1),
-    Color(0xff235440),
-    'fresh',
-  ),
-  meat(
-    'Meat & Fish',
-    Icons.set_meal_outlined,
-    Color(0xfff9e0e2),
-    Color(0xff803941),
-    'meat',
-  ),
-  dairy(
-    'Dairy',
-    Icons.egg_alt_outlined,
-    Color(0xffffefcf),
-    Color(0xff6e5224),
-    'dairy',
-  ),
-  worldFood(
-    'World Food',
-    Icons.public_rounded,
-    Color(0xffe4e8fa),
-    Color(0xff454c83),
-    'world-food',
-  ),
-  cupboard(
-    'Food Cupboard',
-    Icons.inventory_2_outlined,
-    Color(0xfff6e6d6),
-    Color(0xff70462b),
-    'cupboard',
-  ),
-  bakery(
-    'Bakery',
-    Icons.bakery_dining_outlined,
-    Color(0xffffead7),
-    Color(0xff76482c),
-    'bakery',
-  ),
-  snacks(
-    'Treats & Snacks',
-    Icons.cookie_outlined,
-    Color(0xfff9e4d7),
-    Color(0xff85492f),
-    'snacks',
-  ),
-  drinks(
-    'Drinks',
-    Icons.local_drink_outlined,
-    Color(0xffeee3f8),
-    Color(0xff674582),
-    'drinks',
-  ),
-  alcohol(
-    'Beer, Wine & Spirits',
-    Icons.wine_bar_outlined,
-    Color(0xfff3e2eb),
-    Color(0xff723c5a),
-    'alcohol',
-  ),
-  household(
-    'Household',
-    Icons.cleaning_services_outlined,
-    Color(0xffdbf0ec),
-    Color(0xff2f5d55),
-    'household',
-  ),
-  beauty(
-    'Health & Beauty',
-    Icons.spa_outlined,
-    Color(0xfff8e2ec),
-    Color(0xff794766),
-    'beauty',
-  ),
-  baby(
-    'Baby & Toddler',
-    Icons.child_care_rounded,
-    Color(0xffffefda),
-    Color(0xff82562d),
-    'baby',
-  ),
-  pets(
-    'Pets',
-    Icons.pets_outlined,
-    Color(0xffe6edda),
-    Color(0xff4f6337),
-    'pets',
-  ),
-  frozen(
-    'Frozen',
-    Icons.ac_unit_rounded,
-    Color(0xffdceefa),
-    Color(0xff244f72),
-    'frozen',
-  );
+/// The colours someone can give an aisle. Each is mixed softly into the aisle's
+/// card and behind its icon.
+enum AisleColour {
+  red('Red', Color(0xffe5484d)),
+  coral('Coral', Color(0xfff4764f)),
+  orange('Orange', Color(0xfff08c2e)),
+  yellow('Yellow', Color(0xffedbc2f)),
+  lime('Lime', Color(0xff93bd3b)),
+  green('Green', Color(0xff35a56b)),
+  teal('Teal', Color(0xff1fa79c)),
+  sky('Sky', Color(0xff45b4e6)),
+  blue('Blue', Color(0xff3f7ae0)),
+  purple('Purple', Color(0xff8a63d9)),
+  plum('Plum', Color(0xffb0508f)),
+  pink('Pink', Color(0xffec6ea6)),
+  brown('Brown', Color(0xffa9744a)),
+  grey('Grey', Color(0xff7d879c));
 
-  const AislePreset(this.label, this.icon, this._tint, this._ink, this.art);
+  const AisleColour(this.label, this.colour);
 
   final String label;
-  final IconData icon;
-  final Color _tint;
-  final Color _ink;
-  Color get tint => washFor(_tint);
-  Color get ink => inkFor(_ink);
+  final Color colour;
+
+  static AisleColour? forKey(String? key) =>
+      values.where((colour) => colour.name == key).firstOrNull;
+}
+
+enum AislePreset {
+  fresh('Fruit & Veg', 'fresh', AisleColour.green),
+  meat('Meat & Fish', 'meat', AisleColour.red),
+  dairy('Dairy', 'dairy', AisleColour.yellow),
+  worldFood('World Food', 'world-food', AisleColour.lime),
+  cupboard('Food Cupboard', 'cupboard', AisleColour.brown),
+  bakery('Bakery', 'bakery', AisleColour.orange),
+  snacks('Treats & Snacks', 'snacks', AisleColour.coral),
+  drinks('Drinks', 'drinks', AisleColour.purple),
+  alcohol('Beer, Wine & Spirits', 'alcohol', AisleColour.plum),
+  household('Household', 'household', AisleColour.sky),
+  beauty('Health & Beauty', 'beauty', AisleColour.pink),
+  baby('Baby & Toddler', 'baby', AisleColour.yellow),
+  pets('Pets', 'pets', AisleColour.teal),
+  frozen('Frozen', 'frozen', AisleColour.blue);
+
+  const AislePreset(this.label, this.art, this.colour);
+
+  final String label;
   final String art;
+  final AisleColour colour;
 
   static AislePreset? forName(String name) =>
       switch (name.trim().toLowerCase()) {
@@ -132,7 +70,52 @@ enum AislePreset {
 }
 
 /// An aisle in the shopper's route. Order matters: it is the walking order.
-typedef ShoppingAisle = ({String name, bool hidden});
+/// [icon] and [colour] are the shopper's own picks, or null for the usual ones.
+typedef ShoppingAisle = ({
+  String name,
+  bool hidden,
+  String? icon,
+  AisleColour? colour,
+});
+
+/// How an aisle is drawn: the shopper's own pick, else the usual one for an
+/// aisle of that name, else the best guess from the name.
+({String icon, AisleColour colour}) aisleLook(
+  String name, {
+  String? icon,
+  AisleColour? colour,
+}) {
+  final preset = AislePreset.forName(name);
+  final picked = icon != null && PaintedTile.has(icon) ? icon : null;
+  final shown =
+      picked ?? preset?.art ?? suggestAisleIcon(name) ?? 'aisle-other';
+  return (
+    icon: shown,
+    colour:
+        colour ??
+        preset?.colour ??
+        AislePreset.values
+            .where((preset) => preset.art == shown)
+            .firstOrNull
+            ?.colour ??
+        _tileColours[PaintedTile.colourOf(shown)] ??
+        AisleColour.teal,
+  );
+}
+
+/// The aisle colour nearest to each tile colour the icons are drawn for.
+const _tileColours = {
+  'pink': AisleColour.pink,
+  'green': AisleColour.teal,
+  'blue': AisleColour.blue,
+  'amber': AisleColour.orange,
+  'purple': AisleColour.purple,
+  'coral': AisleColour.coral,
+  'sky': AisleColour.sky,
+  'lime': AisleColour.lime,
+  'red': AisleColour.red,
+  'grey': AisleColour.grey,
+};
 
 enum ShoppingTicked { hide, keep }
 
@@ -169,10 +152,15 @@ Future<List<ShoppingAisle>> loadShoppingAisles(
 }) async {
   final aisles = <ShoppingAisle>[];
   final seen = <String>{};
-  void add(String name, {bool hidden = false}) {
+  void add(
+    String name, {
+    bool hidden = false,
+    String? icon,
+    AisleColour? colour,
+  }) {
     final trimmed = name.trim();
     if (trimmed.isEmpty || !seen.add(trimmed.toLowerCase())) return;
-    aisles.add((name: trimmed, hidden: hidden));
+    aisles.add((name: trimmed, hidden: hidden, icon: icon, colour: colour));
   }
 
   final saved = await database.readSetting(shoppingAislesKey);
@@ -184,7 +172,18 @@ Future<List<ShoppingAisle>> loadShoppingAisles(
         hasSaved = true;
         for (final entry in decoded.whereType<Map>()) {
           if (entry['name'] case final String name) {
-            add(name, hidden: entry['hidden'] == true);
+            add(
+              name,
+              hidden: entry['hidden'] == true,
+              icon: switch (entry['icon']) {
+                final String icon => icon,
+                _ => null,
+              },
+              colour: switch (entry['colour']) {
+                final String colour => AisleColour.forKey(colour),
+                _ => null,
+              },
+            );
           }
         }
       }
@@ -217,7 +216,13 @@ Future<void> saveShoppingAisles(
   await database.writeSetting(
     shoppingAislesKey,
     jsonEncode([
-      for (final aisle in aisles) {'name': aisle.name, 'hidden': aisle.hidden},
+      for (final aisle in aisles)
+        {
+          'name': aisle.name,
+          'hidden': aisle.hidden,
+          'icon': ?aisle.icon,
+          'colour': ?aisle.colour?.name,
+        },
     ]),
   );
   // Older builds read this key for the walking order.
@@ -246,29 +251,29 @@ Future<ShoppingPreferences> loadShoppingPreferences(
 Future<void> saveTickedThisTrip(AppDatabase database, Set<int> ids) => database
     .writeSetting(shoppingTripKey, jsonEncode([for (final id in ids) '$id']));
 
-/// An aisle's icon tile. Aisles someone named themselves get a price tag.
+/// An aisle's painted icon, on a tile of the aisle's colour.
 class AisleTile extends StatelessWidget {
-  const AisleTile(this.name, {super.key, this.size = 40});
+  const AisleTile(
+    this.name, {
+    super.key,
+    this.icon,
+    this.colour,
+    this.size = 40,
+  });
+
+  AisleTile.of(ShoppingAisle aisle, {super.key, this.size = 40})
+    : name = aisle.name,
+      icon = aisle.icon,
+      colour = aisle.colour;
 
   final String name;
+  final String? icon;
+  final AisleColour? colour;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final preset = AislePreset.forName(name);
-    if (preset != null) return RyIconTile(preset.art, size: size);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: AreaColour.lists.background,
-        borderRadius: BorderRadius.circular(size * .3),
-      ),
-      child: Icon(
-        Icons.local_offer_outlined,
-        size: size * .55,
-        color: AreaColour.lists.foreground,
-      ),
-    );
+    final look = aisleLook(name, icon: icon, colour: colour);
+    return PaintedTile(look.icon, size: size, colour: look.colour.colour);
   }
 }

@@ -89,7 +89,8 @@ Keep **Private surprise** on when a gift should stay on your device. Turn it off
 
 Tap the gear on the Shopping list for **Shopping settings**:
 
-- **Aisles**: drag them into the order you walk round the shop, rename or hide one, or delete it and move its items to another aisle.
+- **Aisles**: drag them into the order you walk round the shop, rename or hide one, or delete it and move its items to another aisle. Tap **⋯ → Name, icon and colour** to change how one looks.
+- **New aisle**: type a name and the app suggests an icon. Pick your own from the list, or search for one, such as “dog” or “paint”. Then choose a colour, which shows softly on the aisle’s card. Icons and colours are only for your phone.
 - **Show items**: by aisle or as one list.
 - **Ticked-off items**: hide them straight away, or keep them struck through until you tap **Finish the trip**.
 - **Tick sounds**: on or off.
@@ -160,7 +161,7 @@ To change one item, open its **Reminder schedule** and choose a custom schedule,
 
 Open **Settings → Look** to choose the app icon. The heart-and-tick comes in eight colours: Highlighter, Ink blue, Midnight, Blush, Coral, Washi green, Paper and Lavender. Your home screen icon updates a moment after you pick one. Some launchers take a few seconds.
 
-Birthdays and occasions are dressed up around the app: on **Next up**, in **Occasions** and **Coming up**, at the top of a plan, on someone’s page in the week before their birthday, on empty screens and in phone reminders. Prefer it plain? Turn off **Festive cards** to take away the painted icons, pictures and decorations. It’s only for your phone, so everyone in a household can choose.
+Birthdays and occasions are dressed up around the app: on **Next up**, in **Occasions** and **Coming up**, at the top of a plan, on someone’s page in the week before their birthday, on empty screens and in phone reminders. Prefer it plain? Turn off **Festive cards** to take away the decorations and pictures. Everyday icons, such as the ones on your lists and aisles, stay. It’s only for your phone, so everyone in a household can choose.
 
 Tap **Theme** to choose how the app looks:
 

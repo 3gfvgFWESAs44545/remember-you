@@ -6,6 +6,7 @@ import 'package:path_drawing/path_drawing.dart';
 import '../data/app_database.dart';
 import 'design.dart';
 import 'festive_drawings.dart';
+import 'painted_drawings.dart';
 import 'palette.dart';
 
 const festiveCardsKey = 'festiveCards';
@@ -85,6 +86,18 @@ class FestiveDrawing {
   final Size size;
 
   List<FestivePiece> on({required bool dark}) => dark ? this.dark : light;
+}
+
+/// An everyday icon, painted the same way as the festive ones.
+class PaintedIcon {
+  const PaintedIcon(this.drawing, this.colour, this.tile, this.darkTile);
+
+  final FestiveDrawing drawing;
+
+  /// The name of the tile's colour, such as "sky".
+  final String colour;
+  final Color tile;
+  final Color darkTile;
 }
 
 /// The colours and drawings one occasion gives the Next up card.
@@ -270,6 +283,9 @@ class FestiveLook {
 
   /// The look for an icon key such as `christmas`. [age] is the birthday
   /// being reached, when it's known and ages are on.
+  /// The look for exactly this icon, without falling back to the bunting.
+  static FestiveLook? named(String iconKey) => _looks[iconKey];
+
   static FestiveLook of(String iconKey, {int? age}) {
     if (iconKey == 'birthday' && age != null && isBigBirthday(age)) {
       return FestiveLook._(
@@ -402,14 +418,16 @@ class FestivePicture extends StatelessWidget {
     this.still = false,
   });
 
-  /// A key from [festivePictures].
+  /// A key from [festivePictures], or 'no-spoilers'.
   final String name;
   final double width;
   final bool still;
 
   @override
   Widget build(BuildContext context) {
-    final drawing = festivePictures[name]!;
+    final drawing = name == 'no-spoilers'
+        ? noSpoilersDrawing
+        : festivePictures[name]!;
     return ExcludeSemantics(
       child: SizedBox(
         width: width,
@@ -439,6 +457,7 @@ class FestiveDecoration extends StatelessWidget {
     this.lit = false,
     this.crowded = false,
     this.drop = 0,
+    this.short = false,
   });
 
   final FestiveLook look;
@@ -453,6 +472,9 @@ class FestiveDecoration extends StatelessWidget {
   /// edge stays there.
   final double drop;
 
+  /// Birthday balloons on short strings, for words that run underneath.
+  final bool short;
+
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: ExcludeSemantics(
@@ -464,9 +486,8 @@ class FestiveDecoration extends StatelessWidget {
               painter: FestivePainter(
                 // The fill is light on the dark shades and deep on paper, so
                 // the drawing swaps to suit it.
-                festiveDecorations[look.decoration]!.on(
-                  dark: palette.dark != lit,
-                ),
+                festiveDecorations['${look.decoration}${short ? '-short' : ''}']!
+                    .on(dark: palette.dark != lit),
                 play: play,
                 unitsWide: cardUnits,
                 garland: look.garland,
