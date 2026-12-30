@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/date_style.dart';
 import '../../app/design.dart';
+import '../../app/festive_art.dart';
+import '../../app/festive_cards.dart';
 import '../../app/palette.dart';
 import '../../app/quick_add.dart';
 import '../../app/ry_icons.dart';
@@ -298,15 +301,21 @@ class _PeoplePageState extends State<PeoplePage> {
                 else if (data == null)
                   const LinearProgressIndicator()
                 else if (data.$1.isEmpty)
-                  Card(
-                    child: ListTile(
-                      leading: const RyIconTile('section-people'),
-                      title: const Text('No one here yet'),
-                      subtitle: const Text(
-                        'Add the people you buy presents for.',
+                  FestiveEmptyCard(
+                    picture: 'people',
+                    title: 'No one here yet',
+                    subtitle: 'Add the people you buy presents for.',
+                    onTap: _add,
+                    plain: Card(
+                      child: ListTile(
+                        leading: const RyIconTile('section-people'),
+                        title: const Text('No one here yet'),
+                        subtitle: const Text(
+                          'Add the people you buy presents for.',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: _add,
                       ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: _add,
                     ),
                   )
                 else ...[
@@ -554,6 +563,7 @@ class _PersonPageState extends State<PersonPage> {
 
   /// This page is about whoever uses this phone.
   bool _me = false;
+  bool _showAges = true;
 
   @override
   void initState() {
@@ -612,6 +622,7 @@ class _PersonPageState extends State<PersonPage> {
     final keep = (await widget.database.loadKeepInTouch())[widget.personId];
     final person = people.where((p) => p.id == widget.personId).firstOrNull;
     _me = (await widget.database.loadMyself())?.id == widget.personId;
+    _showAges = await widget.database.readSetting(birthdaysShowAgeKey) != 'no';
     return (
       keep: keep,
       wishes: _me || person == null
@@ -1052,6 +1063,34 @@ class _PersonPageState extends State<PersonPage> {
     ),
   ];
 
+  /// The way into the birthday plan, dressed up for the week before.
+  Widget _birthdayWeekCard(
+    HouseholdRecord person,
+    String line,
+    DateTime next,
+    int daysToGo,
+  ) {
+    final firstName = (person.fields['title'] ?? '').trim().split(' ').first;
+    final born = DateTime.tryParse(person.fields['date'] ?? '')?.year;
+    final look = FestiveLook.of(
+      'birthday',
+      age: _showAges && born != null && born > unknownBirthYear
+          ? next.year - born
+          : null,
+    );
+    return FestiveBirthdayCard(
+      key: const ValueKey('person-birthday-plan'),
+      look: look,
+      title: line,
+      subtitle: isHouseholdMember(person)
+          ? 'Birthday plan, hidden from $firstName'
+          : daysToGo > 1
+          ? 'In $daysToGo days'
+          : 'Open the birthday plan',
+      onTap: _openBirthdayPlan,
+    );
+  }
+
   Widget _body(
     BuildContext context,
     HouseholdRecord person,
@@ -1068,6 +1107,17 @@ class _PersonPageState extends State<PersonPage> {
     final name = fields['title'] ?? '';
     final occasions = giftOccasionsOf(fields, _occasionChoices);
     final line = birthdayLine(fields, today);
+    final next = GiftOccasion.birthday.next(fields, today);
+    final daysToGo = next == null
+        ? null
+        : DateTime.utc(
+            next.year,
+            next.month,
+            next.day,
+          ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+    // The week before a birthday, and the day itself.
+    final birthdayWeek =
+        festiveCards.value && daysToGo != null && daysToGo <= 7;
     final about = [
       if ((fields['relationship'] ?? '').isNotEmpty) fields['relationship']!,
       if ((fields['group'] ?? '').isNotEmpty &&
@@ -1079,13 +1129,32 @@ class _PersonPageState extends State<PersonPage> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 100),
+          // The party hat needs some room above.
+          padding: EdgeInsets.fromLTRB(18, birthdayWeek ? 30 : 0, 18, 100),
           children: [
             Row(
               children: [
-                SizedBox.square(
-                  dimension: 64,
-                  child: FittedBox(child: _Initial(name)),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    SizedBox.square(
+                      dimension: 64,
+                      child: FittedBox(child: _Initial(name)),
+                    ),
+                    if (birthdayWeek)
+                      Positioned(
+                        left: 31,
+                        top: -32,
+                        child: Transform.rotate(
+                          angle: 25 * math.pi / 180,
+                          child: const FestivePicture(
+                            'party-hat',
+                            width: 44,
+                            still: true,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -1146,48 +1215,51 @@ class _PersonPageState extends State<PersonPage> {
               ),
             if (line != null && !_me) ...[
               const SizedBox(height: 10),
-              Material(
-                color: porcelain,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: rule),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  key: const ValueKey('person-birthday-plan'),
-                  onTap: _openBirthdayPlan,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        const RyIconTile('birthday', size: 36),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                line,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
+              if (birthdayWeek)
+                _birthdayWeekCard(person, line, next!, daysToGo)
+              else
+                Material(
+                  color: porcelain,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: rule),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const ValueKey('person-birthday-plan'),
+                    onTap: _openBirthdayPlan,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          const RyIconTile('birthday', size: 36),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  line,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                isHouseholdMember(person)
-                                    ? 'Birthday plan, hidden from $firstName'
-                                    : 'Birthday plan: tasks, gifts and notes',
-                                style: TextStyle(color: muted),
-                              ),
-                            ],
+                                Text(
+                                  isHouseholdMember(person)
+                                      ? 'Birthday plan, hidden from $firstName'
+                                      : 'Birthday plan: tasks, gifts and notes',
+                                  style: TextStyle(color: muted),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const Icon(Icons.chevron_right_rounded),
-                      ],
+                          const Icon(Icons.chevron_right_rounded),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
             if (!_me && isHouseholdMember(person))
               ..._wishList(person, firstName, wishes, gifts),

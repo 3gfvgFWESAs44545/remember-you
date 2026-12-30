@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Draws the festive Next up cards and writes lib/app/festive_drawings.dart.
+"""Draws the festive cards and writes lib/app/festive_drawings.dart.
 
 Every occasion has a painted icon (on a 52 by 52 tile) and a decoration (on a
-card 358 wide, behind the words). They're drawn here as small SVG snippets,
-then flattened into plain paths that lib/app/festive_art.dart can paint. After
-changing a drawing, run
+card 358 wide, behind the words). Pictures, such as a wrapped present, stand by
+themselves. They're drawn here as small SVG snippets, then flattened into plain
+paths that lib/app/festive_art.dart can paint. After changing a drawing, run
 
     pip install svgelements
     python3 tool/festive_drawings.py
     dart format lib/app/festive_drawings.dart
+    flutter test tool/notification_icons_test.dart
 
 A group's class says how it moves: tw (twinkles), bob, sway, drop, fall, rise,
-flick or ear. d1 to d3 start it a little later than its neighbours.
+flick or ear. d1 to d3 start it a little later than its neighbours. top keeps
+a piece on the card's top edge when the rest moves down to clear a long title.
 """
 import math
 import pathlib
@@ -59,13 +61,14 @@ def bat(cx,cy,s,fill,cls='bob'):
     return f'<g transform="translate({cx} {cy}) scale({s/24:.2f})"><g class="{cls}"><path d="M0-3l1.6-2 .8 2.6C5-5 9-6 12-4.6 9.6-3 9 0 9.4 2 7 .6 5 1 3.8 3.4 2.6 2 1.2 2.4 0 5-1.2 2.4-2.6 2-3.8 3.4-5 1-7 .6-9.4 2-9 0-9.6-3-12-4.6-9-6-5-5-2.4-2.4L-1.6-5z" fill="{fill}"></path></g></g>'
 def balloon(cx,cy,r,fill,to,cls='bob'):
     return f'<g class="{cls}"><path d="M{cx} {f(cy+r*1.25)}Q{f(cx+(to[0]-cx)*.1-3)} {f((cy+to[1])/2+4)} {to[0]} {to[1]}" stroke="#a9afbf" stroke-opacity=".55" stroke-width="1" fill="none"></path><path d="M{f(cx-2.4)} {f(cy+r*1.36)}L{cx} {f(cy+r*1.12)}L{f(cx+2.4)} {f(cy+r*1.36)}z" fill="{fill}"></path><ellipse cx="{cx}" cy="{cy}" rx="{r}" ry="{f(r*1.18)}" fill="{fill}"></ellipse><path d="M{f(cx-r*.5)} {f(cy-r*.2)}Q{f(cx-r*.48)} {f(cy-r*.68)} {f(cx-r*.1)} {f(cy-r*.78)}" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round" fill="none"></path></g>'
-def confetti(seed,n,x0,x1,y0,y1,cols):
+def scatter(seed,n,x0,x1,y0,y1,cols):
     r=random.Random(seed); o=''
     for i in range(n):
         x=x0+(x1-x0)*(i+r.random())/n; y=r.uniform(y0,y1); c=cols[i%len(cols)]; a=r.randrange(0,180)
         if i%3==0: o+=f'<circle cx="{f(x)}" cy="{f(y)}" r="1.7" fill="{c}"></circle>'
         else: o+=f'<rect x="{f(x-2.6)}" y="{f(y-1.2)}" width="5.2" height="2.4" rx=".8" fill="{c}" transform="rotate({a} {f(x)} {f(y)})"></rect>'
     return o
+def confetti(*args): return f'<g class="top">{scatter(*args)}</g>'
 PARTY=['#ff8db6','#ffcf5a','#6fd3c0','#9db0ff','#ff9e87']
 
 # ---------- decorations: 358 x 125, drawn behind the words ----------
@@ -116,7 +119,7 @@ def egg(x,y,s,c1,c2,rot=0):
 def d_easter(dk):
     h1,h2=('#22382f','#27443a') if dk else ('#dff0df','#cbe6cf')
     tuft=lambda x,y:f'<path d="M{x} {y}q-1-5-4-7M{x} {y}v-8M{x} {y}q1-5 4-7" stroke="#5da97a" stroke-width="1.6" stroke-linecap="round" fill="none"></path>'
-    hill=f'<path d="M150 383V140C200 96 236 76 288 73c30-1 52 4 74 10v300z" fill="{h1}"></path><path d="M230 140c34-32 72-44 132-42v285H230z" fill="{h2}" opacity=".55"></path>'
+    hill=f'<path d="M20 383C60 240 108 177 150 140C200 96 236 76 288 73c30-1 52 4 74 10v300z" fill="{h1}"></path><path d="M190 383C196 230 210 159 230 140c34-32 72-44 132-42v285z" fill="{h2}" opacity=".55"></path>'
     return bunny(287,57,hill)+tuft(316,74)+egg(259,72,.95,'#ffcf5a','#ff8db6',-12)+egg(329,72,.95,'#9db0ff','#fff1c9',10)+egg(346,75,.8,'#ff9e87','#6fd3c0',-6)+spark(258,18,3.4,'#ffcf5a','tw d1')+spark(330,14,3,'#ff9db9' if dk else '#ff8db6','tw d2')
 def d_dad(dk):
     return f'<g class="sway" style="transform-origin:288px -4px"><path d="M274-2h10l6 30h-8z" fill="#4f7fd6"></path><path d="M302-2h-10l-6 30h8z" fill="#3565bd"></path><path d="M277-2h3.4l5.8 29h-2.4z" fill="#ffcf5a"></path><path d="M299-2h-3.4l-5.8 29h2.4z" fill="#ffcf5a"></path><circle cx="288" cy="44" r="19" fill="#e2a52c"></circle><circle cx="288" cy="44" r="15.4" fill="#ffd566"></circle>{star(288,44.4,9.4,"#c98512" if dk else "#bd7a0c")}<path d="M277 38q3-6 9-7" stroke="#fff" stroke-opacity=".75" stroke-width="2" stroke-linecap="round" fill="none"></path></g>'+star(254,16,5,'#8fb4ff' if dk else '#4f7fd6','tw d1')+star(318,16,6,'#ffd566' if dk else '#e2a52c','tw d2')+star(346,66,4.4,'#8fb4ff' if dk else '#4f7fd6','tw d3')+star(254,60,3.6,'#ffd566' if dk else '#e2a52c','tw')+star(346,14,3.4,'#8fb4ff' if dk else '#4f7fd6','tw')
@@ -133,7 +136,7 @@ def d_hall(dk):
 def d_bonfire(dk):
     a=['#ff8a4c','#ffcf5a']; b=['#ff6fa3','#ffb3d0'] if dk else ['#d63f7c','#f07fab']; c=['#5fb2ff','#9ee0ff'] if dk else ['#2f7fd6','#5fb2ff']
     emb=''.join(f'<circle class="rise d{i%4}" cx="{x}" cy="{y}" r="{r}" fill="{a[i%2]}"></circle>' for i,(x,y,r) in enumerate([(84,9,1.4),(112,6,1.1),(140,11,1.5),(168,7,1.2),(196,10,1.4),(222,6,1.1)]))
-    return f'<path d="M236 76C258 72 272 56 281 38" stroke="{a[1]}" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" fill="none"></path><path d="M352 78C350 70 346 66 342 64" stroke="{c[0]}" stroke-width="1.6" stroke-dasharray="1 4" stroke-linecap="round" fill="none"></path>'+burst(286,28,25,16,a,'tw')+burst(286,28,12,8,b,'tw',1.6)+burst(338,16,15,12,c,'tw d2',1.5)+burst(320,68,8,8,b,'tw d1',1.3)+emb
+    return f'<path d="M236 76C258 72 272 56 281 38" stroke="{a[1]}" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round" fill="none"></path><path d="M352 78C350 70 346 66 342 64" stroke="{c[0]}" stroke-width="1.6" stroke-dasharray="1 4" stroke-linecap="round" fill="none"></path>'+burst(286,28,25,16,a,'tw')+burst(286,28,12,8,b,'tw',1.6)+burst(338,16,15,12,c,'tw d2',1.5)+burst(320,68,8,8,b,'tw d1',1.3)+f'<g class="top">{emb}</g>'
 def d_thanks(dk):
     v='#7a3413' if dk else '#8a3d16'
     return leaf(284,26,30,-28,'#e2703a',v,'fall')+leaf(316,14,20,34,'#f2b134','#9a6410','fall d1')+leaf(256,14,16,50,'#b5382a','#6b1c12','fall d2')+leaf(348,20,16,-50,'#e2703a',v,'fall d3')+leaf(308,60,19,70,'#b5382a','#6b1c12','fall d2')+leaf(262,58,14,-64,'#f2b134','#9a6410','fall d1')+leaf(346,68,13,20,'#a6793a','#5e401a','fall')+leaf(222,8,10,30,'#e2703a',v)
@@ -159,7 +162,7 @@ def ic(k,dk):
     if k=='christmas': return '<rect x="23.5" y="37" width="5" height="6" rx="1" fill="#9a6238"></rect><path d="M26 11l8 10h-4l7 8.5h-4L41 38H11l8-8.5h-4l7-8.5h-4z" fill="#35a06b" stroke="#35a06b" stroke-width="2" stroke-linejoin="round"></path><path d="M17.5 30.5q8 4.5 17-1M20 21.6q6 3 12-.4" stroke="#ffe08a" stroke-width="1.5" fill="none" stroke-linecap="round"></path><circle class="tw" cx="21" cy="35" r="2.1" fill="#ff6b5e"></circle><circle class="tw d1" cx="30.5" cy="35.4" r="2.1" fill="#5fb2ff"></circle><circle class="tw d2" cx="26" cy="27" r="2" fill="#ffcf5a"></circle><circle class="tw d3" cx="25" cy="18.6" r="1.6" fill="#ff8db6"></circle>'+star(26,9.6,4.4,'#ffd34d')
     if k=='boxing-day': return '<rect x="12" y="23" width="28" height="18" rx="2.5" fill="#3d8fc9"></rect><rect x="10" y="17" width="32" height="8" rx="2.5" fill="#58abe3"></rect><rect x="23" y="17" width="6" height="24" fill="#ff6b5e"></rect><path d="M26 17c-3-8-12-8.6-11.4-3.6C15 17 21 17.6 26 17zM26 17c3-8 12-8.6 11.4-3.6C37 17 31 17.6 26 17z" fill="#ff6b5e"></path><circle cx="26" cy="16" r="2.8" fill="#d8453f"></circle>'
     if k=='new-year': return '<circle cx="26" cy="27" r="15" fill="#e8b23c"></circle><circle cx="26" cy="27" r="12" fill="#fff8e6"></circle><g stroke="#b9a46b" stroke-width="1.6" stroke-linecap="round"><path d="M26 17.4v1.4M26 35.2v1.4M16.4 27h1.4M34.2 27h1.4"></path></g><path d="M26 27V19.4M26 27l-2-6.4" stroke="#3b3560" stroke-width="2.3" stroke-linecap="round"></path><circle cx="26" cy="27" r="2" fill="#e4574f"></circle>'+spark(40,12,5,'#ffd772')+spark(12,13,3.6,'#b9b0ff','tw d2')
-    if k=='valentines': return '<rect x="10" y="15" width="32" height="23" rx="3.5" fill="#ffd9e2"></rect><path d="M11 36.4L22 26M41 36.4L30 26" stroke="#f2a7ba" stroke-width="1.8" stroke-linecap="round"></path><path d="M11 17.4L24 28.6a3 3 0 0 0 4 0L41 17.4A3.4 3.4 0 0 0 38.5 15h-25A3.4 3.4 0 0 0 11 17.4z" fill="#ffb3c6"></path>'+heart(26,27.6,17,'#e23d6b')
+    if k=='valentines': return '<rect x="10" y="15" width="32" height="23" rx="3.5" fill="#fff6f8"></rect><path d="M11 36.4L22 26M41 36.4L30 26" stroke="#ec8fa9" stroke-width="1.8" stroke-linecap="round"></path><path d="M11 17.4L24 28.6a3 3 0 0 0 4 0L41 17.4A3.4 3.4 0 0 0 38.5 15h-25A3.4 3.4 0 0 0 11 17.4z" fill="#ff9db8"></path>'+heart(26,27.6,17,'#e23d6b')
     if k=='st-patricks': return shamrock(26,27,36,'#3fb573','#2b8a55')+shamrock(26,27,20,'#63d093','#2b8a55')
     if k=='mothers-day': return '<path d="M26 26v17" stroke="#4d9e6b" stroke-width="2.8" stroke-linecap="round"></path><path d="M26 42c-8 0-12-5-12.6-11C20 31 25 35 26 42zM26 42c8 0 12-5 12.6-11C32 31 27 35 26 42z" fill="#5fb882"></path><path d="M16 11.5c3 .6 4.6 2.4 5.6 4.2C22.600 12.800 24 10.600 26 9c2 1.600 3.400 3.800 4.400 6.700 1-1.800 2.600-3.600 5.600-4.200 1 9.500-2.500 17-10 17s-11-7.500-10-17z" fill="#ff7fae"></path><path d="M26 9c3.400 2.800 5 7 5 11 0 4.600-2 8.500-5 8.500s-5-3.900-5-8.500c0-4 1.600-8.200 5-11z" fill="#ffa9c9"></path>'
     if k=='easter':
@@ -181,6 +184,43 @@ def d_big(dk):
     st=''.join(f'<path d="M{x} 52Q{x+(283-x)*.2} 66 283 80" stroke="#a9afbf" stroke-opacity=".55" fill="none"></path>' for x in(268,298))
     return confetti(8,17,84,352,4,12,PARTY)+st+spark(318,64,5,'#ffd772','tw d1')+spark(246,22,4,'#ffd772','tw d2')
 
+# ---------- pictures that stand by themselves ----------
+def tick(cx,cy,r):
+    k=r/18.5
+    return f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="#e8a92e"></circle><circle cx="{cx}" cy="{cy}" r="{f(15.5*k)}" fill="#ffcf5a"></circle><path d="M{f(cx-8*k)} {f(cy+.5*k)}l{f(5.5*k)} {f(5.5*k)} {f(10.5*k)} {f(-11*k)}" stroke="#5a3d00" stroke-width="{f(4*k)}" stroke-linecap="round" stroke-linejoin="round" fill="none"></path>'
+def d_finished(dk):
+    # Three handfuls of confetti, falling at their own pace, clear of the tick.
+    bits=[scatter(seed,5,x0,x1,y0,y1,PARTY[seed%5:]+PARTY[:seed%5]) for seed,x0,x1,y0,y1 in((11,3,32,3,43),(12,78,107,3,43),(13,30,80,1,4),(15,30,80,43,45))]
+    return ''.join(f'<g class="fall d{i}">{b}</g>' for i,b in enumerate(bits))+tick(55,23.5,17)
+def present(c1,c2,rib):
+    return f'<rect x="8" y="22" width="36" height="22" rx="3" fill="{c1}"></rect><rect x="5.5" y="15" width="41" height="10" rx="3" fill="{c2}"></rect><rect x="22.5" y="15" width="7" height="29" fill="{rib}"></rect><path d="M26 15c-3.5-9.5-14-10-13.4-4.2C13 15 20 15.7 26 15zM26 15c3.5-9.5 14-10 13.4-4.2C39 15 32 15.7 26 15z" fill="{rib}"></path><circle cx="26" cy="14" r="3.2" fill="#fff" fill-opacity=".45"></circle>'
+def party_hat(dk):
+    return '<path d="M22 6L36 40Q22 46 8 40z" fill="#6fd3c0"></path><path d="M17.5 17.5l11 5.5-1.8-5.2-6-6.8zM13.5 27l19.5 9.500-2.4-6.4-14.6-8.6zM10 36l9 6.300q4 .5 8-.3L12 30.500z" fill="#ffcf5a"></path><circle cx="22" cy="6.500" r="5" fill="#ff6fa3"></circle>'
+def floor(rx,dk): return f'<ellipse cx="160" cy="122" rx="{rx}" ry="6" fill="{"#2a3140" if dk else "#efe9dc"}"></ellipse>'
+def d_calendar(dk):
+    y=lambda x:12+15*(1-((x-160)/140)**2)
+    flags=''.join(f'<path class="sway d{i%4}" style="transform-origin:{x}px {f(y(x))}px" d="M{x-9} {f(y(x)-.5)}L{x+9} {f(y(x)+.5)}L{x} {f(y(x)+18)}z" fill="{PARTY[i%5]}"></path>' for i,x in enumerate(range(20,301,20)))
+    return f'<path d="M10 9Q160 45 310 9" stroke="#8b93a7" stroke-width="1.8" fill="none"></path>{flags}{floor(62,dk)}<g transform="translate(108 30) scale(2)">{ic("any",dk)}</g>'+spark(92,78,6,'#ffd772' if dk else '#eebb3d','tw d1')+spark(232,64,7,'#9db0ff','tw d2')+spark(222,100,4,'#ff8db6','tw')
+def basket(food,dk):
+    inside='<path d="M176 66l7-46q1-5 6-4l8 2q5 1 4 6l-8 44z" fill="#e8b468"></path><path d="M181 32l12 3M179 45l12 3" stroke="#c78a3c" stroke-width="2.5" stroke-linecap="round" fill="none"></path><path d="M118 40h26v34h-26z" fill="#dfe8f4"></path><path d="M118 40l5-11h16l5 11z" fill="#c3d2e6"></path><rect x="118" y="50" width="26" height="12" fill="#58abe3"></rect><circle cx="160" cy="56" r="13" fill="#ff6b5e"></circle><path d="M160 45q0-6 5-8" stroke="#7a4a2d" stroke-width="2.6" stroke-linecap="round" fill="none"></path><path d="M162 40q7-7 13-3-4 7-13 3z" fill="#5fb882"></path>' if food else '<path d="M118 62Q160-6 202 62" stroke="#23796b" stroke-width="6" stroke-linecap="round" fill="none"></path>'
+    return floor(74,dk)+inside+'<path d="M104 64h112l-10 48a8 8 0 0 1-8 6h-76a8 8 0 0 1-8-6z" fill="#35a08e"></path><rect x="98" y="60" width="124" height="12" rx="6" fill="#6fd3c0"></rect><path d="M130 82l4 26M150 82l1.5 26M170 82l-1.5 26M190 82l-4 26" stroke="#23796b" stroke-width="4" stroke-linecap="round" fill="none"></path>'+(tick(216,102,18) if food else '')+spark(84,46,6,'#ffd772' if dk else '#eebb3d','tw')+spark(240,58,6,'#ff8db6','tw d2')+spark(78,92,4,'#9db0ff','tw d1')
+def d_people(dk):
+    def one(x,y,s,body,skin,hair,hs):
+        return f'<g transform="translate({x} {y}) scale({s})"><path d="M-23 50c0-19 9-29 23-29s23 10 23 29z" fill="{body}"></path><circle cx="0" cy="2" r="17" fill="{skin}"></circle><path d="{hs}" fill="{hair}"></path><circle cx="-5.5" cy="4" r="1.9" fill="#2a2430"></circle><circle cx="5.5" cy="4" r="1.9" fill="#2a2430"></circle><path d="M-5 9.500q5 4.500 10 0" stroke="#2a2430" stroke-width="1.9" stroke-linecap="round" fill="none"></path></g>'
+    return balloon(238,28,13,'#ff6fa3',(222,92),'bob')+balloon(262,38,11,'#ffcf5a',(222,92),'bob d2')+floor(92,dk)+one(112,72,1,'#9db0ff','#e9b48f','#5b3a29','M-18 3C-20-14-10-21 0-21S20-14 18 3C14-6 8-9-2-9-10-9-15-5-18 3z')+one(208,72,1,'#6fd3c0','#c98a5e','#7a4a5e','M-19 14C-24-10-13-21 0-21S24-10 19 14C17 2 14-5 6-8-4-5-14-4-15 0-17 4-18 9-19 14z')+one(160,66,1.12,'#ff9e87','#f6cfae','#e2a13a','M-18 0C-18-14-9-21 1-21S19-13 18 0C12-3 9-7 7-11 1-5-9-4-18 0z')
+
+PICTURES = {  # key: (size, drawing)
+    'finished': ((110, 47), d_finished),
+    'tick': ((40, 40), lambda dk: tick(20, 20, 18)),
+    'present-green': ((52, 52), lambda dk: present('#35a06b', '#4cbb84', '#ffd34d')),
+    'present-red': ((52, 52), lambda dk: present('#d8453f', '#f0625a', '#fff3ee' if dk else '#ffe08a')),
+    'present-blue': ((52, 52), lambda dk: present('#3d8fc9', '#58abe3', '#ffd34d')),
+    'party-hat': ((44, 46), party_hat),
+    'nothing-coming-up': ((320, 132), d_calendar),
+    'shopping-done': ((320, 132), lambda dk: basket(True, dk)),
+    'shopping-empty': ((320, 132), lambda dk: basket(False, dk)),
+    'people': ((320, 132), d_people),
+}
 DRAWINGS = {  # key: (painted icon or None, decoration)
     'christmas': ('christmas', lights),
     'boxing-day': ('boxing-day', d_boxing),
@@ -268,7 +308,7 @@ def pieces(svg):
     clips = {c.get('id'): c for c in root.iter('clipPath')}
     result = []
 
-    def walk(el, matrix, style, opacity, clip, piece):
+    def walk(el, matrix, style, opacity, clip, piece, top=False):
         if el.tag in ('defs', 'clipPath'):
             return
         if el.get('transform'):
@@ -282,17 +322,18 @@ def pieces(svg):
             clip = path_data(shape)
         names = (el.get('class') or '').split()
         move = next((MOTION[n] for n in names if n in MOTION), None)
+        top = top or 'top' in names
         if move:
             delay = next((int(n[1]) for n in names if re.fullmatch(r'd[1-3]', n)), 0)
             origin = re.search(r'transform-origin:([-\d.]+)px ([-\d.]+)px', el.get('style') or '')
             at = matrix.point_in_matrix_space((float(origin[1]), float(origin[2]))) if origin else None
-            piece = dict(move=move, delay=delay, at=at, shapes=[])
+            piece = dict(move=move, delay=delay, at=at, top=top, shapes=[])
             result.append(piece)
         if el.tag != 'g':
             if not piece:
                 # Still things between two moving ones keep their place.
-                if not result or result[-1]['move']:
-                    result.append(dict(move=None, delay=0, at=None, shapes=[]))
+                if not result or result[-1]['move'] or result[-1]['top'] != top:
+                    result.append(dict(move=None, delay=0, at=None, top=top, shapes=[]))
                 piece = result[-1]
             path = shape_path(el) * matrix
             path.reify()
@@ -313,7 +354,7 @@ def pieces(svg):
             else:
                 piece['shapes'].append((path_data(path), colour(fill, opacity * float(el.get('fill-opacity', 1))) if fill else None, line, width, clip))
         for child in el:
-            walk(child, matrix, style, opacity, clip, piece)
+            walk(child, matrix, style, opacity, clip, piece, top)
 
     walk(root, Matrix(), {}, 1.0, None, None)
     return [p for p in result if p['shapes']]
@@ -339,21 +380,24 @@ def dart(svg):
             out += f", delay: {p['delay']}"
         if p['at']:
             out += f", at: Offset({num(p['at'].x)}, {num(p['at'].y)})"
+        if p['top']:
+            out += ', top: true'
         out += '),'
     return out + ']'
 
 
-def drawing(draw):
+def drawing(draw, size=None):
     """The light version is left out when it's the same as the dark one."""
     dark, light = dart(draw(True)), dart(draw(False))
-    return f'FestiveDrawing(dark: {dark}' + (f', light: {light}' if light != dark else '') + ')'
+    box = f', size: Size({size[0]}, {size[1]})' if size else ''
+    return f'FestiveDrawing(dark: {dark}' + (f', light: {light}' if light != dark else '') + f'{box})'
 
 
 def main():
     out = """// Generated by tool/festive_drawings.py. Change the drawings there.
 // ignore_for_file: lines_longer_than_80_chars
 
-import 'dart:ui' show Offset;
+import 'dart:ui' show Offset, Size;
 
 import 'festive_art.dart';
 
@@ -370,6 +414,13 @@ const festiveDecorations = <String, FestiveDrawing>{
 """
     for key, (_, draw) in DRAWINGS.items():
         out += f"'{key}': {drawing(draw)},\n"
+    out += """};
+
+/// Pictures that stand by themselves, each with its own size.
+const festivePictures = <String, FestiveDrawing>{
+"""
+    for key, (size, draw) in PICTURES.items():
+        out += f"'{key}': {drawing(draw, size)},\n"
     out += '};\n'
     target = pathlib.Path(__file__).parent.parent / 'lib/app/festive_drawings.dart'
     target.write_text(out)

@@ -33,9 +33,10 @@ extension _HomeDashboard on _HomePageState {
     return '${progress.bought} of ${progress.gifts} gifts bought';
   }
 
-  Widget _artFor(_Upcoming item, double size) => item.area == Area.admin
+  Widget _artFor(_Upcoming item, double size, {bool plain = false}) =>
+      item.area == Area.admin
       ? LifeAdminArtwork(title: item.title, size: size)
-      : OccasionArtwork(art: item.art, size: size);
+      : OccasionArtwork(art: item.art, size: size, plain: plain || item.gentle);
 
   /// Whether a title on the top card reaches the corner its decoration is in,
   /// so the decoration should fade back.
@@ -139,7 +140,7 @@ extension _HomeDashboard on _HomePageState {
                         tint: colour.onFill.withValues(alpha: .16),
                       )
                     else
-                      _artFor(item, 52),
+                      _artFor(item, 52, plain: true),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(

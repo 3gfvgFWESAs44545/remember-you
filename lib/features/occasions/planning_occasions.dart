@@ -197,16 +197,30 @@ extension _OccasionPlanning on _PlanningPageState {
     onAddPastGift: _addPastGift,
   );
 
-  Widget _occasionRow(BuildContext context, _OccasionEntry entry) {
+  Widget _occasionRow(BuildContext context, _OccasionEntry entry) =>
+      ValueListenableBuilder(
+        valueListenable: festiveCards,
+        builder: (context, _, _) => _occasionTile(context, entry),
+      );
+
+  Widget _occasionTile(BuildContext context, _OccasionEntry entry) {
     final record = entry.record;
     final progress = entry.progress;
     final left = progress.left;
     final total = progress.total;
     final art = entry.art;
+    final gentle =
+        !entry.personBirthday &&
+        isMilestone(record.fields) &&
+        milestoneGentle(record.fields);
+    final look = FestiveLook.of(art.iconKey);
+    final colour = festiveCards.value && !gentle && look.icon != null
+        ? look.ink
+        : pine;
     final showSummary = record.fields['complete'] != 'yes' && total > 0;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: OccasionArtwork(art: art, size: 40),
+      leading: OccasionArtwork(art: art, size: 44, plain: gentle),
       title: Text(
         entry.personBirthday
             ? "${record.fields['title']}'s birthday"
@@ -231,7 +245,7 @@ extension _OccasionPlanning on _PlanningPageState {
             const SizedBox(height: 6),
             Text(
               left == 0 ? 'All caught up' : occasionRemainingLabel(left),
-              style: TextStyle(color: pine, fontWeight: FontWeight.w600),
+              style: TextStyle(color: colour, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 5),
             ExcludeSemantics(
@@ -239,7 +253,7 @@ extension _OccasionPlanning on _PlanningPageState {
                 value: progress.completedFraction,
                 minHeight: 4,
                 borderRadius: BorderRadius.circular(4),
-                color: pine,
+                color: colour,
               ),
             ),
           ],

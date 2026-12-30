@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
+import '../../app/festive_cards.dart';
 import '../../app/palette.dart';
 import '../../data/app_database.dart';
 import 'shopping_aisles.dart';
@@ -564,6 +565,23 @@ class _ShoppingPageState extends State<ShoppingPage> {
                             icon: const Icon(Icons.sync),
                             label: const Text('Sync household shopping'),
                           ),
+                        ),
+                      if (onList.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 14, bottom: 4),
+                          child: catalogue.isNotEmpty
+                              ? const FestiveEmptyCard(
+                                  picture: 'shopping-done',
+                                  title: 'All ticked off',
+                                  subtitle: 'Nothing left to get.',
+                                  plain: SizedBox.shrink(),
+                                )
+                              : const FestiveEmptyCard(
+                                  picture: 'shopping-empty',
+                                  title: 'Nothing on the list',
+                                  subtitle: 'Tap + to add something to get.',
+                                  plain: SizedBox.shrink(),
+                                ),
                         ),
                       if (onList.isNotEmpty) ...[
                         const SizedBox(height: 8),

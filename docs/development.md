@@ -80,7 +80,7 @@ The screenshots in the README and guides are taken by a script, with made-up peo
 flutter test --update-goldens tool/guide_screenshots_test.dart
 ```
 
-The icons and decorations on the **Next up** card are drawn in `tool/festive_drawings.py`, which writes `lib/app/festive_drawings.dart`. After changing one, follow the steps at the top of that file, then check every card in dark, light and on the day:
+The festive icons, decorations and pictures are drawn in `tool/festive_drawings.py`, which writes `lib/app/festive_drawings.dart`. `tool/notification_icons_test.dart` saves the same icons as PNGs for phone reminders. After changing a drawing, follow the steps at the top of `tool/festive_drawings.py`, then check the cards, plans, lists and empty screens in dark and light:
 
 ```sh
 flutter test --update-goldens tool/festive_screenshots_test.dart

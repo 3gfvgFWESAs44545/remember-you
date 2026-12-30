@@ -23,6 +23,7 @@ import '../people/birthday_settings_page.dart' show birthdaysShowAgeKey;
 
 import '../../app/design.dart';
 import '../../app/festive_art.dart';
+import '../../app/festive_cards.dart';
 import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/app_database.dart';
@@ -245,6 +246,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       });
     }
     unawaited(_refreshNotifications());
+    festiveCards.addListener(_refreshNotifications);
     _reminderTaps = ReminderNotifications.taps.listen(_openReminder);
     unawaited(_openLaunchReminder());
     unawaited(_addGiftTasks());
@@ -277,6 +279,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    festiveCards.removeListener(_refreshNotifications);
     _reminderTaps?.cancel();
     _sharedChanges?.cancel();
     _homeChanges.dispose();
@@ -619,20 +622,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     else if (upcoming == null)
                       const LinearProgressIndicator()
                     else ...[
-                      Card(
-                        child: ListTile(
-                          leading: Icon(
-                            Icons.event_available_outlined,
-                            color: coral,
+                      FestiveEmptyCard(
+                        picture: 'nothing-coming-up',
+                        title: 'Nothing coming up yet',
+                        subtitle: 'Add an occasion to start planning.',
+                        onTap: _syncing
+                            ? null
+                            : () => _open(Area.occasions, add: true),
+                        plain: Card(
+                          child: ListTile(
+                            leading: Icon(
+                              Icons.event_available_outlined,
+                              color: coral,
+                            ),
+                            title: const Text('Nothing coming up yet'),
+                            subtitle: const Text(
+                              'Add an occasion to start planning.',
+                            ),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: _syncing
+                                ? null
+                                : () => _open(Area.occasions, add: true),
                           ),
-                          title: const Text('Nothing coming up yet'),
-                          subtitle: const Text(
-                            'Add an occasion to start planning.',
-                          ),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: _syncing
-                              ? null
-                              : () => _open(Area.occasions, add: true),
                         ),
                       ),
                       ?_keepInTouch(today),
