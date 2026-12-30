@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/festive_cards.dart';
+import '../../app/item_sheet.dart';
 import '../../app/list_menu.dart';
 import '../../app/palette.dart';
 import '../../app/sheet.dart';
@@ -222,10 +223,10 @@ class _ShoppingPageState extends State<ShoppingPage> {
       catalogue = [];
     }
     if (!mounted) return;
-    final item = await showDialog<_ShoppingChoice>(
-      context: context,
+    final item = await showEditSheet<_ShoppingChoice>(
+      context,
       builder: (_) =>
-          _ShoppingItemDialog(catalogue: catalogue, database: widget.database),
+          _ShoppingItemSheet(catalogue: catalogue, database: widget.database),
     );
     if (item == null || !mounted) return;
     if (item.restoreId case final int id) {
@@ -250,10 +251,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
   }, sound: 'add');
 
   Future<void> _editItem(ShoppingItem item) async {
-    final result = await showDialog<_ShoppingChoice>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _ShoppingItemDialog(
+    await showEditSheet<_ShoppingChoice>(
+      context,
+      builder: (_) => _ShoppingItemSheet(
         item: item,
         database: widget.database,
         onSave: (draft) async {
@@ -268,41 +268,85 @@ class _ShoppingPageState extends State<ShoppingPage> {
         },
       ),
     );
-    if (result != null && mounted) _reload();
+    // Pulling the panel down can close it while it's still saving.
+    if (mounted) _reload();
   }
 
-  Widget _editItemButton(ShoppingItem item) => IconButton(
-    tooltip: 'Edit ${item.name}',
-    onPressed: _saving ? null : () => _editItem(item),
-    icon: const Icon(Icons.edit_outlined, size: 20),
-  );
-
-  Future<void> _deleteCollected(ShoppingItem item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Delete ${item.name}?'),
-        content: Text(
-          widget.database.isHousehold
-              ? 'This removes the item from your household catalogue when you sync.'
-              : 'This removes the item from Collected and from shopping suggestions.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete item'),
+  /// Opens an item, on the list or ticked off, with everything that can be
+  /// done to it.
+  Future<void> _openItem(ShoppingItem item) async {
+    var usual = false;
+    try {
+      usual = (await loadUsuals(
+        widget.database,
+      )).contains(shoppingOrderKey(item.name));
+    } catch (error, stack) {
+      logError(error, stack);
+    }
+    if (!mounted) return;
+    await showItemSheet(
+      context,
+      title: item.name,
+      detail: item.checked ? 'Ticked off' : widget.title,
+      facts: [
+        (label: 'How many', value: item.quantity, run: null),
+        (label: 'Aisle', value: item.aisle, run: null),
+        (label: 'Notes', value: item.notes, run: null),
+      ],
+      menu: ItemMenu(
+        edit: () => _editItem(item),
+        more: [
+          (
+            art: 'menu-usuals',
+            label: usual ? 'Take off my usuals' : 'Add to my usuals',
+            detail: 'What you buy most weeks',
+            run: () => _setUsual(item, !usual),
           ),
         ],
+        delete: () => _delete(item),
       ),
+      main: item.checked
+          ? (
+              label: 'Put it back on the list',
+              icon: Icons.add_shopping_cart_outlined,
+              run: () => _restoreItem(item.id),
+            )
+          : (
+              label: 'Tick off',
+              icon: Icons.check_rounded,
+              run: () => _collect(item),
+            ),
     );
-    if (confirmed != true || !mounted) return;
+  }
+
+  Future<void> _setUsual(ShoppingItem item, bool usual) => _save(() async {
+    await setUsual(widget.database, item.name, usual);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            usual
+                ? '${item.name} is one of your usuals now.'
+                : '${item.name} is off your usuals.',
+          ),
+        ),
+      );
+  });
+
+  Future<void> _delete(ShoppingItem item) async {
+    final confirmed = await confirmDelete(
+      context,
+      title: 'Delete ${item.name}?',
+      detail: widget.database.isHousehold
+          ? 'It goes from your household’s list and past items when you sync.'
+          : 'It goes from your list, past items and suggestions.',
+    );
+    if (!confirmed || !mounted) return;
     await _save(() async {
-      await widget.database.deleteCollectedItem(item);
-      await forgetUsual(widget.database, item.name);
+      await widget.database.deleteShoppingItem(item);
+      await setUsual(widget.database, item.name, false);
       if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
     });
   }
@@ -370,42 +414,31 @@ class _ShoppingPageState extends State<ShoppingPage> {
       );
   }
 
-  Widget _activeItem(ShoppingItem item, {required bool byAisle}) => Row(
+  Widget _activeItem(ShoppingItem item, {required bool byAisle}) => ListTile(
     key: ValueKey(item.id),
-    children: [
-      Expanded(
-        child: CheckboxListTile(
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(
-            item.quantity.isEmpty
-                ? item.name
-                : '${item.name} × ${item.quantity}',
-            style: item.checked
-                ? TextStyle(
-                    color: muted,
-                    decoration: TextDecoration.lineThrough,
-                  )
-                : null,
-          ),
-          subtitle: !byAisle
-              ? Text(
-                  [
-                    item.aisle,
-                    if (item.notes.isNotEmpty) item.notes,
-                  ].join(' · '),
-                )
-              : item.notes.isEmpty
-              ? null
-              : Text(item.notes),
-          value: item.checked,
-          onChanged: _saving
-              ? null
-              : (_) => item.checked ? _restoreItem(item.id) : _collect(item),
-        ),
-      ),
-      _editItemButton(item),
-      const SizedBox(width: 4),
-    ],
+    contentPadding: const EdgeInsets.only(left: 6, right: 16),
+    horizontalTitleGap: 8,
+    leading: Checkbox(
+      semanticLabel: item.checked
+          ? 'Put ${item.name} back on the list'
+          : 'Tick off ${item.name}',
+      value: item.checked,
+      onChanged: _saving
+          ? null
+          : (_) => item.checked ? _restoreItem(item.id) : _collect(item),
+    ),
+    title: Text(
+      item.quantity.isEmpty ? item.name : '${item.name} × ${item.quantity}',
+      style: item.checked
+          ? TextStyle(color: muted, decoration: TextDecoration.lineThrough)
+          : null,
+    ),
+    subtitle: !byAisle
+        ? Text([item.aisle, if (item.notes.isNotEmpty) item.notes].join(' · '))
+        : item.notes.isEmpty
+        ? null
+        : Text(item.notes),
+    onTap: _saving ? null : () => _openItem(item),
   );
 
   Widget _itemsCard(List<ShoppingItem> items, {ShoppingAisle? aisle}) => Card(
@@ -485,29 +518,15 @@ class _ShoppingPageState extends State<ShoppingPage> {
                         if (item.notes.isNotEmpty) item.notes,
                       ].join(' · '),
                     ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _editItemButton(item),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 20),
-                          tooltip: 'Delete ${item.name}',
-                          onPressed: _saving
-                              ? null
-                              : () => _deleteCollected(item),
-                        ),
-                        IconButton.filledTonal(
-                          icon: const Icon(
-                            Icons.add_shopping_cart_outlined,
-                            size: 20,
-                          ),
-                          tooltip: 'Re-add ${item.name}',
-                          onPressed: _saving
-                              ? null
-                              : () => _restoreItem(item.id),
-                        ),
-                      ],
+                    trailing: IconButton.filledTonal(
+                      icon: const Icon(
+                        Icons.add_shopping_cart_outlined,
+                        size: 20,
+                      ),
+                      tooltip: 'Re-add ${item.name}',
+                      onPressed: _saving ? null : () => _restoreItem(item.id),
                     ),
+                    onTap: _saving ? null : () => _openItem(item),
                   ),
                 Align(
                   alignment: Alignment.centerRight,
@@ -794,8 +813,8 @@ class _AisleHeader extends StatelessWidget {
   }
 }
 
-class _ShoppingItemDialog extends StatefulWidget {
-  const _ShoppingItemDialog({
+class _ShoppingItemSheet extends StatefulWidget {
+  const _ShoppingItemSheet({
     required this.database,
     this.catalogue = const [],
     this.item,
@@ -808,10 +827,10 @@ class _ShoppingItemDialog extends StatefulWidget {
   final Future<void> Function(_ShoppingDraft)? onSave;
 
   @override
-  State<_ShoppingItemDialog> createState() => _ShoppingItemDialogState();
+  State<_ShoppingItemSheet> createState() => _ShoppingItemSheetState();
 }
 
-class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
+class _ShoppingItemSheetState extends State<_ShoppingItemSheet> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.item?.name);
   late final _aisle = TextEditingController(text: widget.item?.aisle);
@@ -956,155 +975,131 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_saving,
-    child: AlertDialog(
-      title: Text(
-        widget.item == null ? 'Add shopping item' : 'Edit shopping item',
-      ),
-      scrollable: true,
-      content: SizedBox(
-        width: 400,
-        child: Form(
-          key: _form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              MergeSemantics(
-                child: TextFormField(
-                  controller: _name,
-                  textCapitalization: TextCapitalization.sentences,
-                  autofocus: widget.item == null && !_showDetails,
-                  enabled: !_saving,
-                  textInputAction: _showDetails
-                      ? TextInputAction.next
-                      : TextInputAction.search,
-                  onFieldSubmitted: _showDetails
-                      ? null
-                      : (_) {
-                          if (_matches.isEmpty) {
-                            _continue();
-                          } else {
-                            FocusScope.of(context).unfocus();
-                          }
-                        },
-                  decoration: InputDecoration(
-                    labelText: 'Item',
-                    hintText: _showDetails
-                        ? null
-                        : 'Search previous items or enter a new one',
-                    prefixIcon: _showDetails
-                        ? null
-                        : const Icon(Icons.search_rounded),
-                  ),
-                  onChanged: (value) =>
-                      setState(() => _query = value.trim().toLowerCase()),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Enter an item'
-                      : null,
+  Widget build(BuildContext context) => EditSheet(
+    title: widget.item == null ? 'Add shopping item' : 'Edit shopping item',
+    saving: _saving,
+    onSave: _showDetails
+        ? _submit
+        : _query.isEmpty
+        ? null
+        : _continue,
+    save: !_showDetails
+        ? 'Add new item'
+        : widget.item == null
+        ? 'Add'
+        : 'Save',
+    child: Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MergeSemantics(
+            child: TextFormField(
+              controller: _name,
+              textCapitalization: TextCapitalization.sentences,
+              autofocus: widget.item == null && !_showDetails,
+              enabled: !_saving,
+              textInputAction: _showDetails
+                  ? TextInputAction.next
+                  : TextInputAction.search,
+              onFieldSubmitted: _showDetails
+                  ? null
+                  : (_) {
+                      if (_matches.isEmpty) {
+                        _continue();
+                      } else {
+                        FocusScope.of(context).unfocus();
+                      }
+                    },
+              decoration: InputDecoration(
+                labelText: 'Item',
+                hintText: _showDetails
+                    ? null
+                    : 'Search previous items or enter a new one',
+                prefixIcon: _showDetails
+                    ? null
+                    : const Icon(Icons.search_rounded),
+              ),
+              onChanged: (value) =>
+                  setState(() => _query = value.trim().toLowerCase()),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter an item'
+                  : null,
+            ),
+          ),
+          if (!_showDetails)
+            for (final match in _matches)
+              ListTile(
+                title: Text(match.name),
+                subtitle: Text(
+                  match.checked
+                      ? match.aisle
+                      : '${match.aisle} · Already on list',
+                ),
+                trailing: Icon(
+                  match.checked ? Icons.add_shopping_cart : Icons.check_rounded,
+                ),
+                enabled: match.checked,
+                onTap: !match.checked
+                    ? null
+                    : () => Navigator.pop<_ShoppingChoice>(context, (
+                        draft: null,
+                        restoreId: match.id,
+                      )),
+              ),
+          if (_showDetails) ...[
+            const SizedBox(height: 10),
+            // A read-only field isn't announced as a text box, so give it
+            // a label and make it a button that opens the aisle picker.
+            Semantics(
+              button: true,
+              label: 'Aisle',
+              value: _aisle.text.isEmpty ? 'Choose an aisle' : _aisle.text,
+              excludeSemantics: true,
+              onTap: _saving ? null : _pickAisle,
+              child: TextFormField(
+                controller: _aisle,
+                readOnly: true,
+                enabled: !_saving,
+                onTap: _pickAisle,
+                decoration: const InputDecoration(
+                  labelText: 'Aisle',
+                  hintText: 'Choose an aisle',
+                  suffixIcon: Icon(Icons.expand_more_rounded),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Pick an aisle for this item'
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _quantity,
+              enabled: !_saving,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(labelText: 'Quantity'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _notes,
+              textCapitalization: TextCapitalization.sentences,
+              enabled: !_saving,
+              decoration: const InputDecoration(labelText: 'Notes'),
+            ),
+          ],
+          if (_error case final message?)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  message,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-              if (!_showDetails)
-                for (final match in _matches)
-                  ListTile(
-                    title: Text(match.name),
-                    subtitle: Text(
-                      match.checked
-                          ? match.aisle
-                          : '${match.aisle} · Already on list',
-                    ),
-                    trailing: Icon(
-                      match.checked
-                          ? Icons.add_shopping_cart
-                          : Icons.check_rounded,
-                    ),
-                    enabled: match.checked,
-                    onTap: !match.checked
-                        ? null
-                        : () => Navigator.pop<_ShoppingChoice>(context, (
-                            draft: null,
-                            restoreId: match.id,
-                          )),
-                  ),
-              if (_showDetails) ...[
-                const SizedBox(height: 10),
-                // A read-only field isn't announced as a text box, so give it
-                // a label and make it a button that opens the aisle picker.
-                Semantics(
-                  button: true,
-                  label: 'Aisle',
-                  value: _aisle.text.isEmpty ? 'Choose an aisle' : _aisle.text,
-                  excludeSemantics: true,
-                  onTap: _saving ? null : _pickAisle,
-                  child: TextFormField(
-                    controller: _aisle,
-                    readOnly: true,
-                    enabled: !_saving,
-                    onTap: _pickAisle,
-                    decoration: const InputDecoration(
-                      labelText: 'Aisle',
-                      hintText: 'Choose an aisle',
-                      suffixIcon: Icon(Icons.expand_more_rounded),
-                    ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Pick an aisle for this item'
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: _quantity,
-                  enabled: !_saving,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Quantity'),
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: _notes,
-                  textCapitalization: TextCapitalization.sentences,
-                  enabled: !_saving,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                ),
-              ],
-              if (_error case final message?)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      message,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _saving
-              ? null
-              : _showDetails
-              ? _submit
-              : _query.isEmpty
-              ? null
-              : _continue,
-          child: Text(
-            !_showDetails
-                ? 'Add new item'
-                : widget.item == null
-                ? 'Add'
-                : 'Save',
-          ),
-        ),
-      ],
     ),
   );
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/face_picker.dart';
+import '../../app/item_sheet.dart';
 import '../../app/sheet.dart';
 import '../../data/task_assignment.dart';
 
@@ -60,6 +61,23 @@ Future<String?> pickAssignee(
   ),
 );
 
+/// Who's doing something, for its panel. Tapping it chooses someone else,
+/// unless it's [done] or there's nobody to give it to.
+ItemFact assigneeFact(
+  HouseholdRoster roster, {
+  required String assigned,
+  required bool done,
+  ItemRun? run,
+}) => (
+  label: 'Who’s doing it',
+  value: assigned.isNotEmpty
+      ? roster.nameOf(assigned)
+      : roster.canAssign && !done
+      ? 'Anyone'
+      : '',
+  run: roster.canAssign && !done ? run : null,
+);
+
 /// The initials of whoever is doing a task, or a group for "Anyone".
 class AssigneeFace extends StatelessWidget {
   const AssigneeFace({
@@ -98,55 +116,46 @@ class AssigneeFace extends StatelessWidget {
   }
 }
 
-/// Who's doing a task: their initials and name, or "Anyone". Tapping it
-/// changes who, unless [onTap] is null.
+/// Who's doing a task: their initials and name, or "Anyone".
 class AssigneeChip extends StatelessWidget {
   const AssigneeChip({
     super.key,
     required this.roster,
     required this.assigned,
     required this.task,
-    this.onTap,
   });
 
   final HouseholdRoster roster;
   final String assigned;
   final String task;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final anyone = assigned.isEmpty;
     final name = anyone ? 'Anyone' : roster.nameOf(assigned);
     return Semantics(
-      button: onTap != null,
       label: anyone ? 'Anyone can do $task' : '$name: $task',
       excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AssigneeFace(roster: roster, assigned: assigned),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: anyone ? muted : ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AssigneeFace(roster: roster, assigned: assigned),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: anyone ? muted : ink,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -11,7 +11,6 @@ import 'occasion_settings_page.dart';
 import '../reminders/notification_settings_page.dart';
 import '../reminders/reminder_rules.dart';
 import 'occasion_art.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/painted_tile.dart';
 import '../../app/date_style.dart';
@@ -19,17 +18,24 @@ import '../../app/design.dart';
 import '../../app/festive_art.dart';
 import '../../app/palette.dart';
 import '../../app/quick_add.dart';
+import '../../app/text_sheet.dart';
+import '../../app/item_sheet.dart';
 import '../../app/list_menu.dart';
 import '../../app/sheet.dart';
+import '../../app/web_link.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/milestones.dart';
 import '../../data/app_database.dart';
+import 'gift_sheet.dart';
 import 'occasion_plan_page.dart';
+import 'plan_sheets.dart';
 import 'occasion_history_page.dart' show PlanHistoryEntry, giftsByPerson;
 import '../../data/birthday_dates.dart';
 import '../../data/extra_tools.dart';
+import '../../data/gift_tick.dart';
 import '../../data/list_sort.dart';
 import '../people/people_page.dart' show PersonPage;
+import '../people/person_setup_page.dart';
 import '../people/milestone_editor.dart';
 import '../people/birthday_settings_page.dart';
 import '../../log_error.dart';
@@ -75,17 +81,6 @@ Field field(
   relation: relation,
   after: after,
 );
-
-Uri? _webLink(String value) {
-  final uri = Uri.tryParse(value.trim());
-  if (uri == null ||
-      !{'https', 'http'}.contains(uri.scheme) ||
-      uri.host.isEmpty ||
-      uri.userInfo.isNotEmpty) {
-    return null;
-  }
-  return uri;
-}
 
 const _renewalTerms = [
   ('provider', 'Provider'),
@@ -291,95 +286,6 @@ class _PlanningPageState extends State<PlanningPage> {
 
   List<Field> get _fields => _fieldsFor(widget.kind);
 
-  List<Field> _fieldsFor(RecordKind kind) => [
-    field(
-      'title',
-      kind == RecordKind.people ? 'Name' : 'Title',
-      required: true,
-    ),
-    ...switch (kind) {
-      RecordKind.people => [
-        field('date', 'Birthday', date: true),
-        field('relationship', 'Relationship'),
-        field('interests', 'Interests'),
-      ],
-      RecordKind.occasions => [
-        field('person', 'Person', relation: RecordKind.people),
-        field('date', 'Next occurrence', date: true, required: true),
-        field(
-          'recurrence',
-          'Repeats',
-          choices: ['Yearly', 'One-off', ...OccasionPreset.calendarRules.keys],
-        ),
-        field(
-          'lead',
-          'Remind me',
-          choices: [
-            '7 days before',
-            '14 days before',
-            '30 days before',
-            'On the day',
-          ],
-        ),
-      ],
-      RecordKind.gifts => [
-        field('person', 'Recipient', relation: RecordKind.people),
-        field('occasion', 'Occasion', relation: RecordKind.occasions),
-        field('cost', 'Budget or price'),
-        field('shop', 'Shop'),
-        field(
-          'status',
-          'Status',
-          choices: ['Idea', 'To buy', 'Bought', 'Given'],
-        ),
-        field(
-          'visibility',
-          'Visibility',
-          choices: ['Private surprise', 'Household'],
-        ),
-        field('link', 'Link'),
-      ],
-      RecordKind.renewals => [
-        field('date', 'Next due date', date: true, required: true),
-        field(
-          'recurrence',
-          'Repeats',
-          choices: [
-            'Yearly',
-            'Monthly',
-            'Quarterly',
-            'Every six months',
-            'Custom',
-            'One-off',
-          ],
-        ),
-        field(
-          'lead',
-          'Remind me',
-          choices: [
-            '30 days before',
-            '14 days before',
-            '7 days before',
-            'On the day',
-          ],
-        ),
-        field('provider', 'Provider'),
-        field('cost', 'Amount paid'),
-        field('reference', 'Reference'),
-        field('link', 'Link'),
-        field('person', 'Assigned to', relation: RecordKind.people),
-        field('visibility', 'Visibility', choices: ['Private', 'Household']),
-      ],
-      RecordKind.recommendations ||
-      RecordKind.tasks ||
-      RecordKind.catchUp ||
-      RecordKind.wishes => throw StateError(
-        'This kind does not use the planner',
-      ),
-    },
-    field('notes', 'Notes'),
-  ];
-
   Future<void> _change(Future<void> Function() operation) async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -436,6 +342,10 @@ class _PlanningPageState extends State<PlanningPage> {
       }
       return;
     }
+    if (record != null && widget.kind == RecordKind.gifts) {
+      await _change(() => editGift(context, widget.database, record));
+      return;
+    }
     final preset = OccasionPreset.values
         .where((item) => item.title == template)
         .firstOrNull;
@@ -443,6 +353,8 @@ class _PlanningPageState extends State<PlanningPage> {
     final values = widget.kind == RecordKind.gifts && record == null
         ? await _showGiftIdea(recipient: recipient)
         : await _showEditor(
+            context,
+            widget.database,
             record == null ? 'Add $_singular' : 'Edit $_singular',
             _fields.where((field) => field.key != 'lead').toList(),
             record?.fields ??
@@ -459,63 +371,17 @@ class _PlanningPageState extends State<PlanningPage> {
                     'recurrence': preset.recurrence,
                   },
                 },
-            schedule: widget.kind == RecordKind.gifts
-                ? null
-                : (fields) => reminderStages(
-                    widget.reminderPreferences ?? widget.database,
-                    widget.kind,
-                    fields,
-                  ),
-            canDelete: record != null && widget.kind == RecordKind.gifts,
-            gift: widget.kind == RecordKind.gifts,
+            schedule: (fields) => reminderStages(
+              widget.reminderPreferences ?? widget.database,
+              widget.kind,
+              fields,
+            ),
           );
     if (values == null || !mounted) return;
-    if (values['__delete'] == 'yes' && record != null) {
-      await _delete(record);
-      return;
-    }
     await _change(
       () => widget.database.transaction(() async {
         if (widget.kind == RecordKind.gifts) {
-          if (record != null &&
-              values.containsKey('birthdayGiftYear') &&
-              (values['personId'] != record.fields['personId'] ||
-                  values['occasion'] != record.fields['occasion'] ||
-                  (values['occasionId'] ?? '').isNotEmpty)) {
-            values.remove('birthdayGiftYear');
-            values.remove('occasionDate');
-            if (values['occasion'] == record.fields['occasion'] &&
-                (values['occasionId'] ?? '').isEmpty) {
-              values.remove('occasion');
-            }
-          }
-          if (values['occasionId'] != record?.fields['occasionId']) {
-            values.remove('occasionOccurrence');
-            values.remove('occasionDate');
-            final id = int.tryParse(values['occasionId'] ?? '');
-            if (id != null) {
-              final occasion = (await widget.database.loadRecords(
-                RecordKind.occasions,
-              )).where((record) => record.id == id).firstOrNull;
-              if (occasion == null) throw const StaleRecordException();
-              values.addAll(giftOccasionFields(occasion));
-            }
-          }
-          if (int.tryParse(values['personId'] ?? '') case final int id
-              when values['personId'] != record?.fields['personId']) {
-            final person = (await widget.database.loadRecords(
-              RecordKind.people,
-            )).where((record) => record.id == id).firstOrNull;
-            if (person == null) throw const StaleRecordException();
-            values['person'] = person.fields['title']!;
-            if (record == null && values.containsKey('birthdayGiftYear')) {
-              final birthday = birthdayPlanDate(person, DateTime.now());
-              if (birthday == null ||
-                  dateValue(birthday) != values['occasionDate']) {
-                throw const StaleRecordException();
-              }
-            }
-          }
+          await _linkGift(widget.database, values);
         }
         // A finished one-off occasion given another date is on again.
         if (widget.kind == RecordKind.occasions &&
@@ -576,48 +442,6 @@ class _PlanningPageState extends State<PlanningPage> {
     }
   }
 
-  Future<Map<String, String>?> _showEditor(
-    String title,
-    List<Field> fields,
-    Map<String, String> values, {
-    Future<List<int>> Function(Map<String, String>)? schedule,
-    bool canDelete = false,
-    bool gift = false,
-  }) async {
-    final kinds = fields.map((field) => field.relation).nonNulls.toSet();
-    final linked = <RecordKind, List<HouseholdRecord>>{};
-    try {
-      for (final kind in kinds) {
-        linked[kind] = gift && kind == RecordKind.people
-            ? await widget.database.loadPeopleToBuyFor()
-            : await widget.database.loadRecords(kind);
-      }
-    } catch (error, stack) {
-      logError(error, stack);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not load linked records. Try again.'),
-          ),
-        );
-      }
-      return null;
-    }
-    if (!mounted) return null;
-    return showDialog<Map<String, String>>(
-      context: context,
-      builder: (_) => _RecordEditor(
-        title: title,
-        fields: fields,
-        initial: values,
-        linked: linked,
-        household: widget.database.isHousehold,
-        schedule: schedule,
-        canDelete: canDelete,
-      ),
-    );
-  }
-
   List<String> get _templates => switch (widget.kind) {
     RecordKind.occasions => [
       'Anniversary',
@@ -628,34 +452,24 @@ class _PlanningPageState extends State<PlanningPage> {
   };
 
   Future<void> _delete(HouseholdRecord record) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          'Delete ${isMilestone(record.fields) ? 'milestone' : _singular}?',
-        ),
-        content: Text(record.fields['title']!),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDelete(
+      context,
+      title:
+          'Delete this '
+          '${isMilestone(record.fields) ? 'milestone' : _singular}?',
+      detail: record.fields['title']!,
     );
-    if (confirmed != true || !mounted) return;
-    await _change(
-      () => widget.database.deleteRecord(
-        widget.kind,
-        record.id,
-        expected: record.fields,
-      ),
-    );
+    if (!confirmed || !mounted) return;
+    await _deleteRecord(record);
   }
+
+  Future<void> _deleteRecord(HouseholdRecord record) => _change(
+    () => widget.database.deleteRecord(
+      widget.kind,
+      record.id,
+      expected: record.fields,
+    ),
+  );
 
   String _subtitle(BuildContext context, Map<String, String> values) {
     final date = DateTime.tryParse(values['date'] ?? '');
@@ -694,27 +508,12 @@ class _PlanningPageState extends State<PlanningPage> {
   }
 
   Widget _recordDetail(Field field, String value) {
-    final link = field.key == 'link' ? _webLink(value) : null;
+    final link = field.key == 'link' ? webLink(value) : null;
     if (link != null) {
       return Align(
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
-          onPressed: () async {
-            var opened = false;
-            try {
-              opened = await launchUrl(
-                link,
-                mode: LaunchMode.externalApplication,
-              );
-            } catch (_) {
-              // Leave the saved link available if no browser handles it.
-            }
-            if (!opened && mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Could not open this link.')),
-              );
-            }
-          },
+          onPressed: () => openWebLink(context, link),
           icon: const Icon(Icons.open_in_new, size: 16),
           label: Text(link.host),
         ),
@@ -745,6 +544,9 @@ class _PlanningPageState extends State<PlanningPage> {
                 'Person details',
               _ => widget.title,
             }),
+            actions: [
+              if (widget.openRenewalId case final id?) _renewalButtons(id),
+            ],
           ),
     body: FutureBuilder(
       future: _records,
@@ -1044,6 +846,3 @@ enum _OccasionFilter {
     },
   };
 }
-
-/// What an editor returns when someone taps Delete.
-const deleteRequest = <String, String>{'__delete': 'yes'};

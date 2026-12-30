@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/quick_add.dart';
+import '../../app/text_sheet.dart';
 import '../../data/app_database.dart';
 import '../../data/occasion_plans.dart';
-import 'plan_dialogs.dart';
+import 'gift_sheet.dart';
+import 'plan_sheets.dart';
 
 /// One past occasion or birthday: what was done and what was bought.
 typedef PlanHistoryEntry = ({
@@ -45,6 +47,7 @@ class OccasionHistoryPage extends StatefulWidget {
     required this.onSaveTasks,
     required this.onSaveNotes,
     required this.onTickGift,
+    required this.onDeleteGift,
     this.onEditGift,
     this.onAddGift,
     this.openOrder,
@@ -68,6 +71,7 @@ class OccasionHistoryPage extends StatefulWidget {
 
   /// Switches a gift between bought and not bought.
   final Future<void> Function(HouseholdRecord gift) onTickGift;
+  final Future<void> Function(HouseholdRecord gift) onDeleteGift;
   final Future<void> Function(HouseholdRecord gift)? onEditGift;
   final Future<void> Function(PlanHistoryEntry year)? onAddGift;
 
@@ -125,10 +129,7 @@ class _OccasionHistoryPageState extends State<OccasionHistoryPage> {
   }
 
   Future<void> _addTask(PlanHistoryEntry entry) async {
-    final title = await showDialog<String>(
-      context: context,
-      builder: (_) => const PlanTaskDialog(),
-    );
+    final title = await editLine(context, title: 'Add task', label: 'Task');
     if (title == null || !mounted) return;
     await _change(
       () => widget.onSaveTasks(entry, [
@@ -141,49 +142,60 @@ class _OccasionHistoryPageState extends State<OccasionHistoryPage> {
 
   Future<void> _editTask(PlanHistoryEntry entry, int index) async {
     final task = entry.tasks[index];
-    final title = await showDialog<String>(
-      context: context,
-      builder: (_) => PlanTaskDialog(initial: task.title),
+    final title = await editLine(
+      context,
+      title: 'Edit task',
+      label: 'Task',
+      initial: task.title,
     );
     if (title == null || !mounted) return;
-    final tasks = [...entry.tasks];
-    if (title.isEmpty) {
-      tasks.removeAt(index);
-    } else {
-      tasks[index] = task.copyWith(title: title);
-    }
-    await _change(() => widget.onSaveTasks(entry, tasks));
+    await _change(
+      () => widget.onSaveTasks(
+        entry,
+        [...entry.tasks]..[index] = task.copyWith(title: title),
+      ),
+    );
   }
 
   Future<void> _editNotes(PlanHistoryEntry entry) async {
-    final notes = await showDialog<String>(
-      context: context,
-      builder: (_) => PlanNotesDialog(initial: entry.notes),
-    );
+    final notes = await editNotes(context, entry.notes);
     if (notes == null || !mounted) return;
     await _change(() => widget.onSaveNotes(entry, notes));
   }
 
   Widget _task(PlanHistoryEntry entry, int index) {
     final task = entry.tasks[index];
-    return CheckboxListTile(
-      controlAffinity: ListTileControlAffinity.leading,
+    Future<void> tick() => _change(
+      () => widget.onSaveTasks(
+        entry,
+        [...entry.tasks]..[index] = task.copyWith(done: !task.done),
+      ),
+    );
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 6, right: 16),
+      horizontalTitleGap: 8,
+      leading: Checkbox(
+        semanticLabel: task.title,
+        value: task.done,
+        onChanged: _saving ? null : (_) => tick(),
+      ),
       title: Text(task.title),
       subtitle: task.done ? null : const Text('Not done'),
-      value: task.done,
-      onChanged: _saving
+      onTap: _saving
           ? null
-          : (done) => _change(
-              () => widget.onSaveTasks(
-                entry,
-                [...entry.tasks]..[index] = task.copyWith(done: done ?? false),
+          : () => openPlanTask(
+              context,
+              task,
+              plan: '${widget.title}, ${entry.label}',
+              onTick: tick,
+              onEdit: () => _editTask(entry, index),
+              onDelete: () => _change(
+                () => widget.onSaveTasks(
+                  entry,
+                  [...entry.tasks]..removeAt(index),
+                ),
               ),
             ),
-      secondary: IconButton(
-        tooltip: 'Edit ${task.title}',
-        icon: const Icon(Icons.edit_outlined, size: 20),
-        onPressed: _saving ? null : () => _editTask(entry, index),
-      ),
     );
   }
 
@@ -191,20 +203,27 @@ class _OccasionHistoryPageState extends State<OccasionHistoryPage> {
     final title = gift.fields['title'] ?? '';
     final bought = !isGiftOutstanding(gift);
     final edit = widget.onEditGift;
-    return CheckboxListTile(
-      controlAffinity: ListTileControlAffinity.leading,
+    Future<void> tick() => _change(() => widget.onTickGift(gift));
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 6, right: 16),
+      horizontalTitleGap: 8,
+      leading: Checkbox(
+        semanticLabel: title,
+        value: bought,
+        onChanged: _saving || gift.fields['status'] == 'Given'
+            ? null
+            : (_) => tick(),
+      ),
       title: Text(title),
       subtitle: Text(bought ? gift.fields['status']! : 'Not bought'),
-      value: bought,
-      onChanged: _saving || gift.fields['status'] == 'Given'
+      onTap: _saving
           ? null
-          : (_) => _change(() => widget.onTickGift(gift)),
-      secondary: edit == null
-          ? null
-          : IconButton(
-              tooltip: 'Edit $title',
-              icon: const Icon(Icons.edit_outlined, size: 20),
-              onPressed: _saving ? null : () => _change(() => edit(gift)),
+          : () => openGift(
+              context,
+              gift,
+              onTick: tick,
+              onEdit: edit == null ? null : () => _change(() => edit(gift)),
+              onDelete: () => _change(() => widget.onDeleteGift(gift)),
             ),
     );
   }
@@ -279,7 +298,9 @@ class _OccasionHistoryPageState extends State<OccasionHistoryPage> {
               style: entry.notes.isEmpty ? TextStyle(color: muted) : null,
             ),
             trailing: Icon(
-              entry.notes.isEmpty ? Icons.add_rounded : Icons.edit_outlined,
+              entry.notes.isEmpty
+                  ? Icons.add_rounded
+                  : Icons.chevron_right_rounded,
               size: 20,
             ),
             onTap: _saving ? null : () => _editNotes(entry),

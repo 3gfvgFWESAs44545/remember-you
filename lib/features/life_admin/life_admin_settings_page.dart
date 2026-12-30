@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
+import '../../app/text_sheet.dart';
 import '../../data/app_database.dart';
 import '../people/birthday_settings_page.dart';
 import 'life_admin_artwork.dart';
@@ -125,36 +126,14 @@ class _LifeAdminSettingsPageState extends State<LifeAdminSettingsPage> {
   }
 
   Future<void> _addType() async {
-    final controller = TextEditingController();
-    final title = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add a renewal type'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            labelText: 'Name',
-            hintText: 'For example, TV licence',
-          ),
-          onSubmitted: (value) => Navigator.pop(context, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+    final name = await editLine(
+      context,
+      title: 'Add a renewal type',
+      label: 'Name',
+      hint: 'For example, TV licence',
+      save: 'Add',
     );
-    controller.dispose();
-    final name = title?.trim() ?? '';
-    if (name.isEmpty || !mounted) return;
+    if (name == null || !mounted) return;
     await _save(() async {
       final saved = await widget.database.readSetting(_customTypesKey);
       await widget.database.writeSetting(

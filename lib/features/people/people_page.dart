@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../occasions/gift_art.dart';
+import '../occasions/gift_sheet.dart';
 import '../../app/painted_tile.dart';
 import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/festive_art.dart';
 import '../../app/festive_cards.dart';
+import '../../app/item_sheet.dart';
 import '../../app/list_menu.dart';
 import '../../app/palette.dart';
 import '../../app/quick_add.dart';
@@ -16,16 +18,17 @@ import '../../app/ry_icons.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/app_database.dart';
 import '../../data/extra_tools.dart';
+import '../../data/gift_tick.dart';
 import '../../data/milestones.dart';
 import '../../log_error.dart';
 import '../occasions/occasion_art.dart';
 import 'milestone_editor.dart';
-import '../lists/task_editor_page.dart';
+import '../lists/task_editor.dart';
 import '../lists/optional_list_page.dart';
 import '../lists/wish_editor.dart';
 import 'about_you_page.dart';
 import 'birthday_settings_page.dart';
-import '../../data/occasion_plans.dart';
+import '../../data/task_repeat.dart';
 import '../../data/occasion_rollover.dart';
 import '../occasions/planning_page.dart';
 import 'keep_in_touch_widgets.dart';
@@ -776,31 +779,16 @@ class _PersonPageState extends State<PersonPage> {
 
   Future<void> _delete(HouseholdRecord person) async {
     final name = person.fields['title'];
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Delete $name?'),
-        content: Text(
-          isHouseholdMember(person)
-              ? 'If $name is still in your household, they’ll be asked to add '
-                    'themselves again. Their gift ideas and tasks stay in '
-                    'your lists.'
-              : 'Their gift ideas and tasks stay in your lists.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(foregroundColor: coral),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDelete(
+      context,
+      title: 'Delete $name?',
+      detail: isHouseholdMember(person)
+          ? 'If $name is still in your household, they’ll be asked to add '
+                'themselves again. Their gift ideas and tasks stay in your '
+                'lists.'
+          : 'Their gift ideas and tasks stay in your lists.',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await widget.database.deleteRecord(
       RecordKind.people,
       person.id,
@@ -864,23 +852,33 @@ class _PersonPageState extends State<PersonPage> {
     }
   }
 
-  Future<void> _editTask(HouseholdRecord task) async {
-    await editTask(context, widget.database, record: task);
+  /// Saves a change to one of their gifts or tasks, and shows it.
+  Future<void> _change(Future<void> Function() change) async {
+    try {
+      await change();
+      await widget.onRecordsChanged?.call();
+    } catch (error, stack) {
+      logError(error, stack);
+      _message('Could not save the change. Try again.');
+    }
     if (mounted) _reload();
   }
 
-  Future<void> _toggleTask(HouseholdRecord task) async {
-    await widget.database.saveRecord(
-      RecordKind.tasks,
-      {
-        ...task.fields,
-        'complete': task.fields['complete'] == 'yes' ? '' : 'yes',
-      },
-      id: task.id,
-      expected: task.fields,
-    );
-    if (mounted) _reload();
-  }
+  Future<void> _openGift(HouseholdRecord gift, HouseholdRecord person) =>
+      openGift(
+        context,
+        gift,
+        recipient: person.fields['title'],
+        onTick: () => _change(() => tickGift(widget.database, gift)),
+        onEdit: () => _change(() => editGift(context, widget.database, gift)),
+        onDelete: () => _change(
+          () => widget.database.deleteRecord(
+            RecordKind.gifts,
+            gift.id,
+            expected: gift.fields,
+          ),
+        ),
+      );
 
   Future<void> _addMilestone(HouseholdRecord person) async {
     final saved = await editMilestone(
@@ -970,23 +968,25 @@ class _PersonPageState extends State<PersonPage> {
           backgroundColor: paper,
           actions: [
             if (person != null) ...[
-              IconButton(
-                tooltip: 'Edit ${person.fields['title']}',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _edit(person),
-              ),
-              if (!_me)
-                PopupMenuButton<String>(
-                  tooltip: 'More',
-                  icon: const Icon(Icons.more_horiz_rounded),
-                  onSelected: (_) => _delete(person),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete person'),
-                    ),
-                  ],
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: ItemButtons(
+                  title: person.fields['title']!,
+                  menu: ItemMenu(
+                    edit: () => _edit(person),
+                    more: [
+                      if (!_me)
+                        (
+                          art: 'section-gifts',
+                          label: 'Gift ideas',
+                          detail: 'All of theirs on one page',
+                          run: () => _openGifts(person),
+                        ),
+                    ],
+                    delete: _me ? null : () => _delete(person),
+                  ),
                 ),
+              ),
             ],
           ],
         ),
@@ -1357,15 +1357,11 @@ class _PersonPageState extends State<PersonPage> {
                         ListTile(
                           leading: PaintedTile(giftArt(gift), size: 40),
                           title: Text(gift.fields['title'] ?? ''),
-                          subtitle: Text(
-                            [
-                              if ((gift.fields['occasion'] ?? '').isNotEmpty)
-                                gift.fields['occasion']!,
-                              isGiftOutstanding(gift) ? 'Idea' : 'Bought',
-                            ].join(' · '),
-                          ),
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: () => _openGifts(person),
+                          subtitle: (gift.fields['occasion'] ?? '').isEmpty
+                              ? null
+                              : Text(gift.fields['occasion']!),
+                          trailing: GiftStatusLabel(gift),
+                          onTap: () => _openGift(gift, person),
                         ),
                     ],
                   ),
@@ -1383,7 +1379,13 @@ class _PersonPageState extends State<PersonPage> {
                           key: ValueKey('person-task-${task.id}'),
                           leading: Checkbox(
                             value: task.fields['complete'] == 'yes',
-                            onChanged: (_) => _toggleTask(task),
+                            onChanged: (done) => _change(
+                              () => setTaskDone(
+                                widget.database,
+                                task,
+                                done == true,
+                              ),
+                            ),
                           ),
                           title: Text(
                             task.fields['title'] ?? '',
@@ -1403,7 +1405,12 @@ class _PersonPageState extends State<PersonPage> {
                                 'Auto',
                             ].join(' · '),
                           ),
-                          onTap: () => _editTask(task),
+                          onTap: () => openTask(
+                            context,
+                            widget.database,
+                            task,
+                            save: _change,
+                          ),
                         ),
                     ],
                   ),

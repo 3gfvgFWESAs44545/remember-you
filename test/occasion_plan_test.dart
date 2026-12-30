@@ -7,6 +7,7 @@ import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 
+import 'support/item_sheet.dart';
 import 'support/quick_add.dart';
 
 void main() {
@@ -137,21 +138,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Christmas'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.tap(find.byTooltip('Options for Christmas'));
       await tester.pumpAndSettle();
-      expect(find.text('Edit occasion'), findsOneWidget);
+      expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Mark occasion complete'), findsNothing);
       await tester.tapAt(Offset.zero);
       await tester.pumpAndSettle();
       expect(find.text('1 thing left to do'), findsNothing);
       expect(find.text('Last year’s cookbook'), findsNothing);
-      await tester.tap(find.byTooltip('History'));
-      await tester.pumpAndSettle();
+      await pickOption(tester, 'Christmas', 'Past years');
       expect(find.text('Last year’s cookbook'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(
-        find.widgetWithText(CheckboxListTile, 'Last year’s cookbook'),
+        find.widgetWithText(ListTile, 'Last year’s cookbook'),
         findsNothing,
       );
       await quickAdd(tester, 'gift');
@@ -165,7 +165,7 @@ void main() {
       await tester.tap(find.text('Save gift idea'));
       await tester.pumpAndSettle();
       expect(find.text('1 thing left to do'), findsOneWidget);
-      expect(find.widgetWithText(CheckboxListTile, 'New gift'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'New gift'), findsOneWidget);
       expect((await database.loadRecords(RecordKind.gifts)).length, 2);
     },
   );
@@ -197,13 +197,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // Tapping a gift opens its editor, like a shopping item.
-      await tester.tap(find.text('Book tokens'));
-      await tester.pumpAndSettle();
-      expect(find.text('Delete'), findsOneWidget);
+      await openAndEdit(tester, 'Book tokens');
       expect(find.text('Included in the next household sync.'), findsOneWidget);
       final household = find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(BottomSheet),
         matching: find.text('Household'),
       );
       await tester.ensureVisible(household);
@@ -293,10 +290,10 @@ void main() {
     await tester.tap(find.text('Christmas'));
     await tester.pumpAndSettle();
     expect(find.text('2 things left to do'), findsOneWidget);
-    final task = find.widgetWithText(CheckboxListTile, 'Send cards');
+    final task = find.widgetWithText(ListTile, 'Send cards');
     await tester.ensureVisible(task);
     await tester.pumpAndSettle();
-    await tester.tap(task);
+    await tester.tap(tickBox('Send cards'));
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -368,8 +365,7 @@ void main() {
       expect(find.text('Birthday plan'), findsOneWidget);
       expect(find.text('Tasks'), findsWidgets);
       expect(find.text('Unassigned gift idea'), findsNothing);
-      await tester.tap(find.byTooltip('History'));
-      await tester.pumpAndSettle();
+      await pickOption(tester, 'Emma\'s birthday', 'Past years');
       expect(find.text('Last year’s flowers'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -394,13 +390,11 @@ void main() {
       await tester.tap(find.text('Save gift idea'));
       await tester.pumpAndSettle();
       expect(find.text('2 things left to do'), findsOneWidget);
-      await tester.tap(find.widgetWithText(CheckboxListTile, 'Garden gloves'));
+      await tester.tap(tickBox('Garden gloves'));
       await tester.pumpAndSettle();
       expect(find.text('1 thing left to do'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Person details'));
-      await tester.pumpAndSettle();
-      // The person button opens their page in People.
+      await pickOption(tester, 'Emma\'s birthday', 'Emma’s page');
       expect(find.text('Interests: Gardening'), findsOneWidget);
       expect(find.text('James'), findsNothing);
       await tester.scrollUntilVisible(find.text('Garden gloves'), 200);
@@ -408,8 +402,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Garden gloves'));
       await tester.pumpAndSettle();
-      expect(find.text('Gifts for Emma'), findsOneWidget);
-      for (var i = 0; i < 3; i++) {
+      expect(find.text('Put it back to buy'), findsOneWidget);
+      await tester.tapAt(const Offset(200, 5));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 2; i++) {
         await tester.pageBack();
         await tester.pumpAndSettle();
       }
@@ -465,13 +461,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Add Christmas starter checklist'), findsNothing);
-      final task = find.widgetWithText(
-        CheckboxListTile,
-        'Plan the Christmas menu',
-      );
+      final task = find.widgetWithText(ListTile, 'Plan the Christmas menu');
       await tester.ensureVisible(task);
       await tester.pumpAndSettle();
-      await tester.tap(task);
+      await tester.tap(tickBox('Plan the Christmas menu'));
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView), const Offset(0, 500));
       await tester.pumpAndSettle();
@@ -501,24 +494,24 @@ void main() {
       )).singleWhere((record) => record.fields['title'] == 'Book tokens');
       expect(gift.fields['occasion'], 'Christmas');
       expect(gift.fields['visibility'], 'Private surprise');
-      final giftTile = find.widgetWithText(CheckboxListTile, 'Book tokens');
+      final giftTile = find.widgetWithText(ListTile, 'Book tokens');
       await tester.scrollUntilVisible(
         giftTile,
         200,
         scrollable: find.byType(Scrollable).last,
       );
       await tester.pumpAndSettle();
-      await tester.tap(giftTile);
+      await tester.tap(tickBox('Book tokens'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(giftTile);
       await tester.pumpAndSettle();
-      expect(tester.widget<CheckboxListTile>(giftTile).value, isTrue);
+      expect(tester.widget<Checkbox>(tickBox('Book tokens')).value, isTrue);
       expect(find.text('Bought'), findsOneWidget);
-      await tester.tap(giftTile);
+      await tester.tap(tickBox('Book tokens'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(giftTile);
       await tester.pumpAndSettle();
-      expect(tester.widget<CheckboxListTile>(giftTile).value, isFalse);
+      expect(tester.widget<Checkbox>(tickBox('Book tokens')).value, isFalse);
     },
   );
 
@@ -590,11 +583,8 @@ void main() {
 
     expect(starter, findsNothing);
     expect(find.text('5 things left to do'), findsOneWidget);
-    final cake = find.widgetWithText(
-      CheckboxListTile,
-      'Order or bake a birthday cake',
-    );
-    expect(tester.widget<CheckboxListTile>(cake).value, isFalse);
+    final cake = tickBox('Order or bake a birthday cake');
+    expect(tester.widget<Checkbox>(cake).value, isFalse);
     final person = (await database.loadRecords(RecordKind.people)).single;
     expect(person.fields['birthdayTaskYear'], '${birthday.year}');
     expect(readBirthdayTasks(person, birthday.year), hasLength(5));

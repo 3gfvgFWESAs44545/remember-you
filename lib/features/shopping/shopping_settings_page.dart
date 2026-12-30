@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
+import '../../app/item_sheet.dart';
 import '../../app/palette.dart';
 import '../../data/app_database.dart';
 import 'aisle_editor_page.dart';
@@ -116,51 +117,33 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
       return;
     }
     String? destination = hasItems ? others.first.name : null;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
-          title: Text('Delete ${aisle.name}?'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                hasItems
-                    ? 'Its items, including ${count == 0 ? 'past ones' : '$count to get'}, move to another aisle.'
-                    : 'Nothing is saved in this aisle.',
+    final confirmed = await confirmDelete(
+      context,
+      title: 'Delete ${aisle.name}?',
+      detail: hasItems
+          ? 'Its items, including '
+                '${count == 0 ? 'past ones' : '$count to get'}, move to '
+                'another aisle.'
+          : 'Nothing is saved in this aisle.',
+      child: !hasItems
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: DropdownButtonFormField<String>(
+                initialValue: destination,
+                decoration: const InputDecoration(labelText: 'Move items to'),
+                items: [
+                  for (final other in others)
+                    DropdownMenuItem(
+                      value: other.name,
+                      child: Text(other.name),
+                    ),
+                ],
+                onChanged: (value) => destination = value,
               ),
-              if (hasItems) ...[
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  initialValue: destination,
-                  decoration: const InputDecoration(labelText: 'Move items to'),
-                  items: [
-                    for (final other in others)
-                      DropdownMenuItem(
-                        value: other.name,
-                        child: Text(other.name),
-                      ),
-                  ],
-                  onChanged: (value) => refresh(() => destination = value),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Delete aisle'),
-            ),
-          ],
-        ),
-      ),
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await _save(() async {
       if (destination case final target? when hasItems) {
         await widget.database.moveAisle(aisle.name, target);
@@ -169,95 +152,112 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
     });
   }
 
+  Future<void> _open(ShoppingAisle aisle) {
+    final count = _counts[aisle.name.toLowerCase()] ?? 0;
+    return showItemSheet(
+      context,
+      title: aisle.name,
+      detail: 'Aisle',
+      facts: [
+        (label: 'To get', value: count == 0 ? 'Nothing' : '$count', run: null),
+        (
+          label: 'When adding items',
+          value: aisle.hidden ? 'Hidden' : 'Shown',
+          run: null,
+        ),
+      ],
+      menu: ItemMenu(edit: () => _edit(aisle), delete: () => _delete(aisle)),
+      main: (
+        label: aisle.hidden
+            ? 'Show when adding items'
+            : 'Hide when adding items',
+        icon: aisle.hidden
+            ? Icons.visibility_outlined
+            : Icons.visibility_off_outlined,
+        run: () => _toggleHidden(aisle),
+      ),
+    );
+  }
+
   Widget _aisleRow(int index) {
     final aisle = _aisles[index];
     final count = _counts[aisle.name.toLowerCase()] ?? 0;
     return Material(
       key: ValueKey(aisle.name.toLowerCase()),
       color: porcelain,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-        child: Row(
-          children: [
-            ReorderableDragStartListener(
-              index: index,
-              child: Tooltip(
-                message: 'Drag ${aisle.name} to reorder',
-                child: Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(
-                    Icons.drag_indicator,
-                    color: washFor(const Color(0xff9a9fad)),
-                  ),
+      child: Row(
+        children: [
+          // Outside what opens it, so a drag never waits to see if it's a tap.
+          ReorderableDragStartListener(
+            index: index,
+            child: Tooltip(
+              message: 'Drag ${aisle.name} to reorder',
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 14, 8, 14),
+                child: Icon(
+                  Icons.drag_indicator,
+                  color: washFor(const Color(0xff9a9fad)),
                 ),
               ),
             ),
-            Expanded(
-              child: Opacity(
-                opacity: aisle.hidden ? .6 : 1,
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: _saving ? null : () => _open(aisle),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 12, 10),
                 child: Row(
                   children: [
-                    AisleTile.of(aisle, size: 36),
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: Text(
-                        aisle.name,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Opacity(
+                        opacity: aisle.hidden ? .6 : 1,
+                        child: Row(
+                          children: [
+                            AisleTile.of(aisle, size: 36),
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Text(
+                                aisle.name,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    if (aisle.hidden)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: track,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Hidden',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: muted,
+                          ),
+                        ),
+                      )
+                    else if (count > 0)
+                      Text('$count', style: TextStyle(color: muted)),
+                    const SizedBox(width: 6),
+                    Icon(Icons.chevron_right_rounded, color: muted),
                   ],
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            if (aisle.hidden)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: track,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'Hidden',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: muted,
-                  ),
-                ),
-              )
-            else if (count > 0)
-              Text('$count', style: TextStyle(color: muted)),
-            PopupMenuButton<String>(
-              tooltip: 'Edit ${aisle.name}',
-              enabled: !_saving,
-              icon: Icon(Icons.more_horiz, color: muted),
-              onSelected: (action) => switch (action) {
-                'edit' => _edit(aisle),
-                'hide' => _toggleHidden(aisle),
-                _ => _delete(aisle),
-              },
-              itemBuilder: (_) => [
-                const PopupMenuItem(
-                  value: 'edit',
-                  child: Text('Name, icon and colour'),
-                ),
-                PopupMenuItem(
-                  value: 'hide',
-                  child: Text(
-                    aisle.hidden
-                        ? 'Show when adding items'
-                        : 'Hide when adding items',
-                  ),
-                ),
-                const PopupMenuItem(value: 'delete', child: Text('Delete')),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

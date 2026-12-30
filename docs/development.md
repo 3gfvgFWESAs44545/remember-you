@@ -37,6 +37,8 @@ The preview is available on port 8767 at localhost by default. The Windows launc
 
 Large screens are split into `part` files of the same library. Each part extends the screen's private `State` class with methods for one area, and calls `_update` in place of `setState`. In `lib/features/occasions`, `planning_page.dart` is the list screen for Occasions, Gift ideas and Life Admin. Next to it are `planning_occasions.dart`, `planning_gifts.dart`, `planning_life_admin.dart` and `planning_record_editor.dart`. In `lib/features/home`, `home_page.dart` is the shell. Next to it are `home_dashboard.dart` for the Home cards, `home_navigation.dart` for sections, the + button and settings, `home_dock.dart` for the bottom bar and `home_widgets.dart` for small shared widgets.
 
+Tapping works the same everywhere, so use the shared pieces for anything new. `lib/app/item_sheet.dart` has `showItemSheet` for an item's own panel (details, one main button, the pencil and **⋯**), `ItemButtons` for the same pencil and **⋯** on a full page, `showEditSheet` for editing and `confirmDelete` for the question before a delete. Rows don't carry edit or delete buttons. `lib/app/back.dart` makes the back gesture close an open panel before the page behind it, which Android's predictive back wouldn't do by itself because each section has its own navigator.
+
 The SQLite module and Drift worker in `web` come from the same Drift release. Update them together. [Drift release assets](https://github.com/simolus3/drift/releases/tag/drift-2.35.4).
 
 ## Records, settings and sync

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
+import '../../app/list_menu.dart';
+import '../../app/sheet.dart';
 import '../../app/face_picker.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
@@ -234,53 +236,64 @@ class _GiftIdeaFlowState extends State<GiftIdeaFlow> {
   );
 
   Future<void> _showDetails() async {
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('More gift details'),
-        scrollable: true,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _price,
-              decoration: const InputDecoration(
-                labelText: 'What’s the price?',
-                hintText: 'Budget or price',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _shop,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Which shop?'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _link,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'Have a link?',
-                hintText: 'Website URL',
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _notes,
-              textCapitalization: TextCapitalization.sentences,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Anything to remember?',
-              ),
-            ),
-          ],
+    // What's typed is kept as it's typed, so closing it is always Done.
+    await showSheet<void>(
+      context,
+      useSafeArea: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
-        actions: [
-          FilledButton(
+        child: ListSheet(
+          title: 'More gift details',
+          tall: true,
+          footer: FilledButton(
             onPressed: () => Navigator.pop(context),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+            ),
             child: const Text('Done'),
           ),
-        ],
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: _price,
+                  decoration: const InputDecoration(
+                    labelText: 'What’s the price?',
+                    hintText: 'Budget or price',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _shop,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(labelText: 'Which shop?'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _link,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Have a link?',
+                    hintText: 'Website URL',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _notes,
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Anything to remember?',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

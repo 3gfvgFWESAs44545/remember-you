@@ -17,6 +17,8 @@ import 'package:remember_you/features/people/birthday_settings_page.dart';
 import 'package:remember_you/features/people/people_page.dart';
 import 'package:remember_you/features/shopping/shopping_page.dart';
 
+import 'support/item_sheet.dart';
+
 final today = DateUtils.dateOnly(DateTime.now());
 
 String inDays(int days) => dateValue(DateUtils.addDaysToDate(today, days));
@@ -148,18 +150,21 @@ void main() {
     expect(picture('present-'), findsNothing);
 
     // Buying the last gift finishes the plan.
-    await tester.tap(find.text('Board game'));
+    await tester.tap(tickBox('Board game'));
     await tester.pumpAndSettle();
     expect(find.text('Everything’s ready. Nice work!'), findsOneWidget);
     expect(picture('finished'), findsOneWidget);
     expect(picture('present-'), findsOneWidget);
+    final present = find.byWidgetPredicate(
+      (widget) => '${widget.key}'.contains('wrapped-gift-'),
+    );
     expect(
-      tester.getSemantics(find.text('Board game')),
-      isSemantics(hasCheckedState: true, isChecked: true),
+      tester.getSemantics(present),
+      isSemantics(label: 'Board game', hasCheckedState: true, isChecked: true),
     );
 
     // A wrapped gift can still be unticked.
-    await tester.tap(find.text('Board game'));
+    await tester.tap(present);
     await tester.pumpAndSettle();
     expect(picture('finished'), findsNothing);
     expect(find.text('1 thing left to do'), findsOneWidget);

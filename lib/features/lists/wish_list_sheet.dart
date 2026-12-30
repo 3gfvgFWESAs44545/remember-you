@@ -158,6 +158,7 @@ class _WishListSheetState extends State<_WishListSheet> {
                   gifts: data.gifts,
                   name: name,
                   onPlan: _saving ? null : _plan,
+                  canCopy: false,
                 );
               },
             ),

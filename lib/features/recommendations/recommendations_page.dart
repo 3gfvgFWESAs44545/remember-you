@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/design.dart';
+import '../../app/item_sheet.dart';
 import '../../app/list_menu.dart';
+import '../../app/sheet.dart';
 import '../../data/extra_tools.dart';
 import '../../data/app_database.dart';
 import '../../data/list_sort.dart';
@@ -109,18 +111,14 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
   }
 
   Future<void> _edit([HouseholdRecord? record]) async {
-    final fields = await showDialog<Map<String, String>>(
-      context: context,
+    final fields = await showEditSheet<Map<String, String>>(
+      context,
       builder: (_) => _RecommendationEditor(
         fields: record?.fields,
         people: widget.database.loadRecords(RecordKind.people),
       ),
     );
     if (fields == null || !mounted) return;
-    if (fields.containsKey('__delete') && record != null) {
-      await _delete(record);
-      return;
-    }
     await _save(
       () => widget.database.saveRecord(
         RecordKind.recommendations,
@@ -206,22 +204,17 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     }
     if (tasksOn || fields.containsKey('thankTaskId')) return;
     final message = _thanks(fields);
-    final copy = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Let $friend know?'),
-        scrollable: true,
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Done'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Copy message'),
-          ),
-        ],
+    final copy = await showSheet<bool>(
+      context,
+      builder: (context) => ListSheet(
+        title: 'Let $friend know?',
+        detail: message,
+        footer: SheetButtons(
+          quiet: 'Not now',
+          onQuiet: () => Navigator.pop(context, false),
+          main: 'Copy message',
+          onMain: () => Navigator.pop(context, true),
+        ),
       ),
     );
     if (copy == true && mounted) await _copy(message);
@@ -238,29 +231,67 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
   }
 
   Future<void> _delete(HouseholdRecord record) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete recommendation?'),
-        content: Text(record.fields['title']!),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDelete(
+      context,
+      title: 'Delete this recommendation?',
+      detail: record.fields['title']!,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await _save(
       () => widget.database.deleteRecord(
         RecordKind.recommendations,
         record.id,
         expected: record.fields,
+      ),
+    );
+  }
+
+  /// Opens a recommendation, with everything that can be done to it.
+  Future<void> _open(HouseholdRecord record) {
+    final fields = record.fields;
+    final category = _Category.fromFields(fields);
+    final friend = _friend(record);
+    final finished = fields['finished'] == 'yes';
+    final added = DateTime.tryParse(fields['addedAt'] ?? '')?.toLocal();
+    return showItemSheet(
+      context,
+      title: fields['title']!,
+      detail: finished ? 'Finished' : 'Recommendations',
+      facts: [
+        (label: 'Type', value: category.label, run: null),
+        (label: 'Recommended by', value: friend, run: null),
+        (
+          label: 'Added',
+          value: added == null
+              ? ''
+              : MaterialLocalizations.of(context).formatMediumDate(added),
+          run: null,
+        ),
+        (
+          label: 'Thank-you',
+          value: fields['thankTaskId'] != null && friend.isNotEmpty
+              ? 'Thank $friend is on your Task List'
+              : '',
+          run: null,
+        ),
+      ],
+      menu: ItemMenu(
+        edit: () => _edit(record),
+        more: [
+          if (friend.isNotEmpty)
+            (
+              art: 'menu-send',
+              label: 'Copy a thank-you',
+              detail: 'To send to $friend',
+              run: () => _copy(_thanks(fields)),
+            ),
+        ],
+        delete: () => _delete(record),
+      ),
+      main: (
+        label: finished ? 'Put it back on the list' : 'Tick off',
+        icon: finished ? Icons.undo_rounded : Icons.check_rounded,
+        run: () => _toggle(record, !finished),
       ),
     );
   }
@@ -271,7 +302,7 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
     final friend = fields['recommendedBy'] ?? '';
     final added = DateTime.tryParse(fields['addedAt'] ?? '')?.toLocal();
     final dates = MaterialLocalizations.of(context);
-    // Laid out like a task: tick on the left, tap the row to edit it.
+    // Laid out like a task: tick on the left, tap the row to open it.
     return Card(
       key: ValueKey(record.id),
       margin: const EdgeInsets.only(bottom: 10),
@@ -310,7 +341,7 @@ class _RecommendationsPageState extends State<RecommendationsPage> {
               Text('Added ${dates.formatMediumDate(added)}'),
           ],
         ),
-        onTap: _saving ? null : () => _edit(record),
+        onTap: _saving ? null : () => _open(record),
       ),
     );
   }
@@ -601,12 +632,10 @@ class _RecommendationEditorState extends State<_RecommendationEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(
-      widget.fields == null ? 'Add recommendation' : 'Edit recommendation',
-    ),
-    scrollable: true,
-    content: Form(
+  Widget build(BuildContext context) => EditSheet(
+    title: widget.fields == null ? 'Add recommendation' : 'Edit recommendation',
+    onSave: _submit,
+    child: Form(
       key: _form,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -679,18 +708,5 @@ class _RecommendationEditorState extends State<_RecommendationEditor> {
         ],
       ),
     ),
-    actions: [
-      if (widget.fields != null)
-        TextButton(
-          onPressed: () => Navigator.pop(context, {'__delete': 'yes'}),
-          style: TextButton.styleFrom(foregroundColor: coral),
-          child: const Text('Delete'),
-        ),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(onPressed: _submit, child: const Text('Save')),
-    ],
   );
 }

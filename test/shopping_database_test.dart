@@ -404,7 +404,7 @@ void main() {
     final collected = (await owner.loadItems()).single;
     await owner.setChecked(collected.id, false);
     await expectLater(
-      owner.deleteCollectedItem(collected),
+      owner.deleteShoppingItem(collected),
       throwsA(isA<StaleRecordException>()),
     );
     await owner.setChecked(collected.id, true);
@@ -413,7 +413,7 @@ void main() {
       'title': 'Private recommendation',
       'recommendedBy': 'Avery',
     });
-    await owner.deleteCollectedItem(collected);
+    await owner.deleteShoppingItem(collected);
     final shared = await owner.loadSharedHousehold();
     expect(shared.single.fields, isNull);
     await partner.applySharedHousehold(shared);

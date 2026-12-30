@@ -2,6 +2,7 @@ import '../../data/milestones.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
+import '../../app/item_sheet.dart';
 import '../../data/app_database.dart';
 import '../life_admin/life_admin_artwork.dart';
 import 'reminder_notifications.dart';
@@ -196,8 +197,8 @@ Future<String?> showReminderStagesEditor(
   required String title,
   required List<int> initial,
   required String inheritLabel,
-}) => showDialog<String>(
-  context: context,
+}) => showEditSheet<String>(
+  context,
   builder: (_) => _ReminderStagesEditor(
     title: title,
     initial: initial,
@@ -246,11 +247,26 @@ class _ReminderStagesEditorState extends State<_ReminderStagesEditor> {
     setState(() => _days.text = sorted.join(', '));
   }
 
+  void _save() {
+    if (_typed.isEmpty) {
+      Navigator.pop(context, 'off');
+      return;
+    }
+    if (!_invalid && _form.currentState!.validate()) {
+      Navigator.pop(context, parseReminderStages(_typed)!.join(','));
+    } else {
+      setState(() => _showCustom = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _form.currentState?.validate();
+      });
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    scrollable: true,
-    content: Form(
+  Widget build(BuildContext context) => EditSheet(
+    title: widget.title,
+    onSave: _save,
+    child: Form(
       key: _form,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -313,29 +329,6 @@ class _ReminderStagesEditorState extends State<_ReminderStagesEditor> {
         ],
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (_typed.isEmpty) {
-            Navigator.pop(context, 'off');
-            return;
-          }
-          if (!_invalid && _form.currentState!.validate()) {
-            Navigator.pop(context, parseReminderStages(_typed)!.join(','));
-          } else {
-            setState(() => _showCustom = true);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _form.currentState?.validate();
-            });
-          }
-        },
-        child: const Text('Save'),
-      ),
-    ],
   );
 
   bool get _invalid => _typed == 'off' || parseReminderStages(_typed) == null;

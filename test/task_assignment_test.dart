@@ -72,7 +72,10 @@ Future<void> _openPlan(
 
 /// Taps the chip under a checklist task and picks [name] from the faces.
 Future<void> _give(WidgetTester tester, String chip, String name) async {
+  // Tapping anywhere on the row opens it, and that's where it's given.
   await tester.tap(find.byKey(ValueKey(chip)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Who’s doing it'));
   await tester.pumpAndSettle();
   expect(find.text('Who’s doing it?'), findsOneWidget);
   await tester.tap(find.bySemanticsLabel(name).last);

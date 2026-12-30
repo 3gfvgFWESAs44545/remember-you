@@ -10,11 +10,13 @@ import 'package:remember_you/data/occasion_gift_people.dart';
 import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/lists/optional_list_page.dart';
-import 'package:remember_you/features/lists/task_editor_page.dart';
+import 'package:remember_you/features/lists/task_editor.dart';
 import 'package:remember_you/features/occasions/gift_idea_flow.dart';
 import 'package:remember_you/features/occasions/occasion_plan_page.dart';
 import 'package:remember_you/features/people/people_gifts.dart';
 import 'package:remember_you/features/people/people_page.dart';
+
+import 'support/item_sheet.dart';
 
 Future<AppDatabase> _phone(String name) async {
   final database = AppDatabase.withExecutor(
@@ -435,7 +437,7 @@ void main() {
     await tester.pumpAndSettle();
     // They're only ideas so far, so the box stays until one is bought.
     expect(box, findsOneWidget);
-    await tester.tap(find.widgetWithText(CheckboxListTile, 'Socks'));
+    await tester.tap(tickBox('Socks'));
     await tester.pumpAndSettle();
     expect(box, findsNothing);
     // The open plan would reload on the test's clock and block the sync.

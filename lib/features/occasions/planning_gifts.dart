@@ -1,5 +1,85 @@
 part of 'planning_page.dart';
 
+/// Edits a gift in a panel. [onPlan] is for one opened from its occasion or
+/// birthday plan, where it stays.
+Future<void> editGift(
+  BuildContext context,
+  AppDatabase database,
+  HouseholdRecord gift, {
+  bool onPlan = false,
+}) async {
+  final values = await _showEditor(
+    context,
+    database,
+    'Edit gift idea',
+    [
+      for (final field in _fieldsFor(RecordKind.gifts))
+        if (!onPlan || field.key != 'occasion') field,
+    ],
+    gift.fields,
+    gift: true,
+  );
+  if (values == null) return;
+  await database.transaction(() async {
+    // A birthday gift that's now for someone or something else isn't on that
+    // birthday's plan any more.
+    if (!onPlan &&
+        values.containsKey('birthdayGiftYear') &&
+        (values['personId'] != gift.fields['personId'] ||
+            values['occasion'] != gift.fields['occasion'] ||
+            (values['occasionId'] ?? '').isNotEmpty)) {
+      values.remove('birthdayGiftYear');
+      values.remove('occasionDate');
+      if (values['occasion'] == gift.fields['occasion'] &&
+          (values['occasionId'] ?? '').isEmpty) {
+        values.remove('occasion');
+      }
+    }
+    await _linkGift(database, values, gift: gift);
+    await database.saveRecord(
+      RecordKind.gifts,
+      values,
+      id: gift.id,
+      expected: gift.fields,
+    );
+  });
+}
+
+/// Fills in what a gift keeps about its occasion and who it's for, when
+/// they've been chosen. [gift] is what it was before, unless it's new.
+Future<void> _linkGift(
+  AppDatabase database,
+  Map<String, String> values, {
+  HouseholdRecord? gift,
+}) async {
+  if (values['occasionId'] != gift?.fields['occasionId']) {
+    values.remove('occasionOccurrence');
+    values.remove('occasionDate');
+    final id = int.tryParse(values['occasionId'] ?? '');
+    if (id != null) {
+      final occasion = (await database.loadRecords(
+        RecordKind.occasions,
+      )).where((record) => record.id == id).firstOrNull;
+      if (occasion == null) throw const StaleRecordException();
+      values.addAll(giftOccasionFields(occasion));
+    }
+  }
+  if (int.tryParse(values['personId'] ?? '') case final int id
+      when values['personId'] != gift?.fields['personId']) {
+    final person = (await database.loadRecords(
+      RecordKind.people,
+    )).where((record) => record.id == id).firstOrNull;
+    if (person == null) throw const StaleRecordException();
+    values['person'] = person.fields['title']!;
+    if (gift == null && values.containsKey('birthdayGiftYear')) {
+      final birthday = birthdayPlanDate(person, DateTime.now());
+      if (birthday == null || dateValue(birthday) != values['occasionDate']) {
+        throw const StaleRecordException();
+      }
+    }
+  }
+}
+
 /// Gifts and people: gift ideas, choosing a gift for an occasion or
 /// birthday, and the person and gift cards.
 extension _GiftPlanning on _PlanningPageState {
@@ -86,47 +166,15 @@ extension _GiftPlanning on _PlanningPageState {
         ),
       ),
     ),
+    onEdit: (person) => setUpPerson(context, widget.database, person: person),
     onAddGift: (person, date) => _addGiftToBirthday(person, date!),
     onEditGift: _editGift,
     onAddPastGift: (person, year) => _addPastGift(person, year, birthday: true),
   );
 
-  /// Edits a gift from an occasion or birthday plan, keeping its link.
-  Future<void> _editGift(HouseholdRecord gift) async {
-    final values = await _showEditor(
-      'Edit gift idea',
-      _fieldsFor(
-        RecordKind.gifts,
-      ).where((field) => field.key != 'occasion').toList(),
-      gift.fields,
-      canDelete: true,
-      gift: true,
-    );
-    if (values == null || !mounted) return;
-    if (values['__delete'] == 'yes') {
-      await widget.database.deleteRecord(
-        RecordKind.gifts,
-        gift.id,
-        expected: gift.fields,
-      );
-      return;
-    }
-    final updated = {...gift.fields, ...values};
-    if (int.tryParse(updated['personId'] ?? '') case final int id
-        when updated['personId'] != gift.fields['personId']) {
-      final person = (await widget.database.loadRecords(
-        RecordKind.people,
-      )).where((record) => record.id == id).firstOrNull;
-      if (person == null) throw const StaleRecordException();
-      updated['person'] = person.fields['title']!;
-    }
-    await widget.database.saveRecord(
-      RecordKind.gifts,
-      updated,
-      id: gift.id,
-      expected: gift.fields,
-    );
-  }
+  /// Edits a gift from an occasion or birthday plan, keeping it on there.
+  Future<void> _editGift(HouseholdRecord gift) =>
+      editGift(context, widget.database, gift, onPlan: true);
 
   /// Gift ideas not yet planned for any occasion or birthday, for [person]
   /// or for everyone.
@@ -336,6 +384,15 @@ extension _GiftPlanning on _PlanningPageState {
     });
   }
 
+  Future<void> _openGift(HouseholdRecord gift, String? recipient) => openGift(
+    context,
+    gift,
+    recipient: recipient,
+    onTick: () => _change(() => tickGift(widget.database, gift)),
+    onEdit: () => _edit(gift),
+    onDelete: () => _deleteRecord(gift),
+  );
+
   Widget _personOrGiftCard(
     BuildContext context,
     HouseholdRecord record, {
@@ -367,7 +424,7 @@ extension _GiftPlanning on _PlanningPageState {
           ].join('\n'),
         ),
         trailing: GiftStatusLabel(record),
-        onTap: _saving ? null : () => _edit(record),
+        onTap: _saving ? null : () => _openGift(record, recipientName),
       );
     }
     // Tapping someone opens their birthday page, full screen like an
@@ -410,51 +467,15 @@ extension _GiftPlanning on _PlanningPageState {
       collapsedShape: const Border(),
       tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       leading: CircleAvatar(
-        backgroundColor: gift
-            ? washFor(const Color(0xfff0e0f6))
-            : washFor(const Color(0xffffdfe7)),
-        foregroundColor: gift ? accent : coral,
-        child: gift
-            ? const Icon(Icons.card_giftcard_rounded, size: 20)
-            : Text(
-                title.trim().characters.firstOrNull?.toUpperCase() ?? '•',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
+        backgroundColor: washFor(const Color(0xffffdfe7)),
+        foregroundColor: coral,
+        child: Text(
+          title.trim().characters.firstOrNull?.toUpperCase() ?? '•',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: subtitle.isEmpty && !gift
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (subtitle.isNotEmpty) Text(subtitle),
-                if (gift)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Row(
-                      children: [
-                        Icon(
-                          shared
-                              ? Icons.group_outlined
-                              : Icons.lock_outline_rounded,
-                          size: 15,
-                          color: accent,
-                        ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            shared ? 'Household' : 'Private surprise',
-                            style: TextStyle(
-                              color: accent,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+      subtitle: subtitle.isEmpty ? null : Text(subtitle),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -466,8 +487,7 @@ extension _GiftPlanning on _PlanningPageState {
           spacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (!gift &&
-                widget.openPersonId == null &&
+            if (widget.openPersonId == null &&
                 birthdayPlanDate(record, DateTime.now()) != null)
               FilledButton.tonalIcon(
                 onPressed: _saving
@@ -487,12 +507,11 @@ extension _GiftPlanning on _PlanningPageState {
                 icon: const Icon(Icons.cake_outlined, size: 18),
                 label: const Text('Birthday plan'),
               ),
-            if (!gift)
-              FilledButton.tonalIcon(
-                onPressed: _saving ? null : () => _openGiftIdeas(record),
-                icon: const Icon(Icons.card_giftcard_rounded, size: 18),
-                label: const Text('Gift ideas'),
-              ),
+            FilledButton.tonalIcon(
+              onPressed: _saving ? null : () => _openGiftIdeas(record),
+              icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+              label: const Text('Gift ideas'),
+            ),
             OutlinedButton(
               onPressed: _saving ? null : () => _edit(record),
               child: const Text('Edit'),

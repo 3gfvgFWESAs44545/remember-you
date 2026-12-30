@@ -7,6 +7,8 @@ import 'package:remember_you/data/extra_tools.dart';
 import 'package:remember_you/features/lists/optional_list_page.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 
+import 'support/item_sheet.dart';
+
 HouseholdRecord _record(int id, Map<String, String> fields) =>
     (id: id, fields: fields);
 
@@ -205,7 +207,7 @@ void main() {
       expect(find.text('No gift picked for Blake yet'), findsOneWidget);
 
       // Buying Avery's gift ticks off Avery's gift task too.
-      await tester.tap(find.widgetWithText(CheckboxListTile, 'Cookbook'));
+      await tester.tap(tickBox('Cookbook'));
       await tester.pumpAndSettle();
       Future<Map<int, String?>> taskStatus() async => {
         for (final task in await database.loadRecords(RecordKind.tasks))
@@ -234,7 +236,7 @@ void main() {
       expect(scarf.fields['personId'], '$blakeId');
       expect(scarf.fields['occasion'], 'Christmas');
       expect(find.text('No gift picked for Blake yet'), findsNothing);
-      expect(find.widgetWithText(CheckboxListTile, 'Scarf'), findsOneWidget);
+      expect(tickBox('Scarf'), findsOneWidget);
       expect(find.text('1 of 2 bought · 1 to buy for'), findsOneWidget);
     },
   );

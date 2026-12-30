@@ -1,9 +1,99 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/painted_tile.dart';
 import '../../app/design.dart';
+import '../../app/item_sheet.dart';
+import '../../app/web_link.dart';
 import '../../data/app_database.dart';
+import '../../log_error.dart';
 import 'wish_settings_page.dart';
+
+/// Copies a wish, ready to paste into a message.
+Future<void> copyWish(BuildContext context, HouseholdRecord wish) async {
+  final text = [
+    for (final key in const ['title', 'link', 'notes'])
+      if ((wish.fields[key] ?? '').isNotEmpty) wish.fields[key]!,
+  ].join('\n');
+  var message = 'Copied. Paste it into a message to share.';
+  try {
+    await Clipboard.setData(ClipboardData(text: text));
+  } catch (error, stack) {
+    logError(error, stack);
+    message = 'Could not copy the wish.';
+  }
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// Opens a wish's panel. Its big button adds someone else's wish to your
+/// gifts with [onPlan], or opens or copies it when there's nothing to add.
+Future<void> openWish(
+  BuildContext context,
+  HouseholdRecord wish, {
+
+  /// Whose list it's on, such as "My wishes".
+  required String list,
+
+  /// Who can see it, for your own.
+  String seenBy = '',
+  bool planned = false,
+  VoidCallback? onPlan,
+  bool canCopy = true,
+  ItemRun? onEdit,
+  ItemRun? onDelete,
+}) {
+  final fields = wish.fields;
+  final link = webLink(fields['link']);
+  Future<void> open() => openWebLink(context, link!);
+  Future<void> copy() => copyWish(context, wish);
+  final add = onPlan != null && !planned;
+  return showItemSheet(
+    context,
+    title: fields['title'] ?? '',
+    detail: list,
+    facts: [
+      (
+        label: 'Link',
+        value: fields['link'] ?? '',
+        run: link == null ? null : open,
+      ),
+      (label: 'Notes', value: fields['notes'] ?? '', run: null),
+      (label: 'Who can see it', value: seenBy, run: null),
+      (
+        label: 'Your gifts',
+        value: planned ? 'It’s in your gifts. Only you can see it.' : '',
+        run: null,
+      ),
+    ],
+    menu: ItemMenu(
+      edit: onEdit,
+      more: [
+        if (canCopy && (add || link != null))
+          (
+            art: 'menu-send',
+            label: 'Copy wish',
+            detail: 'To paste into a message',
+            run: copy,
+          ),
+      ],
+      delete: onDelete,
+    ),
+    main: add
+        ? (
+            label: 'Add to your gifts',
+            icon: Icons.add_rounded,
+            run: () async => onPlan(),
+          )
+        : link != null
+        ? (label: 'Open the link', icon: Icons.open_in_new_rounded, run: open)
+        : canCopy
+        ? (label: 'Copy wish', icon: Icons.copy_rounded, run: copy)
+        : null,
+  );
+}
 
 /// Adds or edits something on your own Wish List. Returns true once saved.
 Future<bool> editWish(
@@ -17,8 +107,8 @@ Future<bool> editWish(
       : '';
   final shareNew = await loadWishesShareByDefault(database);
   if (!context.mounted) return false;
-  final result = await showDialog<Map<String, String>>(
-    context: context,
+  final result = await showEditSheet<Map<String, String>>(
+    context,
     builder: (_) => _WishEditor(
       login: login,
       share: shareNew && login.isNotEmpty,
@@ -84,10 +174,10 @@ class _WishEditorState extends State<_WishEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('${widget.record != null ? 'Edit' : 'Add'} wish'),
-    scrollable: true,
-    content: Form(
+  Widget build(BuildContext context) => EditSheet(
+    title: '${widget.record != null ? 'Edit' : 'Add'} wish',
+    onSave: _submit,
+    child: Form(
       key: _form,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -131,13 +221,6 @@ class _WishEditorState extends State<_WishEditor> {
         ],
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(onPressed: _submit, child: const Text('Save')),
-    ],
   );
 }
 
@@ -172,6 +255,7 @@ class WishGroup extends StatelessWidget {
     required this.gifts,
     required this.name,
     required this.onPlan,
+    this.canCopy = true,
   });
 
   final List<HouseholdRecord> wishes;
@@ -180,6 +264,9 @@ class WishGroup extends StatelessWidget {
   final List<HouseholdRecord> gifts;
   final String name;
   final ValueChanged<HouseholdRecord>? onPlan;
+
+  /// Off inside another panel, which would hide the note that it's copied.
+  final bool canCopy;
 
   @override
   Widget build(BuildContext context) => SettingsGroup(
@@ -205,6 +292,14 @@ class WishGroup extends StatelessWidget {
             wish: wish,
             planned: isWishPlanned(wish, gifts),
             onPlan: onPlan == null ? null : () => onPlan!(wish),
+          ),
+          onTap: () => openWish(
+            context,
+            wish,
+            list: '$name’s Wish List',
+            planned: isWishPlanned(wish, gifts),
+            onPlan: onPlan == null ? null : () => onPlan!(wish),
+            canCopy: canCopy,
           ),
         ),
     ],
