@@ -114,9 +114,11 @@ def open_from_home_screen_icon():
 def shot(name):
     folder = Path(os.environ["RUNNER_TEMP"]) / "shots"
     folder.mkdir(exist_ok=True)
-    (folder / f"{name}.png").write_bytes(
-        subprocess.check_output(["adb", "exec-out", "screencap", "-p"], timeout=30)
-    )
+    data = subprocess.check_output(["adb", "exec-out", "screencap", "-p"], timeout=30)
+    (folder / f"{name}.png").write_bytes(data)
+    text = base64.b64encode(data).decode()
+    for start in range(0, len(text), 4000):
+        print(f"SHOT {name} {text[start:start + 4000]}", flush=True)
 
 
 def print_shopping():
@@ -143,7 +145,7 @@ def print_shopping():
     # Android's own print screen, with the page already laid out.
     time.sleep(6)
     shot("print")
-    visible_node("Save as PDF")
+    visible_node("Page 1 of 1")
     print("The Shopping List reached Android's print screen.")
     for label in ("Choose a printer or PDF", "Shopping options"):
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
