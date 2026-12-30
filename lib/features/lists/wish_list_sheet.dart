@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/painted_tile.dart';
 import '../../app/design.dart';
 import '../../data/app_database.dart';
 import '../../log_error.dart';
@@ -27,11 +28,7 @@ class WishListCard extends StatelessWidget {
       color: accentSoft,
       clipBehavior: Clip.antiAlias,
       child: ListTile(
-        leading: AreaTile(
-          icon: Icons.redeem_outlined,
-          size: 36,
-          colour: AreaColour.birthdays,
-        ),
+        leading: const PaintedTile('wish', size: 36),
         title: Text(
           'Check out $name’s Wish List',
           style: const TextStyle(fontWeight: FontWeight.w700),

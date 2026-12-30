@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
 import '../../data/app_database.dart';
+import 'aisle_editor_page.dart';
 import 'shopping_aisles.dart';
 import '../../log_error.dart';
 
@@ -71,41 +72,36 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
   Future<void> _saveAisles(List<ShoppingAisle> aisles) =>
       _save(() => saveShoppingAisles(widget.database, aisles));
 
-  bool _taken(String name, {String? except}) => _aisles.any(
-    (aisle) =>
-        aisle.name.toLowerCase() == name.trim().toLowerCase() &&
-        aisle.name.toLowerCase() != except?.toLowerCase(),
-  );
-
-  Future<String?> _askName({String? current}) => showDialog<String>(
-    context: context,
-    builder: (context) => _AisleNameDialog(
-      current: current,
-      taken: (name) => _taken(name, except: current),
-    ),
-  );
-
   Future<void> _addAisle() async {
-    final name = await _askName();
-    if (name == null || !mounted) return;
-    await _saveAisles([..._aisles, (name: name, hidden: false)]);
+    final added = await _openAisleEditor(context, _aisles);
+    if (added == null || !mounted) return;
+    await _saveAisles([..._aisles, added]);
   }
 
-  Future<void> _rename(ShoppingAisle aisle) async {
-    final name = await _askName(current: aisle.name);
-    if (name == null || name == aisle.name || !mounted) return;
+  Future<void> _edit(ShoppingAisle aisle) async {
+    final edited = await _openAisleEditor(context, _aisles, aisle: aisle);
+    if (edited == null || edited == aisle || !mounted) return;
     await _save(() async {
-      await widget.database.moveAisle(aisle.name, name);
+      if (edited.name != aisle.name) {
+        await widget.database.moveAisle(aisle.name, edited.name);
+      }
       await saveShoppingAisles(widget.database, [
-        for (final entry in _aisles)
-          entry == aisle ? (name: name, hidden: aisle.hidden) : entry,
+        for (final entry in _aisles) entry == aisle ? edited : entry,
       ]);
     });
   }
 
   Future<void> _toggleHidden(ShoppingAisle aisle) => _saveAisles([
     for (final entry in _aisles)
-      entry == aisle ? (name: aisle.name, hidden: !aisle.hidden) : entry,
+      if (entry == aisle)
+        (
+          name: aisle.name,
+          hidden: !aisle.hidden,
+          icon: aisle.icon,
+          colour: aisle.colour,
+        )
+      else
+        entry,
   ]);
 
   Future<void> _delete(ShoppingAisle aisle) async {
@@ -203,7 +199,7 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
                 opacity: aisle.hidden ? .6 : 1,
                 child: Row(
                   children: [
-                    AisleTile(aisle.name, size: 32),
+                    AisleTile.of(aisle, size: 36),
                     const SizedBox(width: 12),
                     Flexible(
                       child: Text(
@@ -218,6 +214,7 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
                 ),
               ),
             ),
+            const SizedBox(width: 8),
             if (aisle.hidden)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -241,12 +238,15 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
               enabled: !_saving,
               icon: Icon(Icons.more_horiz, color: muted),
               onSelected: (action) => switch (action) {
-                'rename' => _rename(aisle),
+                'edit' => _edit(aisle),
                 'hide' => _toggleHidden(aisle),
                 _ => _delete(aisle),
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'rename', child: Text('Rename')),
+                const PopupMenuItem(
+                  value: 'edit',
+                  child: Text('Name, icon and colour'),
+                ),
                 PopupMenuItem(
                   value: 'hide',
                   child: Text(
@@ -397,76 +397,26 @@ class _ShoppingSettingsPageState extends State<ShoppingSettingsPage> {
   );
 }
 
-class _AisleNameDialog extends StatefulWidget {
-  const _AisleNameDialog({required this.taken, this.current});
+Future<ShoppingAisle?> _openAisleEditor(
+  BuildContext context,
+  List<ShoppingAisle> aisles, {
+  ShoppingAisle? aisle,
+}) => Navigator.push<ShoppingAisle>(
+  context,
+  MaterialPageRoute(
+    builder: (_) => AisleEditorPage(aisles: aisles, aisle: aisle),
+  ),
+);
 
-  final String? current;
-  final bool Function(String name) taken;
-
-  @override
-  State<_AisleNameDialog> createState() => _AisleNameDialogState();
-}
-
-class _AisleNameDialogState extends State<_AisleNameDialog> {
-  final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.current);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_form.currentState!.validate()) {
-      Navigator.pop(context, _name.text.trim());
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.current == null ? 'New aisle' : 'Rename aisle'),
-    content: Form(
-      key: _form,
-      child: TextFormField(
-        controller: _name,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(labelText: 'Aisle name'),
-        onFieldSubmitted: (_) => _submit(),
-        validator: (value) {
-          final name = value?.trim() ?? '';
-          if (name.isEmpty) return 'Enter a name';
-          if (widget.taken(name)) return 'You already have that aisle';
-          return null;
-        },
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(onPressed: _submit, child: const Text('Save')),
-    ],
-  );
-}
-
-/// Asks for a new aisle name and adds it to the saved aisles.
+/// Asks for a new aisle and adds it to the saved aisles.
 Future<String?> addShoppingAisle(
   BuildContext context,
   AppDatabase database,
 ) async {
   final aisles = await loadShoppingAisles(database);
   if (!context.mounted) return null;
-  final name = await showDialog<String>(
-    context: context,
-    builder: (_) => _AisleNameDialog(
-      taken: (name) =>
-          aisles.any((aisle) => aisle.name.toLowerCase() == name.toLowerCase()),
-    ),
-  );
-  if (name == null) return null;
-  await saveShoppingAisles(database, [...aisles, (name: name, hidden: false)]);
-  return name;
+  final added = await _openAisleEditor(context, aisles);
+  if (added == null) return null;
+  await saveShoppingAisles(database, [...aisles, added]);
+  return added.name;
 }

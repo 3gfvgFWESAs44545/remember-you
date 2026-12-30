@@ -140,7 +140,7 @@ extension _HomeDashboard on _HomePageState {
                         tint: colour.onFill.withValues(alpha: .16),
                       )
                     else
-                      _artFor(item, 52, plain: true),
+                      _artFor(item, 52),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -482,8 +482,7 @@ extension _HomeDashboard on _HomePageState {
       if (lists.shopping case final count? when count > 0)
         _ListCard(
           key: const ValueKey('home-list-shopping'),
-          icon: Icons.shopping_basket_outlined,
-          colour: AreaColour.lists,
+          art: 'section-shopping',
           title: 'Shopping',
           detail: '$count to get',
           onTap: _syncing ? null : () => _open(Area.shopping),
@@ -491,8 +490,7 @@ extension _HomeDashboard on _HomePageState {
       if (lists.tasks case final count? when count > 0)
         _ListCard(
           key: const ValueKey('home-list-tasks'),
-          icon: Icons.checklist_rounded,
-          colour: AreaColour.ink,
+          art: 'tasks',
           title: 'Tasks',
           detail: lists.tasksDue > 0
               ? '${lists.tasksDue} due today'

@@ -2,7 +2,12 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/app_database.dart';
+import 'package:remember_you/app/painted_tile.dart';
+import 'package:remember_you/features/shopping/aisle_editor_page.dart';
+import 'package:remember_you/features/shopping/aisle_icons.dart';
+import 'package:remember_you/features/shopping/shopping_aisles.dart';
 import 'package:remember_you/features/shopping/shopping_page.dart';
+import 'package:remember_you/features/shopping/shopping_settings_page.dart';
 
 void main() {
   testWidgets('shopping settings reorder, rename and add aisles', (
@@ -49,7 +54,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Edit Fresh'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename'));
+    await tester.tap(find.text('Name, icon and colour'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'Fruit & Veg');
     await tester.tap(find.text('Save'));
@@ -69,6 +74,147 @@ void main() {
       await database.readSetting('aisleOrder'),
       '["drinks","bakery","fruit & veg","garden"]',
     );
+  });
+
+  testWidgets('an aisle keeps the icon and colour someone picks', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.writeSetting('shoppingAisles', '[{"name":"Frozen"}]');
+    });
+    Future<ShoppingAisle> saved(String name) async => (await loadShoppingAisles(
+      database,
+    )).singleWhere((aisle) => aisle.name == name);
+    String icon(Finder within) => tester
+        .widget<PaintedTile>(
+          find.descendant(of: within, matching: find.byType(PaintedTile)).first,
+        )
+        .name;
+
+    await tester.pumpWidget(
+      MaterialApp(home: ShoppingSettingsPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New aisle'));
+    await tester.pumpAndSettle();
+    // The icon follows the name until one is picked.
+    await tester.enterText(find.byType(TextFormField), 'Dog food');
+    await tester.pumpAndSettle();
+    expect(icon(find.byType(AisleEditorPage)), 'pet-insurance');
+
+    final search = find.byKey(const ValueKey('aisle-icon-search'));
+    await tester.enterText(search, 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No icons match'), findsOneWidget);
+    await tester.enterText(search, 'puppies');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('aisle-icon-pet-insurance')), findsOne);
+    await tester.enterText(search, 'teddies');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('aisle-icon-teddy')));
+    await tester.tap(find.byKey(const ValueKey('aisle-colour-purple')));
+    await tester.pumpAndSettle();
+    expect(icon(find.byType(AisleEditorPage)), 'teddy');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(await saved('Dog food'), (
+      name: 'Dog food',
+      hidden: false,
+      icon: 'teddy',
+      colour: AisleColour.purple,
+    ));
+
+    // Hiding and renaming both leave the look alone.
+    Future<void> choose(String aisle, String action) async {
+      await tester.tap(find.byTooltip('Edit $aisle'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+
+    await choose('Dog food', 'Hide when adding items');
+    await choose('Dog food', 'Name, icon and colour');
+    await tester.enterText(find.byType(TextFormField), 'Treats for Rex');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(await saved('Treats for Rex'), (
+      name: 'Treats for Rex',
+      hidden: true,
+      icon: 'teddy',
+      colour: AisleColour.purple,
+    ));
+
+    // The usual aisles can change too, and a name can't be used twice.
+    await choose('Frozen', 'Name, icon and colour');
+    await tester.enterText(find.byType(TextFormField), 'treats for rex');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('You already have that aisle'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'Big freezer');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(await saved('Big freezer'), (
+      name: 'Big freezer',
+      hidden: false,
+      icon: 'frozen',
+      colour: AisleColour.blue,
+    ));
+  });
+
+  testWidgets('an aisle card shows its own colour', (tester) async {
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.writeSetting(
+        'shoppingAisles',
+        '[{"name":"Frozen"},{"name":"Garden","icon":"bbq","colour":"plum"}]',
+      );
+      await database.addItem('Peas', 'Frozen', '', '');
+      await database.addItem('Charcoal', 'Garden', '', '');
+    });
+    await tester.pumpWidget(
+      MaterialApp(home: ShoppingPage(database: database)),
+    );
+    await tester.pumpAndSettle();
+    final tiles = tester.widgetList<PaintedTile>(find.byType(PaintedTile));
+    expect(
+      [for (final tile in tiles) (tile.name, tile.colour)],
+      [('frozen', AisleColour.blue.colour), ('bbq', AisleColour.plum.colour)],
+    );
+  });
+
+  test('every aisle icon is drawn, and names find a fitting one', () {
+    for (final icon in aisleIcons) {
+      expect(PaintedTile.has(icon.key), isTrue, reason: icon.key);
+    }
+    expect(
+      aisleIcons.map((icon) => icon.key).toSet().length,
+      aisleIcons.length,
+    );
+    for (final MapEntry(key: name, value: icon) in const {
+      'Cat litter': 'cat',
+      'Batteries & bulbs': 'batteries',
+      'Ice Cream': 'ice-cream',
+      'Garden': 'plants',
+      'DIY': 'tools',
+      'Birthday cakes': 'cakes',
+      'Middle aisle': 'offers',
+      'Cheese': 'cheese',
+      'Qwerty': 'aisle-other',
+      '': 'aisle-other',
+    }.entries) {
+      expect(aisleLook(name).icon, icon, reason: name);
+    }
+    expect(aisleLook('Frozen').colour, AisleColour.blue);
+    // An icon or colour from a newer version falls back to the usual one.
+    expect(aisleLook('Frozen', icon: 'not-drawn-yet').icon, 'frozen');
+    expect(AisleColour.forKey('tartan'), isNull);
   });
 
   testWidgets('keep till I finish leaves ticked items on the list', (

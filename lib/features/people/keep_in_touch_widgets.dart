@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/painted_tile.dart';
 import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
@@ -9,11 +10,12 @@ import '../../log_error.dart';
 
 Color get _amber => inkFor(const Color(0xff8a6512));
 
-IconData catchUpIcon(CatchUpWay way) => switch (way) {
-  CatchUpWay.saw => Icons.local_cafe_outlined,
-  CatchUpWay.called => Icons.call_outlined,
-  CatchUpWay.messaged => Icons.chat_bubble_outline_rounded,
-  CatchUpWay.video => Icons.videocam_outlined,
+/// The painted icon for a way of catching up.
+String catchUpArt(CatchUpWay way) => switch (way) {
+  CatchUpWay.saw => 'met-up',
+  CatchUpWay.called => 'called',
+  CatchUpWay.messaged => 'messaged',
+  CatchUpWay.video => 'video',
 };
 
 /// Pine while there's time, amber in the last week, coral once overdue.
@@ -217,11 +219,7 @@ class KeepInTouchCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              AreaTile(
-                icon: Icons.forum_outlined,
-                size: 40,
-                colour: AreaColour.lists,
-              ),
+              const PaintedTile('keep-in-touch', size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -304,10 +302,7 @@ class KeepInTouchCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         child: Column(
                           children: [
-                            Icon(
-                              catchUpIcon(way),
-                              color: AreaColour.lists.foreground,
-                            ),
+                            PaintedTile(catchUpArt(way), size: 34),
                             const SizedBox(height: 4),
                             FittedBox(
                               child: Text(
@@ -481,11 +476,7 @@ class _LogCatchUpSheetState extends State<_LogCatchUpSheet> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             child: Column(
                               children: [
-                                AreaTile(
-                                  icon: catchUpIcon(way),
-                                  size: 38,
-                                  colour: AreaColour.lists,
-                                ),
+                                PaintedTile(catchUpArt(way), size: 38),
                                 const SizedBox(height: 6),
                                 FittedBox(
                                   child: Text(
@@ -594,11 +585,7 @@ class CatchUpHistory extends StatelessWidget {
     children: [
       for (final entry in entries)
         ListTile(
-          leading: AreaTile(
-            icon: catchUpIcon(entry.how),
-            size: 34,
-            colour: AreaColour.lists,
-          ),
+          leading: PaintedTile(catchUpArt(entry.how), size: 34),
           title: Text(entry.note.isEmpty ? entry.how.label : entry.note),
           subtitle: entry.note.isEmpty ? null : Text(entry.how.label),
           trailing: Text(

@@ -48,17 +48,7 @@ class _AreaIcon extends StatelessWidget {
   final Area area;
 
   @override
-  Widget build(BuildContext context) => AreaTile(
-    icon: area.icon,
-    size: 44,
-    colour: switch (area) {
-      Area.occasions => AreaColour.occasions,
-      Area.people || Area.gifts || Area.wishes => AreaColour.birthdays,
-      Area.admin || Area.recommendations => AreaColour.admin,
-      Area.tasks || Area.more => AreaColour.ink,
-      Area.shopping => AreaColour.lists,
-    },
-  );
+  Widget build(BuildContext context) => PaintedTile(area.art, size: 44);
 }
 
 /// A heading on Home, such as "Coming up", with an optional link.
@@ -113,15 +103,14 @@ class _HomeHeading extends StatelessWidget {
 class _ListCard extends StatelessWidget {
   const _ListCard({
     super.key,
-    required this.icon,
-    required this.colour,
+    required this.art,
     required this.title,
     required this.detail,
     required this.onTap,
   });
 
-  final IconData icon;
-  final AreaColour colour;
+  /// A painted icon.
+  final String art;
   final String title;
   final String detail;
   final VoidCallback? onTap;
@@ -140,7 +129,7 @@ class _ListCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         child: Row(
           children: [
-            AreaTile(icon: icon, size: 38, colour: colour),
+            PaintedTile(art),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

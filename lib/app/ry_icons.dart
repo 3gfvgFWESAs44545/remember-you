@@ -4,6 +4,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:path_drawing/path_drawing.dart';
 
+import 'festive_art.dart';
+import 'painted_tile.dart';
 import 'palette.dart';
 
 class RyIcon {
@@ -302,10 +304,21 @@ const ryIcons = <String, RyIcon>{
   ]),
 };
 
-/// Draws one icon from the set on its tinted rounded square.
+/// Draws one icon from the set on its tinted rounded square. Everyday icons are
+/// painted. Birthdays and occasions are too, while Festive cards is on.
 class RyIconTile extends StatelessWidget {
-  const RyIconTile(this.name, {super.key, this.size = 40, this.ink, this.tint})
-    : _plain = false;
+  const RyIconTile(this.name, {super.key, this.size = 40})
+    : ink = null,
+      tint = null,
+      _line = false,
+      _plain = false;
+
+  /// Always the line drawing, such as when remembering someone.
+  const RyIconTile.line(this.name, {super.key, this.size = 40})
+    : ink = null,
+      tint = null,
+      _line = true,
+      _plain = false;
 
   /// Paints [ink] and [tint] exactly as given, instead of matching them to
   /// the theme. For a tile that sits on a coloured card.
@@ -315,17 +328,37 @@ class RyIconTile extends StatelessWidget {
     this.size = 40,
     required Color this.ink,
     required Color this.tint,
-  }) : _plain = true;
+  }) : _line = true,
+       _plain = true;
 
   /// A key from [ryIcons]. Unknown keys draw an empty tile.
   final String name;
   final double size;
   final Color? ink;
   final Color? tint;
+  final bool _line;
   final bool _plain;
 
   @override
   Widget build(BuildContext context) {
+    if (_line) return _drawLine();
+    if (PaintedTile.has(name)) return PaintedTile(name, size: size);
+    final look = FestiveLook.named(name);
+    if (look?.icon == null) return _drawLine();
+    return ValueListenableBuilder(
+      valueListenable: festiveCards,
+      builder: (context, festive, _) => festive
+          ? FestiveIconTile(
+              look!.icon!,
+              tint: look.tint,
+              size: size,
+              still: true,
+            )
+          : _drawLine(),
+    );
+  }
+
+  Widget _drawLine() {
     final icon = ryIcons[name];
     return ExcludeSemantics(
       child: Container(

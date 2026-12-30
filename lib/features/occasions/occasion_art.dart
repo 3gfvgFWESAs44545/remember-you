@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
-import '../../app/festive_art.dart';
 import '../../app/palette.dart';
 import '../../app/ry_icons.dart';
 import '../../data/milestones.dart';
@@ -115,19 +114,7 @@ class OccasionArtwork extends StatelessWidget {
   final bool plain;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: festiveCards,
-    builder: (context, festive, _) {
-      final look = FestiveLook.of(art.iconKey);
-      // Remembering someone and the other milestones have no painted icon.
-      return look.icon == null || plain || !festive
-          ? RyIconTile(art.iconKey, size: size)
-          : FestiveIconTile(
-              look.icon!,
-              tint: look.tint,
-              size: size,
-              still: true,
-            );
-    },
-  );
+  Widget build(BuildContext context) => plain
+      ? RyIconTile.line(art.iconKey, size: size)
+      : RyIconTile(art.iconKey, size: size);
 }

@@ -24,6 +24,7 @@ import '../people/birthday_settings_page.dart' show birthdaysShowAgeKey;
 import '../../app/design.dart';
 import '../../app/festive_art.dart';
 import '../../app/festive_cards.dart';
+import '../../app/painted_tile.dart';
 import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/app_database.dart';
@@ -131,6 +132,15 @@ enum Area {
 
   /// The list this area shows, if it is one of the Lists.
   final AppList? list;
+
+  /// Its painted icon.
+  String get art => switch (this) {
+    Area.people => 'section-people',
+    Area.occasions => 'section-occasions',
+    Area.gifts => 'section-gifts',
+    Area.more => 'section-household',
+    _ => appListArt(list!),
+  };
 
   static Area forAppList(AppList list) =>
       values.firstWhere((area) => area.list == list);

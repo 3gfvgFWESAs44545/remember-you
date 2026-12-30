@@ -179,10 +179,7 @@ extension _GiftPlanning on _PlanningPageState {
                           children: [
                             for (final idea in group)
                               ListTile(
-                                leading: const RyIconTile(
-                                  'section-gifts',
-                                  size: 32,
-                                ),
+                                leading: PaintedTile(giftArt(idea), size: 40),
                                 title: Text(idea.fields['title'] ?? ''),
                                 subtitle: (idea.fields['cost'] ?? '').isEmpty
                                     ? null
@@ -349,7 +346,6 @@ extension _GiftPlanning on _PlanningPageState {
         ? [
             if (widget.giftRecipient == null) values['person'],
             values['occasion'],
-            values['status'],
             values['cost'],
           ].nonNulls.where((value) => value.isNotEmpty).join(' · ')
         : widget.kind == RecordKind.people
@@ -359,7 +355,7 @@ extension _GiftPlanning on _PlanningPageState {
       return ListTile(
         key: ValueKey('gift-${record.id}'),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: const RyIconTile('section-gifts'),
+        leading: PaintedTile(giftArt(record), size: 44),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
         subtitle: Text(
           [
@@ -367,7 +363,7 @@ extension _GiftPlanning on _PlanningPageState {
             shared ? 'Household' : 'Private surprise',
           ].join('\n'),
         ),
-        trailing: const Icon(Icons.edit_outlined, size: 20),
+        trailing: GiftStatusLabel(record),
         onTap: _saving ? null : () => _edit(record),
       );
     }

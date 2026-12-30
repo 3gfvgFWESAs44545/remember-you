@@ -318,14 +318,14 @@ class _ShoppingPageState extends State<ShoppingPage> {
     ],
   );
 
-  Widget _itemsCard(List<ShoppingItem> items, {String? aisle}) => Card(
+  Widget _itemsCard(List<ShoppingItem> items, {ShoppingAisle? aisle}) => Card(
     margin: const EdgeInsets.only(bottom: 10),
     clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
         if (aisle != null)
           _AisleHeader(
-            name: aisle,
+            aisle: aisle,
             count: items.where((item) => !item.checked).length,
           ),
         for (var index = 0; index < items.length; index++) ...[
@@ -487,11 +487,16 @@ class _ShoppingPageState extends State<ShoppingPage> {
           final known = {
             for (final item in items) item.aisle.toLowerCase(): item.aisle,
           };
+          // Every aisle an item uses is in the saved ones, in walking order.
           final ordered = {
             for (final aisle in preferences.aisles)
-              if (known.containsKey(aisle.name.toLowerCase()))
-                aisle.name.toLowerCase(): known[aisle.name.toLowerCase()]!,
-            ...known,
+              if (known[aisle.name.toLowerCase()] case final name?)
+                aisle.name.toLowerCase(): (
+                  name: name,
+                  hidden: aisle.hidden,
+                  icon: aisle.icon,
+                  colour: aisle.colour,
+                ),
           };
           final aisles = <String, List<ShoppingItem>>{};
           final catalogue = <ShoppingItem>[];
@@ -622,30 +627,51 @@ class _ShoppingPageState extends State<ShoppingPage> {
 }
 
 class _AisleHeader extends StatelessWidget {
-  const _AisleHeader({required this.name, required this.count});
+  const _AisleHeader({required this.aisle, required this.count});
 
-  final String name;
+  final ShoppingAisle aisle;
   final int count;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Row(
-        children: [
-          AisleTile(name, size: 30),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              name,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+    final colour = aisleLook(
+      aisle.name,
+      icon: aisle.icon,
+      colour: aisle.colour,
+    ).colour.colour;
+    return DecoratedBox(
+      // The aisle's colour, fading out before the first item.
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            colour.withValues(alpha: palette.dark ? .2 : .17),
+            colour.withValues(alpha: 0),
+          ],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Row(
+          children: [
+            AisleTile.of(aisle, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                aisle.name,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
-          ),
-          Text(
-            '$count ${count == 1 ? 'item' : 'items'}',
-            style: TextStyle(fontSize: 13, color: muted),
-          ),
-        ],
+            Text(
+              '$count ${count == 1 ? 'item' : 'items'}',
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -755,7 +781,7 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
       logError(error, stack);
       aisles = [
         for (final preset in AislePreset.values)
-          (name: preset.label, hidden: false),
+          (name: preset.label, hidden: false, icon: null, colour: null),
       ];
     }
     if (!mounted) return;
@@ -784,7 +810,7 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
                   children: [
                     for (final aisle in aisles)
                       ListTile(
-                        leading: _aisleIcon(aisle.name),
+                        leading: AisleTile.of(aisle),
                         title: Text(aisle.name),
                         selected: aisle.name.toLowerCase() == current,
                         trailing: aisle.name.toLowerCase() == current
@@ -813,8 +839,6 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
     }
     setState(() => _aisle.text = choice);
   }
-
-  Widget _aisleIcon(String name) => AisleTile(name);
 
   @override
   Widget build(BuildContext context) => PopScope(

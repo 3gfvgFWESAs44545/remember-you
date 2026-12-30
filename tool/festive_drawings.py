@@ -140,8 +140,8 @@ def d_bonfire(dk):
 def d_thanks(dk):
     v='#7a3413' if dk else '#8a3d16'
     return leaf(284,26,30,-28,'#e2703a',v,'fall')+leaf(316,14,20,34,'#f2b134','#9a6410','fall d1')+leaf(256,14,16,50,'#b5382a','#6b1c12','fall d2')+leaf(348,20,16,-50,'#e2703a',v,'fall d3')+leaf(308,60,19,70,'#b5382a','#6b1c12','fall d2')+leaf(262,58,14,-64,'#f2b134','#9a6410','fall d1')+leaf(346,68,13,20,'#a6793a','#5e401a','fall')+leaf(222,8,10,30,'#e2703a',v)
-def d_bday(dk):
-    return confetti(3,17,84,352,4,13,PARTY)+balloon(264,30,11.5,'#ffcf5a',(288,80),'bob d1')+balloon(310,28,11.5,'#6fd3c0' if dk else '#3bb39d',(288,80),'bob d2')+balloon(287,22,14,'#ff6fa3',(288,80),'bob')
+def d_bday(dk,knot=80):
+    return confetti(3,17,84,352,4,13,PARTY)+balloon(264,30,11.5,'#ffcf5a',(288,knot),'bob d1')+balloon(310,28,11.5,'#6fd3c0' if dk else '#3bb39d',(288,knot),'bob d2')+balloon(287,22,14,'#ff6fa3',(288,knot),'bob')
 def d_anniv(dk):
     g='#ffd772' if dk else '#d99a17'; gl='#dfe6f5' if dk else '#8c97b0'
     def flute(x,rot): return f'<g transform="translate({x} 46) rotate({rot})"><path d="M-6.4-18h12.8l-1.4 17a5 5 0 0 1-10 0z" fill="{gl}" fill-opacity=".18" stroke="{gl}" stroke-width="1.5" stroke-linejoin="round"></path><path d="M-5.8-10H5.8L5-1A5 5 0 0 1-5-1z" fill="{g}"></path><path d="M0 4v15M-5.5 19.4h11" stroke="{gl}" stroke-width="1.6" stroke-linecap="round"></path></g>'
@@ -180,9 +180,9 @@ def ic(k,dk):
     if k=='birthday': return '<g class="flick" style="transform-origin:26px 15px"><path d="M26 7c2.600 3 3 4.300 3 5.500a3 3 0 0 1-6 0C23 11.300 23.400 10 26 7z" fill="#ffc23d"></path></g><rect x="24.400" y="15" width="3.200" height="7" rx="1" fill="#9db0ff"></rect><path d="M13 30h26v9a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3z" fill="#ff9dc0"></path><path d="M13 27a5.500 5.500 0 0 1 5.500-5.500h15A5.500 5.500 0 0 1 39 27v4.500c0 3-4.300 3-4.300 0 0 4.500-4.400 4.500-4.400 1 0 2.600-4.300 2.600-4.300 0 0 4.500-4.400 4.500-4.400 0 0 2.500-4.300 2.500-4.300-1 0 3-4.300 3-4.300 0z" fill="#fff4e6"></path><circle cx="18" cy="26" r="1.300" fill="#ff6fa3"></circle><circle cx="23.500" cy="25" r="1.300" fill="#6fd3c0"></circle><circle cx="29" cy="26.300" r="1.300" fill="#ffc23d"></circle><circle cx="34" cy="25.300" r="1.300" fill="#9db0ff"></circle><rect x="10" y="41" width="32" height="2.600" rx="1.300" fill="#c9cede"></rect>'
     if k=='anniversary': return '<circle cx="20" cy="30" r="9" fill="none" stroke="#e8b23c" stroke-width="3.400"></circle><circle cx="32" cy="30" r="9" fill="none" stroke="#ffd772" stroke-width="3.400"></circle><path d="M27.300 22.300A9 9 0 0 1 28.400 27" stroke="#e8b23c" stroke-width="3.400" fill="none"></path><path d="M28 13.500l2-3.500h5l2 3.500-4.500 6z" fill="#9fdcf5"></path><path d="M28 13.500h9l-4.500 6z" fill="#cdeefb"></path>'+spark(41,17,3.400,'#fff' if dk else '#e8b23c')
     if k=='any': return '<rect x="12" y="13" width="28" height="27" rx="5" fill="#ffe0d0"></rect><path d="M12 18a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v3.500H12z" fill="#ff7f66"></path><path d="M19 10.500v5M33 10.500v5" stroke="#d3553d" stroke-width="2.800" stroke-linecap="round"></path>'+star(26,30.600,7,'#ffbf3d')
-def d_big(dk):
+def d_big(dk,strings=True):
     st=''.join(f'<path d="M{x} 52Q{x+(283-x)*.2} 66 283 80" stroke="#a9afbf" stroke-opacity=".55" fill="none"></path>' for x in(268,298))
-    return confetti(8,17,84,352,4,12,PARTY)+st+spark(318,64,5,'#ffd772','tw d1')+spark(246,22,4,'#ffd772','tw d2')
+    return confetti(8,17,84,352,4,12,PARTY)+(st if strings else '')+spark(318,64,5,'#ffd772','tw d1')+spark(246,22,4,'#ffd772','tw d2')
 
 # ---------- pictures that stand by themselves ----------
 def tick(cx,cy,r):
@@ -236,6 +236,9 @@ DRAWINGS = {  # key: (painted icon or None, decoration)
     'birthday': ('birthday', d_bday),
     # The number itself is painted by the app, so any age works.
     'big-birthday': ('birthday', d_big),
+    # Without the long strings, for words that run underneath.
+    'birthday-short': ('birthday', lambda dk: d_bday(dk, 58)),
+    'big-birthday-short': ('birthday', lambda dk: d_big(dk, False)),
     'anniversary': ('anniversary', d_anniv),
     'occasion-other': ('any', d_any),
 }

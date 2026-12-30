@@ -159,7 +159,7 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
                       subtitle: Text(
                         festive
                             ? 'Dresses up birthdays and occasions around the app'
-                            : 'Everything stays plain',
+                            : 'Birthdays and occasions stay plain',
                       ),
                       value: festive,
                       onChanged: (on) async {

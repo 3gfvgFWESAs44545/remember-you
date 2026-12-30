@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/painted_tile.dart';
 import '../../app/design.dart';
 import '../../app/ry_icons.dart';
 
@@ -80,11 +81,7 @@ Future<String?> showAddChooser(
                   child: _BigChoice(
                     label: 'A task',
                     hint: 'Something that needs doing',
-                    leading: const AreaTile(
-                      icon: Icons.checklist_rounded,
-                      colour: AreaColour.ink,
-                      size: 48,
-                    ),
+                    leading: const PaintedTile('tasks', size: 48),
                     onTap: () => Navigator.pop(sheetContext, 'task'),
                   ),
                 ),

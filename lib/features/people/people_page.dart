@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../occasions/gift_art.dart';
+import '../../app/painted_tile.dart';
 import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/festive_art.dart';
@@ -173,7 +175,7 @@ class _PeoplePageState extends State<PeoplePage> {
       this,
       () => QuickAddTarget(
         primaryLabel: 'Add a person',
-        primaryLeading: const RyIconTile('section-people', size: 36),
+        primaryLeading: const PaintedTile('person'),
         onPrimary: _add,
       ),
     );
@@ -500,11 +502,7 @@ class _PersonRow extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 4),
                     child: Tooltip(
                       message: 'Keeping in touch',
-                      child: AreaTile(
-                        icon: Icons.forum_outlined,
-                        size: 24,
-                        colour: AreaColour.lists,
-                      ),
+                      child: const PaintedTile('keep-in-touch', size: 24),
                     ),
                   ),
                 for (final occasion in occasions.take(3))
@@ -573,7 +571,7 @@ class _PersonPageState extends State<PersonPage> {
       () => _me
           ? QuickAddTarget(
               primaryLabel: 'Add a wish',
-              primaryLeading: const RyIconTile('section-gifts', size: 36),
+              primaryLeading: const PaintedTile('wish'),
               onPrimary: () => _openWishList(add: true),
             )
           : QuickAddTarget(
@@ -903,9 +901,9 @@ class _PersonPageState extends State<PersonPage> {
       for (final milestone in milestones)
         ListTile(
           key: ValueKey('person-milestone-${milestone.id}'),
-          leading: RyIconTile(
-            OccasionArt.forRecord(milestone.fields).iconKey,
-            size: 36,
+          leading: OccasionArtwork(
+            art: OccasionArt.forRecord(milestone.fields),
+            plain: milestoneGentle(milestone.fields),
           ),
           title: Text(milestone.fields['title'] ?? ''),
           subtitle: Text(_milestoneLine(milestone, today)),
@@ -914,11 +912,7 @@ class _PersonPageState extends State<PersonPage> {
         ),
       ListTile(
         key: const ValueKey('add-milestone'),
-        leading: AreaTile(
-          icon: Icons.flag_outlined,
-          size: 36,
-          colour: AreaColour.occasions,
-        ),
+        leading: const PaintedTile('milestone'),
         title: const Text('Add a milestone'),
         subtitle: milestones.isEmpty
             ? const Text('Graduations, anniversaries, the day you met')
@@ -991,25 +985,34 @@ class _PersonPageState extends State<PersonPage> {
   List<Widget> _aboutMe(
     HouseholdRecord person,
     String? birthday,
+    DateTime? next,
     int? myWishes,
   ) => [
+    if (birthday != null && next != null && festiveCards.value) ...[
+      FestiveBirthdayCard(
+        key: const ValueKey('my-birthday'),
+        look: _birthdayLook(person, next),
+        title: birthday.replaceFirst(' on ', '\non '),
+        subtitle: 'Your household gets reminded',
+        underneath: true,
+        onTap: () => _edit(person),
+      ),
+      const SizedBox(height: 12),
+    ],
     SettingsGroup(
       children: [
-        ListTile(
-          key: const ValueKey('my-birthday'),
-          leading: const RyIconTile('birthday', size: 36),
-          title: Text(birthday ?? 'Add your birthday'),
-          subtitle: const Text('Your household gets reminded'),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => _edit(person),
-        ),
+        if (birthday == null || next == null || !festiveCards.value)
+          ListTile(
+            key: const ValueKey('my-birthday'),
+            leading: const RyIconTile('birthday'),
+            title: Text(birthday ?? 'Add your birthday'),
+            subtitle: const Text('Your household gets reminded'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _edit(person),
+          ),
         ListTile(
           key: const ValueKey('my-interests'),
-          leading: AreaTile(
-            icon: Icons.interests_outlined,
-            size: 36,
-            colour: AreaColour.lists,
-          ),
+          leading: const PaintedTile('interests'),
           title: const Text('What you’re into'),
           subtitle: Text(
             (person.fields['interests'] ?? '').trim().isEmpty
@@ -1022,11 +1025,7 @@ class _PersonPageState extends State<PersonPage> {
         if (myWishes != null)
           ListTile(
             key: const ValueKey('my-wish-list'),
-            leading: AreaTile(
-              icon: Icons.redeem_outlined,
-              size: 36,
-              colour: AreaColour.birthdays,
-            ),
+            leading: const PaintedTile('wish'),
             title: const Text('Wish List'),
             subtitle: Text(
               myWishes == 0
@@ -1038,10 +1037,11 @@ class _PersonPageState extends State<PersonPage> {
           ),
       ],
     ),
-    const SizedBox(height: 14),
+    const SizedBox(height: 12),
     const SurpriseNote(
       'You won’t see what anyone’s planning for you. It’s hidden from this '
-      'phone, so nothing gets spoiled.',
+      'phone.',
+      title: 'No spoilers',
     ),
   ];
 
@@ -1063,6 +1063,17 @@ class _PersonPageState extends State<PersonPage> {
     ),
   ];
 
+  /// Balloons, or a gold number when it's a big birthday and ages are on.
+  FestiveLook _birthdayLook(HouseholdRecord person, DateTime next) {
+    final born = DateTime.tryParse(person.fields['date'] ?? '')?.year;
+    return FestiveLook.of(
+      'birthday',
+      age: _showAges && born != null && born > unknownBirthYear
+          ? next.year - born
+          : null,
+    );
+  }
+
   /// The way into the birthday plan, dressed up for the week before.
   Widget _birthdayWeekCard(
     HouseholdRecord person,
@@ -1071,16 +1082,9 @@ class _PersonPageState extends State<PersonPage> {
     int daysToGo,
   ) {
     final firstName = (person.fields['title'] ?? '').trim().split(' ').first;
-    final born = DateTime.tryParse(person.fields['date'] ?? '')?.year;
-    final look = FestiveLook.of(
-      'birthday',
-      age: _showAges && born != null && born > unknownBirthYear
-          ? next.year - born
-          : null,
-    );
     return FestiveBirthdayCard(
       key: const ValueKey('person-birthday-plan'),
-      look: look,
+      look: _birthdayLook(person, next),
       title: line,
       subtitle: isHouseholdMember(person)
           ? 'Birthday plan, hidden from $firstName'
@@ -1187,7 +1191,7 @@ class _PersonPageState extends State<PersonPage> {
             ),
             const SizedBox(height: 14),
             if (_me)
-              ..._aboutMe(person, line, myWishes)
+              ..._aboutMe(person, line, next, myWishes)
             else if (keep != null)
               KeepInTouchCard(
                 firstName: firstName,
@@ -1201,11 +1205,7 @@ class _PersonPageState extends State<PersonPage> {
                 children: [
                   ListTile(
                     key: const ValueKey('turn-on-keep-in-touch'),
-                    leading: AreaTile(
-                      icon: Icons.forum_outlined,
-                      size: 36,
-                      colour: AreaColour.lists,
-                    ),
+                    leading: const PaintedTile('keep-in-touch'),
                     title: Text('Keep in touch with $firstName'),
                     subtitle: const Text('Get a nudge when it’s been a while'),
                     trailing: const Icon(Icons.chevron_right_rounded),
@@ -1232,7 +1232,7 @@ class _PersonPageState extends State<PersonPage> {
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         children: [
-                          const RyIconTile('birthday', size: 36),
+                          const RyIconTile('birthday'),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -1320,7 +1320,7 @@ class _PersonPageState extends State<PersonPage> {
                     children: [
                       for (final gift in gifts)
                         ListTile(
-                          leading: const RyIconTile('section-gifts', size: 36),
+                          leading: PaintedTile(giftArt(gift), size: 40),
                           title: Text(gift.fields['title'] ?? ''),
                           subtitle: Text(
                             [
