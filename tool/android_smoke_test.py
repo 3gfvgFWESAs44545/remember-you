@@ -104,7 +104,7 @@ def open_from_home_screen_icon():
             adb("shell", "am", "force-stop", PACKAGE)
         else:
             tap("Home")
-            visible_node("Next up")
+            visible_node("Today’s page")
         adb("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity", *extra, timeout=90)
         visible_node("BackupSmokeBread")
         visible_node("Shopping options")
