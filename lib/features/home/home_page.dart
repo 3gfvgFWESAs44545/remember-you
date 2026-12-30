@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,7 @@ import '../people/person_setup_page.dart' show unknownBirthYear;
 import '../people/birthday_settings_page.dart' show birthdaysShowAgeKey;
 
 import '../../app/design.dart';
+import '../../app/festive_art.dart';
 import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/app_database.dart';
@@ -144,6 +146,9 @@ typedef _Upcoming = ({
 
   /// Remembering someone, so its card stays quiet on the day.
   bool gentle,
+
+  /// The age a birthday reaches, when it's known and ages are on.
+  int? age,
 });
 
 class HomePage extends StatefulWidget {
@@ -450,6 +455,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         progress: null,
         nextStep: null,
         gentle: false,
+        age: null,
       ));
     }
     final showLifeAdmin =
@@ -480,11 +486,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final gifts = records[3].where(
         (gift) => plannedBirthdayGiftYear(gift, person.id) == due.year,
       );
+      final age = showAges && born != null && born > unknownBirthYear
+          ? due.year - born
+          : null;
       upcoming.add((
         area: Area.people,
         recordId: person.id,
-        title: showAges && born != null && born > unknownBirthYear
-            ? '${person.fields['title']} turns ${due.year - born}'
+        title: age != null
+            ? '${person.fields['title']} turns $age'
             : "${person.fields['title']}'s birthday",
         due: due,
         art: OccasionArt.birthday,
@@ -495,6 +504,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         nextStep: null,
         gentle: false,
+        age: age,
       ));
     }
     for (var index = 0; index < 2; index++) {
@@ -528,6 +538,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ).now
               : null,
           gentle: index == 0 && isMilestone(fields) && milestoneGentle(fields),
+          age: null,
         ));
       }
     }

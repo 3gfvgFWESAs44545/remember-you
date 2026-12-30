@@ -37,9 +37,34 @@ extension _HomeDashboard on _HomePageState {
       ? LifeAdminArtwork(title: item.title, size: size)
       : OccasionArtwork(art: item.art, size: size);
 
+  /// Whether a title on the top card reaches the corner its decoration is in,
+  /// so the decoration should fade back.
+  bool _titleReachesCorner(String title, double cardWidth) {
+    // The words start after the padding, the icon and its gap, and stop
+    // before the chevron.
+    const before = 16.0 + 52 + 14;
+    final text = TextPainter(
+      text: TextSpan(text: title, style: _topTitleStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: math.max(0, cardWidth - before - 24 - 16));
+    final end = before + text.width;
+    text.dispose();
+    final corner = cardWidth - 92 * FestiveDecoration.scaleFor(cardWidth);
+    return end > corner;
+  }
+
+  static const _topTitleStyle = TextStyle(
+    fontFamily: appFont,
+    fontSize: 22,
+    height: 1.15,
+    fontWeight: FontWeight.w800,
+  );
+
   /// A big card at the top: the next thing to plan for, or something that's
   /// happening today. Occasions and birthdays fill with colour on the day.
-  /// Life Admin and remembering someone stay quiet.
+  /// Life Admin and remembering someone stay quiet, and the rest are dressed
+  /// up for the occasion.
   Widget _topCard(_Upcoming item, int index) {
     final days = _daysUntil(item.due);
     final when = switch (days) {
@@ -56,6 +81,9 @@ extension _HomeDashboard on _HomePageState {
     };
     final lit = days == 0 && item.area != Area.admin && !item.gentle;
     final quiet = lit ? colour.onFill : muted;
+    final festive = days < 0 || item.area == Area.admin || item.gentle
+        ? null
+        : FestiveLook.of(item.art.iconKey, age: item.age);
     final progress = item.progress;
     final ticked = _tickedOff(progress);
     final gifts = _giftStatus(progress);
@@ -79,14 +107,27 @@ extension _HomeDashboard on _HomePageState {
         type: MaterialType.transparency,
         child: InkWell(
           onTap: open,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+          child: _dressed(
+            festive,
+            title: item.title,
+            lit: lit,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    if (lit)
+                    if (festive?.icon case final icon?)
+                      FestiveIconTile(
+                        icon,
+                        tint: lit
+                            ? Color.lerp(
+                                colour.fill,
+                                const Color(0xffffffff),
+                                .86,
+                              )!
+                            : festive!.tint,
+                      )
+                    else if (lit)
                       RyIconTile.plain(
                         item.art.iconKey,
                         size: 52,
@@ -113,7 +154,9 @@ extension _HomeDashboard on _HomePageState {
                                     fontWeight: FontWeight.w700,
                                   )
                                 : TextStyle(
-                                    color: days < 0 ? coral : colour.foreground,
+                                    color: days < 0
+                                        ? coral
+                                        : festive?.ink ?? colour.foreground,
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.6,
@@ -122,11 +165,8 @@ extension _HomeDashboard on _HomePageState {
                           const SizedBox(height: 2),
                           Text(
                             item.title,
-                            style: TextStyle(
+                            style: _topTitleStyle.copyWith(
                               color: lit ? colour.onFill : null,
-                              fontSize: 22,
-                              height: 1.15,
-                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],
@@ -155,16 +195,26 @@ extension _HomeDashboard on _HomePageState {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  LinearProgressIndicator(
-                    value: progress!.completedFraction,
-                    semanticsLabel:
-                        'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
-                    borderRadius: BorderRadius.circular(8),
-                    minHeight: 7,
-                    color: lit ? colour.onFill : null,
-                    backgroundColor: lit
-                        ? colour.onFill.withValues(alpha: .22)
-                        : track,
+                  Stack(
+                    children: [
+                      LinearProgressIndicator(
+                        value: progress!.completedFraction,
+                        semanticsLabel:
+                            'Plan progress, ${progress.total - progress.left} of ${progress.total} done',
+                        borderRadius: BorderRadius.circular(8),
+                        minHeight: 7,
+                        color: lit ? colour.onFill : festive?.ink,
+                        backgroundColor: lit
+                            ? colour.onFill.withValues(alpha: .22)
+                            : track,
+                      ),
+                      if (festive != null && festive.stripedBar && !lit)
+                        Positioned.fill(
+                          child: CandyStripes(
+                            value: progress.completedFraction,
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ],
@@ -172,6 +222,31 @@ extension _HomeDashboard on _HomePageState {
           ),
         ),
       ),
+    );
+  }
+
+  /// Puts the occasion's decoration behind what's on the top card.
+  Widget _dressed(
+    FestiveLook? festive, {
+    required String title,
+    required bool lit,
+    required Widget child,
+  }) {
+    final words = Padding(padding: const EdgeInsets.all(16), child: child);
+    if (festive == null) return words;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: LayoutBuilder(
+            builder: (context, card) => FestiveDecoration(
+              festive,
+              lit: lit,
+              crowded: _titleReachesCorner(title, card.maxWidth),
+            ),
+          ),
+        ),
+        words,
+      ],
     );
   }
 
