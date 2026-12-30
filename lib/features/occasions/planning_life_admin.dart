@@ -279,20 +279,12 @@ extension _LifeAdminPlanning on _PlanningPageState {
           ? null
           : (
               detail: filters[_renewalFilter]!,
-              pick: () async {
-                final picked = await pickFromList<_RenewalFilter>(
-                  context,
-                  title: 'Show',
-                  selected: _renewalFilter,
-                  choices: [
-                    for (final MapEntry(key: filter, value: label)
-                        in filters.entries)
-                      (value: filter, label: label, detail: ''),
-                  ],
-                );
-                if (picked == null || !mounted) return;
-                _update(() => _renewalFilter = picked.value);
-              },
+              pick: () => pickWhatShows(
+                context,
+                selected: _renewalFilter,
+                options: filters,
+                onPicked: (filter) => _update(() => _renewalFilter = filter),
+              ),
             ),
       settings: (
         detail: 'Types, reminders, costs',
@@ -798,9 +790,9 @@ extension _LifeAdminPlanning on _PlanningPageState {
   /// Lets someone choose how long before the renewal a step needs doing.
   Future<void> _chooseLead(HouseholdRecord record, String step) async {
     final current = stepLeadDays(record.fields, step);
-    final picked = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
+    final picked = await showSheet<int>(
+      context,
+      isScrollControlled: false,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

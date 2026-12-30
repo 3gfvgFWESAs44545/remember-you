@@ -88,6 +88,6 @@ flutter test --update-goldens tool/festive_screenshots_test.dart
 
 The pictures are saved in `build/festive`.
 
-The everyday painted icons come from `tool/painted_drawings.py`, and the extra ones for shopping aisles from `tool/aisle_drawings.py`. Run `python3 tool/painted_drawings.py`, then `dart format lib/app/painted_drawings.dart`. A new aisle icon also needs a name and search words in `lib/features/shopping/aisle_icons.dart`.
+The everyday painted icons come from `tool/painted_drawings.py`, and the extra ones for shopping aisles from `tool/aisle_drawings.py`. Run `python3 tool/painted_drawings.py`, then `dart format lib/app/painted_drawings.dart`. A new aisle icon also needs a name and search words in `lib/features/shopping/aisle_icons.dart`. After changing a list's icon, also run `flutter test tool/home_screen_icons_test.dart` and raise `DRAWN` in `ListActions.kt`, so its home screen icon changes too.
 
 To try the app with the same sample records, use **Settings → Debug tools → Add dummy data** in a debug run or a dev build. Keep live household records, account tokens and signing keys out of screenshots and commits.

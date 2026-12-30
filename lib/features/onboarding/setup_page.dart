@@ -682,8 +682,8 @@ class _SetupPageState extends State<SetupPage> {
                     const SizedBox(height: 8),
                     Text(
                       'Shopping is on already, and so is the Wish list in a '
-                      'household. Switch the others on any time with the gear '
-                      'on More.',
+                      'household. Switch the others on any time from More, '
+                      'under ⋯.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: muted, fontSize: 13),
                     ),

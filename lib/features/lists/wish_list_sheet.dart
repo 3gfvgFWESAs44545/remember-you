@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/painted_tile.dart';
 import '../../app/design.dart';
+import '../../app/sheet.dart';
 import '../../data/app_database.dart';
 import '../../log_error.dart';
 import 'wish_editor.dart';
@@ -54,11 +55,8 @@ Future<void> showWishListSheet(
   required HouseholdRecord person,
   required String occasion,
   required Map<String, String> plan,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  backgroundColor: paper,
+}) => showSheet<void>(
+  context,
   builder: (_) => _WishListSheet(
     database: database,
     person: person,

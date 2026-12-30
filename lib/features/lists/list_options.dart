@@ -1,12 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/list_menu.dart';
-import '../../app/painted_tile.dart';
 import '../../data/app_database.dart';
 import '../../data/extra_tools.dart';
 import '../../data/list_sort.dart';
 import '../../log_error.dart';
-import '../settings/more_page.dart' show appListArt;
 import 'list_copy.dart';
 import 'list_order_page.dart';
 import 'list_platform.dart';
@@ -120,10 +118,7 @@ Future<void> showListOptions(
 
   Future<void> pin() async {
     try {
-      final asked = await ListPlatform.addToHomeScreen(
-        list,
-        icon: await paintedHomeScreenIcon(appListArt(list)),
-      );
+      final asked = await ListPlatform.addToHomeScreen(list);
       if (!asked) say('Your home screen doesn’t take icons from apps.');
     } catch (error, stack) {
       logError(error, stack);

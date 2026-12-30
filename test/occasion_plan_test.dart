@@ -84,7 +84,7 @@ void main() {
       expect(find.text('Add birthday starter checklist'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.byTooltip('Filter'), -200);
+      await tester.scrollUntilVisible(find.byTooltip('Occasion options'), -200);
 
       for (final (filter, title) in [
         ('Holidays', 'Spooky night'),
@@ -92,7 +92,9 @@ void main() {
         ('Other', 'Family dinner'),
         ('All', 'Spooky night'),
       ]) {
-        await tester.tap(find.byTooltip('Filter'));
+        await tester.tap(find.byTooltip('Occasion options'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Show'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(filter));
         await tester.pumpAndSettle();

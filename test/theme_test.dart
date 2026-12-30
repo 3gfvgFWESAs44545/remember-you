@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_color_utilities/material_color_utilities.dart';
+import 'package:remember_you/app/sheet.dart';
 import 'package:remember_you/app/app_look.dart';
 import 'package:remember_you/app/design.dart';
 import 'package:remember_you/app/palette.dart';
@@ -97,5 +98,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(appTheme.value.wallpaper, isFalse);
     expect(appLook.value.accent, AccentColour.washi);
+  });
+
+  test('a pull-up menu is lighter than the page behind on dark shades', () {
+    addTearDown(() => palette = buildPalette(dark: false));
+    for (final black in [false, true]) {
+      palette = buildPalette(dark: true, black: black);
+      final page = palette.paper.computeLuminance();
+      final sheet = sheetColour.computeLuminance();
+      expect(sheet, greaterThan(page));
+      expect(sheetCard.computeLuminance(), greaterThan(sheet));
+    }
   });
 }

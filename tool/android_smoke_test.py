@@ -111,40 +111,11 @@ def open_from_home_screen_icon():
     print("A home screen icon opens its list, with the app closed and open.")
 
 
-def shot(name):
-    folder = Path(os.environ["RUNNER_TEMP"]) / "shots"
-    folder.mkdir(exist_ok=True)
-    data = subprocess.check_output(["adb", "exec-out", "screencap", "-p"], timeout=30)
-    (folder / f"{name}.png").write_bytes(data)
-    text = base64.b64encode(data).decode()
-    for start in range(0, len(text), 4000):
-        print(f"SHOT {name} {text[start:start + 4000]}", flush=True)
-
-
 def print_shopping():
-    tap("Shopping options")
-    time.sleep(2)
-    shot("menu")
-    tap("Send a copy")
-    time.sleep(2)
-    tap("Send")
-    time.sleep(4)
-    shot("share")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    time.sleep(2)
-    shot("after-share")
-    tap("Shopping options")
-    tap("Add to home screen")
-    time.sleep(4)
-    shot("pin")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    time.sleep(2)
     tap("Shopping options")
     tap("Print or save as PDF")
     tap("Choose a printer or PDF")
     # Android's own print screen, with the page already laid out.
-    time.sleep(6)
-    shot("print")
     visible_node("Page 1 of 1")
     print("The Shopping List reached Android's print screen.")
     for label in ("Choose a printer or PDF", "Shopping options"):

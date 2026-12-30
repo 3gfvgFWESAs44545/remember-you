@@ -56,14 +56,20 @@ extension _GiftPlanning on _PlanningPageState {
         ),
       );
 
-  Widget _giftFilterButton() => ListFilterButton(
-    value: _giftFilter,
-    options: const {
-      _GiftFilter.all: 'All gifts',
-      _GiftFilter.toGet: 'Still to get',
-      _GiftFilter.bought: 'Bought',
-    },
-    onChanged: (filter) => _update(() => _giftFilter = filter),
+  /// Which gifts show is all there is to choose, so it opens straight there.
+  Widget _giftMenuButton() => ListMenuButton(
+    label: 'Gift options',
+    narrowed: _giftFilter != _GiftFilter.all,
+    onPressed: () => pickWhatShows(
+      context,
+      selected: _giftFilter,
+      options: const {
+        _GiftFilter.all: 'All gifts',
+        _GiftFilter.toGet: 'Still to get',
+        _GiftFilter.bought: 'Bought',
+      },
+      onPicked: (filter) => _update(() => _giftFilter = filter),
+    ),
   );
 
   Widget _birthdayPlan(int id) => OccasionPlanPage.birthday(
@@ -142,11 +148,8 @@ extension _GiftPlanning on _PlanningPageState {
     String? name,
   }) async {
     if (ideas.isEmpty) return (idea: null, newIdea: true);
-    final picked = await showModalBottomSheet<Object>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: paper,
+    final picked = await showSheet<Object>(
+      context,
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -542,43 +545,6 @@ extension _GiftPlanning on _PlanningPageState {
       if (_showAges && birthday.year > 1900 && age > 0) 'turns $age',
       if ((values['relationship'] ?? '').isNotEmpty) values['relationship']!,
     ].join(' · ');
-  }
-
-  Future<void> _openAllGiftIdeas() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => PlanningPage(
-          database: widget.database,
-          kind: RecordKind.gifts,
-          title: 'All gift ideas',
-          icon: Icons.card_giftcard_rounded,
-          tint: AreaColour.birthdays.background,
-          onRecordsChanged: widget.onRecordsChanged,
-        ),
-      ),
-    );
-    if (mounted) {
-      _update(() {
-        _records = _loadList();
-      });
-    }
-  }
-
-  Future<void> _openBirthdaySettings() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => BirthdaySettingsPage(
-          database: widget.database,
-          reminderPreferences: widget.reminderPreferences ?? widget.database,
-          onChanged: widget.onRecordsChanged,
-        ),
-      ),
-    );
-    if (mounted) {
-      _update(() {
-        _records = _loadList();
-      });
-    }
   }
 
   String? _giftRecipientName(

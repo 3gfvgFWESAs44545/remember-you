@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/list_menu.dart';
+import '../../app/sheet.dart';
 import '../../log_error.dart';
 import 'list_copy.dart';
 import 'list_platform.dart';
@@ -10,11 +11,8 @@ import 'list_platform.dart';
 /// Shows the message a list makes, then sends or copies it.
 Future<void> showSendList(BuildContext context, ListCopy list) async {
   final messenger = ScaffoldMessenger.of(context);
-  final message = await showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: paper,
+  final message = await showSheet<String>(
+    context,
     builder: (_) => _SendListSheet(list: list),
   );
   if (message == null) return;

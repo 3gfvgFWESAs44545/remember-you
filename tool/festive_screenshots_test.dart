@@ -476,6 +476,7 @@ void main() {
           database: database,
           openList: (_) {},
           openListSettings: (_) {},
+          editDock: () async {},
           offTheBar: [
             for (final (label, art) in const [
               ('Occasions', 'section-occasions'),

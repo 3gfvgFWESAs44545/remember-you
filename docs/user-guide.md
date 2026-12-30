@@ -12,7 +12,7 @@
 | **People** | Everyone you buy for and celebrate, with their birthdays, gift ideas and tasks. |
 | **More** | Shopping, Tasks, Life Admin, Wish List and Recommendations. Anything you take off the bottom bar is listed under **Everything else**. |
 
-Every list has one **⋯** button in the top right for everything to do with the whole list, [down to its settings](#list-options). Occasions, People and Gift ideas have a gear for settings or **Filter** to narrow them down. **Settings** on Home gathers them in one place, along with your household, notifications, the bottom bar, the app’s look, backup, updates and help.
+Every screen has one **⋯** button in the top right for everything to do with the whole screen, [down to its settings](#list-options). It fills in while the screen is only showing some of what’s there. The gear on Home opens **Settings**, which gathers them all in one place, along with your household, notifications, the bottom bar, the app’s look, backup, updates and help.
 
 <img src="screenshots/settings.png" width="238" alt="Settings with each part of the notebook, household, app and help sections">
 
@@ -26,7 +26,7 @@ Open the **People** tab, or choose **+ → Something else → Person**. On Peopl
 2. **When do you buy them presents?** Tick their birthday, Christmas, Valentine’s Day, Mother’s Day or Father’s Day.
 3. **Keep in touch?** Turn it on to get a nudge when it’s been a while. Choose how often (every week, 2 weeks, month or 3 months) and what counts: seeing them, calls, messages or video. You can also say when you last caught up.
 
-Every year, 4 weeks before each ticked occasion, a task appears: “Arrange and buy a Christmas gift for Emma”, due 5 days before. In **Tasks** these show as one row per occasion, such as **Christmas gifts · 4 still to buy**, which opens the occasion’s plan. Delete one and it won’t come back that year. Change the timing, who it’s assigned to, and which occasions are ticked for new people in the **People** gear. The gear also has **Birthday reminders and ages**.
+Every year, 4 weeks before each ticked occasion, a task appears: “Arrange and buy a Christmas gift for Emma”, due 5 days before. In **Tasks** these show as one row per occasion, such as **Christmas gifts · 4 still to buy**, which opens the occasion’s plan. Delete one and it won’t come back that year. Change the timing, who it’s assigned to, and which occasions are ticked for new people in **People → ⋯ → People settings**, along with **Birthday reminders and ages**.
 
 People are listed by whose birthday is next, grouped by Family, Friends and so on, with **All**, **Family**, **Friends**, **Keep in touch** and **Gifts due** filters. Tap someone to see how old they’re turning, the occasions you buy for, and their **Gifts** and **Tasks**. Tap their birthday card to open the full **Birthday plan**. The **+** on their page asks gift or task, already set up for them. Use the pencil to edit them, or the menu to delete them.
 
@@ -34,9 +34,9 @@ People are listed by whose birthday is next, grouped by Family, Friends and so o
 
 Anyone you keep in touch with appears in **Keep in touch** at the top of People, most overdue first. Each has a bar that fills as time passes and turns amber in the last week, then coral once they’re overdue.
 
-On someone’s page, the **Keep in touch** card says when you last caught up. Tap **Saw them**, **Called**, **Messaged** or **Video call** to log a catch-up, pick when, and add a note if you like. Only the ways you ticked reset the reminder. Recent catch-ups are listed underneath. The sliders button changes how often, or turns it off. Home shows the people due a catch-up as faces, with a nudge for the most overdue.
+On someone’s page, the **Keep in touch** card says when you last caught up. Tap **Saw them**, **Called**, **Messaged** or **Video call** to log a catch-up, pick when, and add a note if you like. Only the ways you ticked reset the reminder. Recent catch-ups are listed underneath. Tap **⋯** on the card to change how often, or turn it off. Home shows the people due a catch-up as faces, with a nudge for the most overdue.
 
-Reminders come one per person on the day they’re due, with a friendly nudge that uses their name and says when you last caught up. Tap **Already done** to log a catch-up today, or **Tomorrow** or **Next week** to be reminded then, all without opening the app. If you leave it, you’re nudged again a week later, until you log a catch-up. In the **People** gear you can switch to a **Weekly round-up** on a day you choose, change the time, or turn reminders off. You can also keep in touch with new people by default, and set the usual gap. Catch-ups stay on your phone, even in a shared household.
+Reminders come one per person on the day they’re due, with a friendly nudge that uses their name and says when you last caught up. Tap **Already done** to log a catch-up today, or **Tomorrow** or **Next week** to be reminded then, all without opening the app. If you leave it, you’re nudged again a week later, until you log a catch-up. In **People → ⋯ → People settings** you can switch to a **Weekly round-up** on a day you choose, change the time, or turn reminders off. You can also keep in touch with new people by default, and set the usual gap. Catch-ups stay on your phone, even in a shared household.
 
 ### Milestones
 
@@ -48,7 +48,7 @@ A milestone comes round every year by itself and shows on Home and in **Occasion
 
 Add someone with **+ → Something else → Person** and set their birthday to see it coming up on Home. Tap a birthday on Home, or the birthday card on someone’s page, to open its plan.
 
-Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. People’s birthdays live in **People**. Tap **Filter** beside the gear to choose **Holidays**, **Anniversaries**, **Milestones** or **Other**.
+Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. People’s birthdays live in **People**. Tap **⋯ → Show** to choose **Holidays**, **Anniversaries**, **Milestones** or **Other**.
 
 Tap a birthday or occasion to open its page. **Tasks** and **Gifts** each fold away when you tap their heading. Gifts are grouped by who they’re for: tap one to mark it bought, or use the pencil and bin beside any gift or task to edit or delete it. On an occasion such as Christmas, everyone who has it ticked on their person page is listed, even before you’ve picked them a gift, with **Still to buy for** at the top naming who’s left. Tap **Add gift** beside someone to add one for them. Marking their gift bought, or ticking them off, also ticks off their “Arrange and buy a gift” task. Add **Notes** at the bottom for anything else to remember.
 
@@ -70,7 +70,7 @@ Tick off planning tasks and mark gifts as bought as you go. Both count toward th
 
 <img src="screenshots/add.png" width="238" alt="The + sheet asking what you’re adding, with A gift and A task at the bottom">
 
-Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Gift ideas** from the bottom bar or **More** later to search ideas or update their status, and use **Filter** to see only gifts **Still to get** or **Bought**. Tap any gift to edit it, or to **Delete** it.
+Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Gift ideas** from the bottom bar or **More** later to search ideas or update their status, and tap **⋯** to see only gifts **Still to get** or **Bought**. Tap any gift to edit it, or to **Delete** it.
 
 Keep **Private surprise** on when a gift should stay on your device. Turn it off if you want the household to help with the purchase. A gift for someone in your household is always private. Earlier GitHub history can retain details of gifts you previously shared. [How household privacy works](household-guide.md#what-syncs).
 
@@ -134,7 +134,7 @@ Tap **⋯ → Life Admin settings** to choose when to warn you, whether to show 
 
 ## More
 
-Open **More** to see every list as a card. Tap the gear to switch lists on or off, or tap the gear on a list’s row for that list’s own settings. Turning a list off hides it and keeps its entries.
+Open **More** to see every list as a card. Tap **⋯ → Choose lists** to switch lists on or off, or tap **⋯** on a list’s row there for that list’s own settings. **⋯ → Bottom bar** rearranges your tabs. Turning a list off hides it and keeps its entries.
 
 ### Tasks
 
@@ -158,7 +158,7 @@ Save a movie, show, game, book, podcast or other recommendation and who sent it.
 
 ## Notifications on Android
 
-Open **Settings → Notifications** and turn on **Phone reminders**. Allow notifications when Android asks. Choose a category or Life Admin type to adjust its lead times. Reminders come at 9 am. Catch-up nudges come at 10 am, unless you change the time in the **People** gear.
+Open **Settings → Notifications** and turn on **Phone reminders**. Allow notifications when Android asks. Choose a category or Life Admin type to adjust its lead times. Reminders come at 9 am. Catch-up nudges come at 10 am, unless you change the time in **People settings**.
 
 Each reminder says what’s coming up and how close it is, such as “🎁 Sam’s birthday is in 2 weeks”, along with how many gifts are bought and what’s left on the plan. An occasion’s reminder also says who you still need to buy for. Tap a reminder to go straight to that birthday, occasion, Life Admin item, task or catch-up, rather than to Home. A task or catch-up opened this way is outlined so you can spot it in the list.
 

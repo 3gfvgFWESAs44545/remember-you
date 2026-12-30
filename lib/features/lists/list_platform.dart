@@ -22,14 +22,10 @@ abstract final class ListPlatform {
 
   /// Offers [list] to the home screen, which asks the person where it goes.
   /// False when their home screen doesn't take icons from apps.
-  static Future<bool> addToHomeScreen(
-    AppList list, {
-    required Uint8List icon,
-  }) async =>
+  static Future<bool> addToHomeScreen(AppList list) async =>
       await channel.invokeMethod<bool>('pin', {
         'list': list.name,
         'label': list.label,
-        'icon': icon,
       }) ??
       false;
 

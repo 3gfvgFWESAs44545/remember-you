@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -492,6 +494,24 @@ void main() {
       'Portal 2',
     ];
     expect(_fromTheTop(tester, rows), rows);
+  });
+
+  test('every list has its picture for the home screen', () {
+    const android = 'android/app/src/main';
+    final actions = File(
+      '$android/kotlin/app/rememberyou/remember_you/ListActions.kt',
+    ).readAsStringSync();
+    for (final list in AppList.values) {
+      final picture = RegExp(
+        '"${list.name}" to R\\.drawable\\.(\\w+)',
+      ).firstMatch(actions)?[1];
+      expect(picture, isNotNull, reason: list.name);
+      expect(
+        File('$android/res/drawable-nodpi/$picture.png').existsSync(),
+        isTrue,
+        reason: list.name,
+      );
+    }
   });
 
   testWidgets('a home screen icon opens its list', (tester) async {
