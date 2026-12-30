@@ -90,9 +90,9 @@ void main() {
     expect(task.fields['repeat'], startsWith('weekly:'));
     expect(find.textContaining('↻ Every'), findsOneWidget);
 
-    await tester.tap(
-      find.byTooltip('Task list settings: repeats, done tasks, defaults'),
-    );
+    await tester.tap(find.byTooltip('Task options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Task settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Allow repeating tasks'));
     await tester.pumpAndSettle();

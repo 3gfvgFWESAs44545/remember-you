@@ -74,7 +74,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('1 due in the next 60 days'), findsOneWidget);
-    await tester.tap(find.byTooltip('Filter'));
+    await tester.tap(find.byTooltip('Life Admin options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Due soon (1)'));
     await tester.pumpAndSettle();
@@ -89,7 +91,9 @@ void main() {
     expect(find.text('Annual payment'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Filter'));
+    await tester.tap(find.byTooltip('Life Admin options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Overdue (1)'));
     await tester.pumpAndSettle();

@@ -1,5 +1,7 @@
 import 'occasion_calendar.dart';
 import 'app_database.dart';
+import 'extra_tools.dart';
+import 'list_sort.dart';
 import 'reminder_snooze.dart';
 
 /// How a task comes back once it is ticked off.
@@ -136,21 +138,17 @@ class Yearly extends TaskRepeat {
 
 enum TaskDoneStyle { keep, hideAfterDay, section }
 
-enum TaskSort { due, newest }
-
 /// The Task list's own settings, kept on this device.
 typedef TaskPreferences = ({
   bool allowRepeats,
   bool repeatFromDone,
   TaskDoneStyle done,
-  TaskSort sort,
   bool assignToMe,
 });
 
 const tasksAllowRepeatsKey = 'tasksAllowRepeats';
 const tasksRepeatFromKey = 'tasksRepeatFrom';
 const tasksDoneKey = 'tasksDone';
-const tasksSortKey = 'tasksSort';
 const tasksAssignKey = 'tasksDefaultAssignee';
 
 Future<TaskPreferences> loadTaskPreferences(AppDatabase database) async {
@@ -161,9 +159,6 @@ Future<TaskPreferences> loadTaskPreferences(AppDatabase database) async {
     done:
         TaskDoneStyle.values.where((style) => style.name == done).firstOrNull ??
         TaskDoneStyle.section,
-    sort: await database.readSetting(tasksSortKey) == 'newest'
-        ? TaskSort.newest
-        : TaskSort.due,
     assignToMe: await database.readSetting(tasksAssignKey) == 'me',
   );
 }
@@ -195,12 +190,13 @@ Future<void> completeTask(
     base = next;
     next = repeat.next(base);
   }
-  await database.saveRecord(RecordKind.tasks, {
+  final comesBackAs = await database.addRecord(RecordKind.tasks, {
     ...fields,
     'date': dateValue(next),
     'complete': 'no',
     'completedAt': '',
   });
+  await database.takeListPlace(AppList.tasks, '${task.id}', '$comesBackAs');
 });
 
 DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);

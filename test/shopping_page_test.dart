@@ -32,7 +32,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Aisle order'), findsNothing);
-    await tester.tap(find.byTooltip('Shopping settings: aisles, view, sounds'));
+    await tester.tap(find.byTooltip('Shopping options'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Shopping settings'));
+    await tester.tap(find.text('Shopping settings'));
     await tester.pumpAndSettle();
     expect(find.text('Shopping settings'), findsOneWidget);
 

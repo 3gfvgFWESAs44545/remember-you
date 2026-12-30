@@ -99,6 +99,14 @@ ICONS = {  # key: (tile, drawing). The keys match lib/app/ry_icons.dart where it
     'called': ('green', lambda d: path('M15 8l5.500 1.500 2.500 9-4.500 3.500c2 5 5.500 8.500 10.500 10.500l3.500-4.500 9 2.500L43 36c0 4.500-3.500 8-8 7.500C20 42 10 32 8.500 17 8 12 11 8 15 8z','#35a08e','#35a08e',2) + path('M29 9c7 .5 13 6.500 13.500 13.500M29 16c3.500.5 6 3 6.500 6.500','none','#ffcf5a',3)),
     'messaged': ('green', lambda d: path('M12 10h28a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6H25l-9 8v-8h-4a6 6 0 0 1-6-6V16a6 6 0 0 1 6-6z','#6fd3c0') + path('M14 19h24M14 26.500h15','none','#1d6b5e',3)),
     'video': ('green', lambda d: rect(6,14,28,25,6,'#35a08e') + path('M36 23l8-5.500a1.500 1.500 0 0 1 2.300 1.200v15.600A1.500 1.500 0 0 1 44 35.500L36 30z','#6fd3c0') + circle(20,26.500,7.500,'#fff') + heart(20,27,8,'#ff6b5e') + circle(11.500,19,1.700,'#ff6b5e')),
+    # The rows of a list's menu.
+    'menu-show': ('green', lambda d: path('M9 9h34a2.500 2.500 0 0 1 1.900 4.100L31.500 28.500V41a2 2 0 0 1-1 1.700l-6 3.500a1.300 1.300 0 0 1-2-1.100V28.500L7.100 13.100A2.500 2.500 0 0 1 9 9z','#35a08e') + path('M9 9h34a2.500 2.500 0 0 1 1.900 4.100L42.300 16H9.700L7.100 13.100A2.500 2.500 0 0 1 9 9z','#6fd3c0')),
+    'menu-sort': ('blue', lambda d: rect(8,12,25,7,3.5,'#ff8d78') + rect(8,23,19,7,3.5,'#ffcf5a') + rect(8,34,13,7,3.5,'#6fd3c0') + path('M39 12v27M32.500 33l6.500 7 6.500-7','none','#9db0ff' if d else '#5f78e6',4)),
+    'menu-usuals': ('amber', lambda d: path('M10 22h32l-3.500 20a3 3 0 0 1-3 2.500h-19a3 3 0 0 1-3-2.500z','#e8a92e') + rect(7,18,38,7,3.5,'#ffcf5a') + path('M16 18l6-10M36 18l-6-10','none','#c98a1f',3) + heart(26,35,13,'#ff6b5e')),
+    'menu-send': ('sky', lambda d: path('M6 25L45 8 34 44 24 32z','#58abe3') + path('M6 25L45 8 20 29z','#a9d8f7' if d else '#8ecbf2') + path('M20 29l25-21-21 24-3 10z','#2f78ad')),
+    'menu-print': ('purple', lambda d: rect(15,7,22,16,2,'#fff') + rect(6,18,40,20,5,'#8a7be0') + rect(6,18,40,9,4.5,'#a99cf5') + rect(14,29,24,16,2,'#fff') + path('M18.500 34.500h15M18.500 39.500h9','none','#b9c3dd',2.4) + circle(39.5,22.8,1.8,'#ffcf5a')),
+    'menu-home-screen': ('coral', lambda d: rect(13,5,26,42,5.5,'#ff8d78') + rect(16,10,20,30,2.5,'#fff3ee') + rect(18.5,13,6.500,6.500,2,'#9db0ff') + rect(27,13,6.500,6.500,2,'#ffcf5a') + rect(18.5,22,15,15,4,'#35a08e') + heart(26,30,9.5,'#fff') + circle(26,43.6,1.4,'#fff3ee')),
+    'menu-settings': ('grey', lambda d: ''.join(f'<g transform="rotate({a} 26 26)">' + rect(21.500,5,9,12,2.500,'#8c97b0') + '</g>' for a in range(0,360,45)) + circle(26,26,15,'#c3cbdc' if d else '#a9b6cc') + circle(26,26,6.500,'#ff6b5e')),
 }
 # The same drawing under a second key.
 ICONS['admin-other'] = ICONS['section-life-admin']

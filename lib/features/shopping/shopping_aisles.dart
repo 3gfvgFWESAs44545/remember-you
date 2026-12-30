@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/painted_tile.dart';
 import '../../data/app_database.dart';
+import '../../data/extra_tools.dart';
+import '../../data/list_sort.dart';
 import 'aisle_icons.dart';
 
 /// The colours someone can give an aisle. Each is mixed softly into the aisle's
@@ -122,27 +124,16 @@ enum ShoppingTicked { hide, keep }
 /// The Shopping list's own settings, kept on this device.
 typedef ShoppingPreferences = ({
   List<ShoppingAisle> aisles,
-  bool byAisle,
+  ListSort sort,
   ShoppingTicked ticked,
   bool sounds,
   Set<int> tickedThisTrip,
 });
 
 const shoppingAislesKey = 'shoppingAisles';
-const shoppingViewKey = 'shoppingView';
 const shoppingTickedKey = 'shoppingTicked';
 const shoppingSoundsKey = 'shoppingSounds';
 const shoppingTripKey = 'shoppingTrip';
-
-List<String> _stringList(String? stored) {
-  if (stored == null) return const [];
-  try {
-    final decoded = jsonDecode(stored);
-    return decoded is List ? decoded.whereType<String>().toList() : const [];
-  } on FormatException {
-    return const [];
-  }
-}
 
 /// Saved aisles, falling back to the presets in the old "Aisle order", plus
 /// any aisle an item uses that is not saved yet, so nothing goes missing.
@@ -196,7 +187,9 @@ Future<List<ShoppingAisle>> loadShoppingAisles(
     final names = {
       for (final item in used) item.aisle.toLowerCase(): item.aisle,
     };
-    for (final key in _stringList(await database.readSetting('aisleOrder'))) {
+    for (final key in readStringList(
+      await database.readSetting('aisleOrder'),
+    )) {
       if (names[key] case final name?) add(name);
     }
     for (final preset in AislePreset.values) {
@@ -237,13 +230,15 @@ Future<ShoppingPreferences> loadShoppingPreferences(
   List<ShoppingItem>? items,
 }) async => (
   aisles: await loadShoppingAisles(database, items: items),
-  byAisle: await database.readSetting(shoppingViewKey) != 'all',
+  sort: await database.readListSort(AppList.shopping),
   ticked: await database.readSetting(shoppingTickedKey) == 'keep'
       ? ShoppingTicked.keep
       : ShoppingTicked.hide,
   sounds: await database.readSetting(shoppingSoundsKey) != 'no',
   tickedThisTrip: {
-    for (final id in _stringList(await database.readSetting(shoppingTripKey)))
+    for (final id in readStringList(
+      await database.readSetting(shoppingTripKey),
+    ))
       ?int.tryParse(id),
   },
 );

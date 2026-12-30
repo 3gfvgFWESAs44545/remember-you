@@ -228,15 +228,83 @@ extension _LifeAdminPlanning on _PlanningPageState {
     }
   }
 
-  Widget _renewalFilters(int upcoming, int overdue) => ListFilterButton(
-    value: _renewalFilter,
-    options: {
+  /// Everything to do with the whole list, from its ⋯ button. [visible] is
+  /// what's showing, to send or print.
+  Future<void> _openLifeAdminOptions(
+    Iterable<HouseholdRecord> visible, {
+    required bool any,
+    required int upcoming,
+    required int overdue,
+  }) async {
+    final filters = {
       _RenewalFilter.all: 'All',
       _RenewalFilter.upcoming: 'Due soon ($upcoming)',
       _RenewalFilter.overdue: 'Overdue ($overdue)',
-    },
-    onChanged: (filter) => _update(() => _renewalFilter = filter),
-  );
+    };
+    await showListOptions(
+      context,
+      database: widget.database,
+      list: AppList.lifeAdmin,
+      sort: _renewalSort,
+      copy: ListCopy(
+        title: 'Life Admin',
+        detailsLabel: _showCosts
+            ? 'Dates, providers and costs'
+            : 'Dates and providers',
+        sections: [
+          (
+            heading: '',
+            items: [
+              for (final record in visible)
+                CopyItem(
+                  record.fields['title']!,
+                  date: switch (DateTime.tryParse(
+                    record.fields['date'] ?? '',
+                  )) {
+                    final date? => datedFrom(date, DateTime.now()),
+                    null => '',
+                  },
+                  // A reference stays out, since it can open an account.
+                  about: [
+                    record.fields['provider'] ?? '',
+                    if (_showCosts) record.fields['cost'] ?? '',
+                  ].where((part) => part.isNotEmpty).join(', '),
+                  done: record.fields['complete'] == 'yes',
+                ),
+            ],
+          ),
+        ],
+      ),
+      show: !any
+          ? null
+          : (
+              detail: filters[_renewalFilter]!,
+              pick: () async {
+                final picked = await pickFromList<_RenewalFilter>(
+                  context,
+                  title: 'Show',
+                  selected: _renewalFilter,
+                  choices: [
+                    for (final MapEntry(key: filter, value: label)
+                        in filters.entries)
+                      (value: filter, label: label, detail: ''),
+                  ],
+                );
+                if (picked == null || !mounted) return;
+                _update(() => _renewalFilter = picked.value);
+              },
+            ),
+      settings: (
+        detail: 'Types, reminders, costs',
+        open: _openLifeAdminSettings,
+      ),
+    );
+    if (mounted) {
+      _update(() {
+        _records = _loadList();
+      });
+    }
+  }
 
   Widget _lifeAdminSummary(
     List<HouseholdRecord> all,

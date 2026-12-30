@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
@@ -75,4 +78,31 @@ class PaintedPadlock extends StatelessWidget {
       painter: _still(padlockDrawing),
     ),
   );
+}
+
+/// A painted icon as a picture for the phone's home screen. The colour runs
+/// to the edges, because the launcher cuts out its own shape.
+Future<Uint8List> paintedHomeScreenIcon(String name) async {
+  const size = 432.0;
+  // What a launcher always shows of an icon this size.
+  const shown = size * 72 / 108;
+  final icon = paintedIcons[name]!;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..drawColor(icon.tile, BlendMode.src)
+    ..translate((size - shown) / 2, (size - shown) / 2);
+  FestivePainter(
+    icon.drawing.on(dark: false),
+    play: const AlwaysStoppedAnimation(0),
+    unitsWide: icon.drawing.size.width,
+  ).paint(canvas, const Size.square(shown));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(size.round(), size.round());
+  try {
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
+  } finally {
+    image.dispose();
+    picture.dispose();
+  }
 }

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
 
-/// A round Filter button for a page's header, beside its gear.
+/// A round Filter button for a page's header, such as Occasions'.
 class ListFilterButton<T> extends StatelessWidget {
   const ListFilterButton({
     super.key,

@@ -93,7 +93,34 @@ def set_up(*, keep_christmas):
 def open_shopping():
     tap("More")
     tap("Shopping")
-    visible_node("Shopping settings: aisles, view, sounds")
+    visible_node("Shopping options")
+
+
+def open_from_home_screen_icon():
+    """Starts the app the way Shopping's own home screen icon does."""
+    extra = ("--es", "app.rememberyou.LIST", "shopping")
+    for closed in (True, False):
+        if closed:
+            adb("shell", "am", "force-stop", PACKAGE)
+        else:
+            tap("Home")
+            visible_node("Next up")
+        adb("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity", *extra, timeout=90)
+        visible_node("BackupSmokeBread")
+        visible_node("Shopping options")
+    print("A home screen icon opens its list, with the app closed and open.")
+
+
+def print_shopping():
+    tap("Shopping options")
+    tap("Print or save as PDF")
+    tap("Choose a printer or PDF")
+    # Android's own print screen, with the page already laid out.
+    visible_node("Save as PDF")
+    print("The Shopping List reached Android's print screen.")
+    for label in ("Choose a printer or PDF", "Shopping options"):
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        visible_node(label)
 
 
 def verify_scheduled_backup():
@@ -206,6 +233,8 @@ def main():
     open_shopping()
     visible_node("BackupSmokeBread")
     print("Personal setup, Christmas checklist and shopping persistence passed.")
+    open_from_home_screen_icon()
+    print_shopping()
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     filename = verify_scheduled_backup()
     adb("pull", f"{BACKUP_FOLDER}/{filename}", str(args.exchange))

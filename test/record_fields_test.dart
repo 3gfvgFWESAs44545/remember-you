@@ -179,6 +179,8 @@ void main() {
       ('shoppingAisles', '[{"name":"Bakery","hidden":true}]'),
       ('tasksAllowRepeats', 'yes'),
       ('peopleSkippedGiftTasks', '${sam.id}:birthday:2027-03-04'),
+      ('tasksOrder', '["${sam.id}"]'),
+      ('shoppingOrder', '["bread","milk"]'),
       ('activeHousehold', 'owner/house'),
       ('taskAssignmentNotice.4', 'avery'),
       ('lastPersonalBackupSavedAt', '2026-12-01T00:00:00Z'),
@@ -187,6 +189,10 @@ void main() {
     }
     final backup = await source.exportPersonalBackup();
 
+    // Something saved and deleted earlier, so the numbers can't line up.
+    await target.customStatement(
+      "INSERT INTO household_records (kind, fields) VALUES ('old', '{}')",
+    );
     await target.writeSetting('themeShade', 'light');
     await target.writeSetting('lastPersonalBackupSavedAt', 'kept');
     await target.restorePersonalBackup(backup);
@@ -201,6 +207,10 @@ void main() {
       settings['peopleSkippedGiftTasks'],
       '${restoredSam.id}:birthday:2027-03-04',
     );
+    // The order holds record numbers, which move with the records.
+    expect(restoredSam.id, isNot(sam.id));
+    expect(settings['tasksOrder'], '["${restoredSam.id}"]');
+    expect(settings['shoppingOrder'], '["bread","milk"]');
     expect(settings['lastPersonalBackupSavedAt'], 'kept');
     expect(settings.containsKey('activeHousehold'), isFalse);
     expect(

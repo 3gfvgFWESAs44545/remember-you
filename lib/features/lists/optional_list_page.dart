@@ -3,16 +3,20 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/date_style.dart';
 import '../../app/design.dart';
-import '../../app/list_filter_button.dart';
+import '../../app/list_menu.dart';
 import '../../data/extra_tools.dart';
 import '../../data/app_database.dart';
+import '../../data/list_sort.dart';
 import '../../data/occasion_gift_people.dart';
 import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
 import '../occasions/occasion_art.dart';
 import '../occasions/planning_page.dart';
 import 'assignee.dart';
+import 'list_copy.dart';
+import 'list_options.dart';
 import 'wish_editor.dart';
 import 'wish_settings_page.dart';
 import 'task_editor_page.dart';
@@ -26,6 +30,10 @@ typedef _ListData = ({
   List<HouseholdRecord> occasions,
   HouseholdRoster roster,
   TaskPreferences? tasks,
+  ListSort sort,
+
+  /// The order things were dragged into, for My own order.
+  List<String> order,
 
   /// The others in the household by their lower-case login, and what you're
   /// getting them, to plan their wishes.
@@ -143,6 +151,8 @@ class _OptionalListPageState extends State<OptionalListPage> {
       tasks: widget.list == AppList.tasks
           ? await loadTaskPreferences(db)
           : null,
+      sort: await db.readListSort(widget.list),
+      order: await db.readListOrder(widget.list),
       members: {
         if (widget.list == AppList.wishes && db.isHousehold)
           ...await _loadMembers(),
@@ -285,23 +295,118 @@ class _OptionalListPageState extends State<OptionalListPage> {
   static String _owner(HouseholdRecord wish) =>
       (wish.fields['addedBy'] ?? '').trim().toLowerCase();
 
-  Future<void> _copy(Iterable<HouseholdRecord> wishes) async {
+  Future<void> _copyWish(HouseholdRecord wish) async {
     final message = [
-      for (final wish in wishes)
-        [
-          wish.fields['title']!,
-          if ((wish.fields['link'] ?? '').isNotEmpty) wish.fields['link']!,
-          if ((wish.fields['notes'] ?? '').isNotEmpty) wish.fields['notes']!,
-        ].join('\n'),
-    ].join('\n\n');
+      wish.fields['title']!,
+      if ((wish.fields['link'] ?? '').isNotEmpty) wish.fields['link']!,
+      if ((wish.fields['notes'] ?? '').isNotEmpty) wish.fields['notes']!,
+    ].join('\n');
     try {
       await Clipboard.setData(ClipboardData(text: message));
       if (mounted) _message('Copied. Paste it into a message to share.');
     } catch (error, stack) {
       logError(error, stack);
-      if (mounted) _message('Could not copy the list.');
+      if (mounted) _message('Could not copy the wish.');
     }
   }
+
+  /// How someone's name reads to whoever is sent the list, where "Me" would
+  /// be them.
+  String _nameToSend(String member, _ListData data) => !data.roster.isMe(member)
+      ? data.roster.nameOf(member)
+      : switch (data.roster.names[member.trim().toLowerCase()]) {
+          final name? when name.isNotEmpty => name,
+          _ => member,
+        };
+
+  /// Everything to do with the whole list, from its ⋯ button. [mine] is what
+  /// can be dragged about, and [finished] what's under Ticked off.
+  Future<void> _openOptions(
+    _ListData data, {
+    required List<_Entry> mine,
+    required List<_Entry> finished,
+  }) async {
+    final task = widget.list == AppList.tasks;
+    final records = [
+      for (final entry in [...mine, ...finished])
+        ...entry.group?.tasks ?? [entry.record!],
+    ];
+    CopyItem line(HouseholdRecord record) {
+      final fields = record.fields;
+      final assignee = fields['assignedTo'] ?? '';
+      return CopyItem(
+        fields['title']!,
+        date: task && DateTime.tryParse(fields['date'] ?? '') != null
+            ? datedFrom(DateTime.parse(fields['date']!), DateTime.now())
+            : '',
+        who: task && assignee.isNotEmpty ? _nameToSend(assignee, data) : '',
+        notes: fields['notes'] ?? '',
+        link: fields['link'] ?? '',
+        done: task && fields['complete'] == 'yes',
+        gift: _GiftGroup.keyOf(record) != null,
+      );
+    }
+
+    await showListOptions(
+      context,
+      database: widget.database,
+      list: widget.list,
+      sort: data.sort,
+      people: data.roster.canAssign,
+      copy: ListCopy(
+        title: task ? 'Task List' : 'Wish List',
+        detailsLabel: task ? 'Dates and notes' : 'Links and notes',
+        left: task ? 'to do' : '',
+        roomToAdd: task,
+        sections: [
+          (heading: '', items: [for (final record in records) line(record)]),
+        ],
+      ),
+      order: [
+        for (final entry in mine)
+          (
+            keys: _keysOf(entry),
+            title: switch (entry.group) {
+              final group? => group.label,
+              null => entry.record!.fields['title']!,
+            },
+            detail: switch (entry.record?.fields['date']) {
+              final date? when task && DateTime.tryParse(date) != null =>
+                'Due ${_date(date)}',
+              _ => '',
+            },
+          ),
+      ],
+      known: {for (final record in data.records) '${record.id}'},
+      show: task || !widget.database.isHousehold || data.records.isEmpty
+          ? null
+          : (
+              detail: _filtered ? 'My wishes only' : 'Everyone’s wishes',
+              pick: () async {
+                final picked = await pickFromList<bool>(
+                  context,
+                  title: 'Show',
+                  selected: _filtered,
+                  choices: const [
+                    (value: false, label: 'Everyone’s wishes', detail: ''),
+                    (value: true, label: 'My wishes only', detail: ''),
+                  ],
+                );
+                if (picked == null || !mounted) return;
+                setState(() => _filtered = picked.value);
+              },
+            ),
+      settings: (
+        detail: task ? 'Repeats, done tasks, defaults' : 'Sharing',
+        open: _openSettings,
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  static List<String> _keysOf(_Entry entry) => [
+    for (final record in entry.group?.tasks ?? [entry.record!]) '${record.id}',
+  ];
 
   String _date(String value) =>
       MaterialLocalizations.of(context).formatMediumDate(DateTime.parse(value));
@@ -407,7 +512,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
                     case 'delete':
                       _delete(record);
                     case 'copy':
-                      _copy([record]);
+                      _copyWish(record);
                   }
                 },
                 itemBuilder: (_) => [
@@ -438,9 +543,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
         .toList();
     final first = group.tasks.first.fields;
     final birthday = group.occasionKey == 'birthday';
-    final label = birthday
-        ? '${first['person'] ?? 'Someone'}’s birthday gift'
-        : '${first['occasion'] ?? 'Occasion'} gifts';
+    final label = group.label;
     final dueDates = [
       for (final task in open)
         if (DateTime.tryParse(task.fields['date'] ?? '') != null)
@@ -569,11 +672,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
   );
 
   Widget _list(_ListData data) {
-    final filterLabel = switch (widget.list) {
-      AppList.tasks => null,
-      AppList.wishes when widget.database.isHousehold => 'My wishes only',
-      _ => null,
-    };
     final today = DateUtils.dateOnly(DateTime.now());
     final taskPreferences = data.tasks;
     final yesterday = dateValue(today.subtract(const Duration(days: 1)));
@@ -597,14 +695,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
             fields['assignedTo']?.toLowerCase() == data.roster.me.toLowerCase(),
         };
       }
-      if (!_filtered || filterLabel == null) return true;
-      return switch (widget.list) {
-        AppList.tasks =>
-          record.fields['assignedTo']?.toLowerCase() ==
-              data.roster.me.toLowerCase(),
-        AppList.wishes => _mine(record, data),
-        _ => false,
-      };
+      return !_filtered || _mine(record, data);
     }).toList();
     final task = widget.list == AppList.tasks;
     final wish = widget.list == AppList.wishes;
@@ -614,27 +705,48 @@ class _OptionalListPageState extends State<OptionalListPage> {
               .where((item) => keepDone || item.fields['complete'] != 'yes')
               .toList()
         : records;
-    if (task) {
-      String due(HouseholdRecord item) =>
-          (item.fields['date'] ?? '').isEmpty ? '9999' : item.fields['date']!;
-      active.sort((a, b) {
-        if (taskPreferences?.sort == TaskSort.newest) {
-          return b.id.compareTo(a.id);
-        }
-        final date = due(a).compareTo(due(b));
-        return date == 0 ? b.id.compareTo(a.id) : date;
-      });
-    }
+    String due(HouseholdRecord item) =>
+        (item.fields['date'] ?? '').isEmpty ? '9999' : item.fields['date']!;
+    String who(HouseholdRecord item) => switch (item.fields['assignedTo']) {
+      null || '' => 'Nobody yet',
+      final member when data.roster.isMe(member) => 'You',
+      final member => data.roster.nameOf(member),
+    };
+    // You, then everyone else by name, then what nobody has taken on.
+    String whoOrder(HouseholdRecord item) => switch (who(item)) {
+      'You' => '0',
+      'Nobody yet' => '2',
+      final name => '1 ${name.toLowerCase()}',
+    };
+    // Gift tasks shared out between people go under the first of them.
+    String whoFor(_Entry entry) => who(
+      entry.record ??
+          active.firstWhere((record) => entry.group!.tasks.contains(record)),
+    );
+    final byWho = data.sort == ListSort.who && data.roster.canAssign;
+    active.sort((a, b) {
+      final first = switch (data.sort) {
+        ListSort.name => a.fields['title']!.toLowerCase().compareTo(
+          b.fields['title']!.toLowerCase(),
+        ),
+        ListSort.who when byWho => whoOrder(a).compareTo(whoOrder(b)),
+        _ => 0,
+      };
+      if (first != 0) return first;
+      final date = task && data.sort != ListSort.newest
+          ? due(a).compareTo(due(b))
+          : 0;
+      return date == 0 ? b.id.compareTo(a.id) : date;
+    });
     final finished = task && !keepDone
         ? records.where((item) => item.fields['complete'] == 'yes').toList()
         : <HouseholdRecord>[];
     final mine = wish
-        ? records.where((item) => _mine(item, data)).toList()
+        ? active.where((item) => _mine(item, data)).toList()
         : active;
     final shared = wish
-        ? records.where((item) => !_mine(item, data)).toList()
+        ? active.where((item) => !_mine(item, data)).toList()
         : <HouseholdRecord>[];
-    final showFilter = filterLabel != null && data.records.isNotEmpty;
     // Automatic gift tasks show as one row per occasion, where the first of
     // them would be. A group counts as ticked off once every task in it is.
     final groups = <String, _GiftGroup>{};
@@ -645,7 +757,7 @@ class _OptionalListPageState extends State<OptionalListPage> {
     }
     bool groupDone(_GiftGroup group) =>
         group.tasks.every((task) => task.fields['complete'] == 'yes');
-    List<({HouseholdRecord? record, _GiftGroup? group})> entries(
+    List<_Entry> entries(
       Iterable<HouseholdRecord> items, {
       required bool done,
     }) {
@@ -662,9 +774,12 @@ class _OptionalListPageState extends State<OptionalListPage> {
       ];
     }
 
-    final activeEntries = task
+    var activeEntries = task
         ? entries(mine, done: false)
-        : [for (final record in mine) (record: record, group: null)];
+        : <_Entry>[for (final record in mine) (record: record, group: null)];
+    if (data.sort == ListSort.own) {
+      activeEntries = inOwnOrder(activeEntries, data.order, _keysOf);
+    }
     final finishedEntries = entries(finished, done: true);
     return ListView(
       // Lay out every card so a reminder's item can be scrolled into view.
@@ -677,24 +792,17 @@ class _OptionalListPageState extends State<OptionalListPage> {
           title: widget.list.label,
           subtitle: widget.list.description,
           actions: [
-            if (showFilter)
-              ListFilterButton(
-                value: _filtered,
-                options: {false: 'All', true: filterLabel},
-                onChanged: (selected) => setState(() => _filtered = selected),
-              ),
-            if (switch (widget.list) {
-                  AppList.tasks =>
-                    'Task list settings: repeats, done tasks, defaults',
-                  AppList.wishes => 'Wish List settings: sharing',
-                  _ => null,
-                }
-                case final tooltip?)
-              CircleIconButton(
-                icon: Icons.settings_outlined,
-                tooltip: tooltip,
-                onPressed: _saving ? null : _openSettings,
-              ),
+            ListMenuButton(
+              label: listOptionsLabel(widget.list),
+              narrowed: _filtered,
+              onPressed: _saving
+                  ? null
+                  : () => _openOptions(
+                      data,
+                      mine: activeEntries,
+                      finished: finishedEntries,
+                    ),
+            ),
           ],
         ),
         if (task && data.records.isNotEmpty) ...[
@@ -719,17 +827,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
             ],
           ),
         ],
-        if (wish && mine.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              onPressed: () => _copy(mine),
-              icon: const Icon(Icons.copy_rounded),
-              label: const Text('Copy my list'),
-            ),
-          ),
-        ],
         const SizedBox(height: 12),
         if (task && data.records.isEmpty)
           const Padding(
@@ -741,10 +838,15 @@ class _OptionalListPageState extends State<OptionalListPage> {
             records.isEmpty)
           const Text('No items match this filter.'),
         if (wish && mine.isNotEmpty && shared.isNotEmpty) _section('My wishes'),
-        for (final entry in activeEntries)
+        for (final (index, entry) in activeEntries.indexed) ...[
+          if (byWho)
+            if (whoFor(entry) case final name
+                when index == 0 || name != whoFor(activeEntries[index - 1]))
+              _section(name),
           entry.group == null
               ? _item(entry.record!, data)
               : _giftGroup(entry.group!, data),
+        ],
         if (finishedEntries.isNotEmpty) ...[
           _section('Ticked off'),
           for (final entry in finishedEntries)
@@ -826,4 +928,14 @@ class _GiftGroup {
   final String occasionKey;
   final String date;
   final tasks = <HouseholdRecord>[];
+
+  String get label {
+    final first = tasks.first.fields;
+    return occasionKey == 'birthday'
+        ? '${first['person'] ?? 'Someone'}’s birthday gift'
+        : '${first['occasion'] ?? 'Occasion'} gifts';
+  }
 }
+
+/// A row on the list: something saved, or an occasion's gift tasks.
+typedef _Entry = ({HouseholdRecord? record, _GiftGroup? group});

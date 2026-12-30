@@ -14,17 +14,21 @@ import 'occasion_art.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/painted_tile.dart';
+import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/festive_art.dart';
 import '../../app/palette.dart';
 import '../../app/quick_add.dart';
 import '../../app/list_filter_button.dart';
+import '../../app/list_menu.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/milestones.dart';
 import '../../data/app_database.dart';
 import 'occasion_plan_page.dart';
 import 'occasion_history_page.dart' show PlanHistoryEntry, giftsByPerson;
 import '../../data/birthday_dates.dart';
+import '../../data/extra_tools.dart';
+import '../../data/list_sort.dart';
 import '../people/people_page.dart' show PersonPage;
 import '../people/milestone_editor.dart';
 import '../people/birthday_settings_page.dart';
@@ -34,6 +38,8 @@ import '../../data/occasion_plans.dart';
 import '../../data/occasion_rollover.dart';
 import '../../data/task_assignment.dart';
 import '../lists/assignee.dart';
+import '../lists/list_copy.dart';
+import '../lists/list_options.dart';
 
 export '../../data/occasion_calendar.dart' show dateValue;
 
@@ -159,6 +165,7 @@ class _PlanningPageState extends State<PlanningPage> {
   _GiftFilter _giftFilter = _GiftFilter.all;
   bool _showAges = true;
   bool _showCosts = true;
+  ListSort _renewalSort = ListSort.due;
   Map<int, List<OccasionTask>> _steps = {};
   HouseholdRoster _roster = HouseholdRoster.none;
   final _giftSearch = TextEditingController();
@@ -185,6 +192,7 @@ class _PlanningPageState extends State<PlanningPage> {
     if (widget.kind == RecordKind.renewals) {
       _showCosts =
           await widget.database.readSetting(lifeAdminShowCostsKey) != 'no';
+      _renewalSort = await widget.database.readListSort(AppList.lifeAdmin);
       _roster = await loadHouseholdRoster(widget.database);
       _steps = {
         for (final record in records)
@@ -791,7 +799,8 @@ class _PlanningPageState extends State<PlanningPage> {
                 right.fields['complete'] ?? '',
               );
               if (byDone != 0) return byDone;
-              if (widget.kind == RecordKind.renewals) {
+              if (widget.kind == RecordKind.renewals &&
+                  _renewalSort == ListSort.due) {
                 return (left.fields['date'] ?? '').compareTo(
                   right.fields['date'] ?? '',
                 );
@@ -876,9 +885,6 @@ class _PlanningPageState extends State<PlanningPage> {
                       if (widget.kind == RecordKind.occasions &&
                           list.occasions.isNotEmpty)
                         _occasionFilterButton(),
-                      if (widget.kind == RecordKind.renewals &&
-                          sorted.isNotEmpty)
-                        _renewalFilters(upcoming.length, overdue.length),
                       if (widget.kind == RecordKind.gifts && sorted.isNotEmpty)
                         _giftFilterButton(),
                       if (widget.kind == RecordKind.occasions)
@@ -888,11 +894,17 @@ class _PlanningPageState extends State<PlanningPage> {
                           onPressed: _saving ? null : _openOccasionSettings,
                         ),
                       if (widget.kind == RecordKind.renewals)
-                        CircleIconButton(
-                          icon: Icons.settings_outlined,
-                          tooltip:
-                              'Life Admin settings: types, reminders, costs',
-                          onPressed: _saving ? null : _openLifeAdminSettings,
+                        ListMenuButton(
+                          label: listOptionsLabel(AppList.lifeAdmin),
+                          narrowed: _renewalFilter != _RenewalFilter.all,
+                          onPressed: _saving
+                              ? null
+                              : () => _openLifeAdminOptions(
+                                  visible,
+                                  any: sorted.isNotEmpty,
+                                  upcoming: upcoming.length,
+                                  overdue: overdue.length,
+                                ),
                         ),
                       if (widget.kind == RecordKind.people &&
                           giftScope == null) ...[

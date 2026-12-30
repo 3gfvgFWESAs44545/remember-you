@@ -140,27 +140,24 @@ void main() {
         MaterialApp(home: RecommendationsPage(database: database)),
       );
       await tester.pumpAndSettle();
-      final picker = find.byTooltip('Filter');
-      Finder option(String label) => find.descendant(
-        of: find.byWidgetPredicate((widget) => widget is CheckedPopupMenuItem),
-        matching: find.text(label),
-      );
-      await tester.tap(picker);
-      await tester.pumpAndSettle();
-      await tester.tap(option('Game'));
-      await tester.pumpAndSettle();
+      Future<void> show(String category) async {
+        await tester.tap(find.byTooltip('Recommendation options'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Show'));
+        await tester.pumpAndSettle();
+        final option = find.widgetWithText(ListTile, category).last;
+        await tester.ensureVisible(option);
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+      }
+
+      await show('Game');
       expect(find.text('Portal 2'), findsOneWidget);
       expect(find.text('Tunic'), findsOneWidget);
       expect(find.text('The Iron Giant'), findsNothing);
-      await tester.tap(picker);
-      await tester.pumpAndSettle();
-      await tester.tap(option('TV show'));
-      await tester.pumpAndSettle();
+      await show('TV show');
       expect(find.text('No recommendations in this category.'), findsOneWidget);
-      await tester.tap(picker);
-      await tester.pumpAndSettle();
-      await tester.tap(option('All categories'));
-      await tester.pumpAndSettle();
+      await show('All categories');
       expect(find.text('The Iron Giant'), findsOneWidget);
     },
   );

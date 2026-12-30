@@ -8,6 +8,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import '../sync/household_sync.dart';
 import 'occasion_calendar.dart';
 import 'extra_tools.dart';
+import 'list_sort.dart';
 import 'milestones.dart';
 import 'occasion_plans.dart';
 import 'record_fields.dart';
@@ -218,20 +219,31 @@ class AppDatabase extends GeneratedDatabase {
     Map<String, String> fields, {
     int? id,
     Map<String, String>? expected,
+  }) => _saveRecord(kind, fields, id: id, expected: expected);
+
+  /// Saves a new record and says which number it was given.
+  Future<int> addRecord(RecordKind kind, Map<String, String> fields) =>
+      _saveRecord(kind, fields);
+
+  Future<int> _saveRecord(
+    RecordKind kind,
+    Map<String, String> fields, {
+    int? id,
+    Map<String, String>? expected,
   }) async {
     final journal = _sharesPlanningKind(kind);
     if (journal || expected != null) {
-      await transaction(() async {
+      return transaction(() async {
         if (id != null && expected != null) {
           await _checkExpected(kind, id, expected);
         }
         final kept = await _keepSurprise(kind, fields, id);
         final saved = await _storeRecord(kind, kept, id: id);
         if (journal) await _journalPlanningRecord(kind, saved, kept);
+        return saved;
       });
-      return;
     }
-    await _storeRecord(kind, fields, id: id);
+    return _storeRecord(kind, fields, id: id);
   }
 
   Future<int> _storeRecord(
@@ -473,6 +485,16 @@ class AppDatabase extends GeneratedDatabase {
       'UPDATE shopping_items SET aisle = ? WHERE aisle = ?',
       [target, from],
     );
+  });
+
+  /// Puts several collected items back on the list together.
+  Future<void> addBackItems(Iterable<int> ids) => _changeShopping(() async {
+    for (final id in ids) {
+      await customStatement(
+        'UPDATE shopping_items SET checked = 0 WHERE id = ?',
+        [id],
+      );
+    }
   });
 
   Future<void> restoreShoppingItems() => _changeShopping(
