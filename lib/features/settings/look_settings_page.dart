@@ -158,8 +158,8 @@ class _LookSettingsPageState extends State<LookSettingsPage> {
                       title: const Text('Festive cards'),
                       subtitle: Text(
                         festive
-                            ? 'Dresses up the Next up card'
-                            : 'The Next up card stays plain',
+                            ? 'Dresses up birthdays and occasions around the app'
+                            : 'Everything stays plain',
                       ),
                       value: festive,
                       onChanged: (on) async {

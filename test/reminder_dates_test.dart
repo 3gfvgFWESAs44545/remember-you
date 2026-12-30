@@ -334,8 +334,8 @@ void main() {
         titles,
         unorderedEquals([
           '📋 Sample insurance is due in a week',
-          '🗓️ Shared dinner is in a week',
-          '🗓️ Shared dinner is in 2 days',
+          'Shared dinner is in a week',
+          'Shared dinner is in 2 days',
         ]),
       );
       expect(await household.readSetting('notifications'), isNull);

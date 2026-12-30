@@ -13,6 +13,7 @@ import 'occasion_art.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/design.dart';
+import '../../app/festive_art.dart';
 import '../../app/palette.dart';
 import '../../app/quick_add.dart';
 import '../../app/list_filter_button.dart';

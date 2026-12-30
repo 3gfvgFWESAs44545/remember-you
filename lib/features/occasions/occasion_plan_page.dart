@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/quick_add.dart';
 
 import '../../app/design.dart';
+import '../../app/festive_art.dart';
+import '../../app/festive_cards.dart';
 import '../../app/palette.dart';
 import '../../data/app_database.dart';
 import 'occasion_art.dart';
@@ -21,6 +23,8 @@ import '../../data/milestones.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
+import '../people/birthday_settings_page.dart' show birthdaysShowAgeKey;
+import '../people/birthday_fields.dart' show unknownBirthYear;
 
 class OccasionPlanPage extends StatefulWidget {
   const OccasionPlanPage({
@@ -111,6 +115,9 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
 
       /// What the household members this plan is for would like, by person.
       Map<int, List<HouseholdRecord>> wishes,
+
+      /// Whether birthdays say how old someone is turning.
+      bool showAges,
     })
   >
   _load() async {
@@ -130,6 +137,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
         .where((record) => record.id == widget.recordId)
         .firstOrNull;
     return (
+      showAges: await widget.database.readSetting(birthdaysShowAgeKey) != 'no',
       wishes: {
         for (final person in widget.isBirthday ? [?record] : people)
           if (isHouseholdMember(person))
@@ -340,68 +348,103 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
     );
   }
 
-  Widget _gift(HouseholdRecord gift, {GiftPerson? forPerson}) {
+  static const _presents = ['present-green', 'present-red', 'present-blue'];
+
+  /// [wrapped] shows a present in place of the tick, once the whole plan is
+  /// finished. It's still a checkbox to tap and to a screen reader.
+  Widget _gift(
+    HouseholdRecord gift, {
+    GiftPerson? forPerson,
+    bool wrapped = false,
+  }) {
     final fields = gift.fields;
     final outstanding = isGiftOutstanding(gift);
     final given = fields['status'] == 'Given';
+    final title = Text(
+      fields['title']!,
+      style: TextStyle(
+        decoration: outstanding || wrapped ? null : TextDecoration.lineThrough,
+        color: outstanding || wrapped ? ink : inkFor(const Color(0xff536158)),
+      ),
+    );
+    final subtitle = Text(
+      [
+        if (outstanding) 'Idea',
+        if (!outstanding) given ? 'Given' : 'Bought',
+        if (widget.isBirthday &&
+            (fields['visibility'] == 'Private surprise' ||
+                fields['visibility'] == 'Household'))
+          fields['visibility']!,
+      ].join(' · '),
+    );
+    final toggle = _saving || given
+        ? null
+        : () => _change(() async {
+            await widget.database.saveRecord(
+              RecordKind.gifts,
+              {...fields, 'status': outstanding ? 'Bought' : 'To buy'},
+              id: gift.id,
+              expected: fields,
+            );
+            // Buying their gift ticks off the "Arrange and buy a gift"
+            // task in Tasks too, so its reminders stop.
+            final task = forPerson?.task;
+            if (task == null) return;
+            final otherBought = forPerson!.gifts.any(
+              (other) => other.id != gift.id && !isGiftOutstanding(other),
+            );
+            if (outstanding && !forPerson.taskDone) {
+              await _setGiftTaskDone(task, true);
+            } else if (!outstanding && forPerson.taskDone && !otherBought) {
+              await _setGiftTaskDone(task, false);
+            }
+          });
+    final buttons = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.onEditGift case final edit?)
+          IconButton(
+            tooltip: 'Edit ${fields['title']}',
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            onPressed: _saving ? null : () => _change(() => edit(gift)),
+          ),
+        IconButton(
+          tooltip: 'Delete ${fields['title']}',
+          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+          onPressed: _saving ? null : () => _deleteGift(gift),
+        ),
+      ],
+    );
+    if (wrapped) {
+      return MergeSemantics(
+        child: Semantics(
+          checked: true,
+          child: ListTile(
+            leading: SizedBox(
+              width: 40,
+              child: Center(
+                child: FestivePicture(
+                  _presents[gift.id % _presents.length],
+                  width: 34,
+                  still: true,
+                ),
+              ),
+            ),
+            title: title,
+            subtitle: subtitle,
+            trailing: buttons,
+            onTap: toggle,
+          ),
+        ),
+      );
+    }
     return CheckboxListTile(
       controlAffinity: ListTileControlAffinity.leading,
-      title: Text(
-        fields['title']!,
-        style: TextStyle(
-          decoration: outstanding ? null : TextDecoration.lineThrough,
-          color: outstanding ? ink : inkFor(const Color(0xff536158)),
-        ),
-      ),
-      subtitle: Text(
-        [
-          if (outstanding) 'Idea',
-          if (!outstanding) given ? 'Given' : 'Bought',
-          if (widget.isBirthday &&
-              (fields['visibility'] == 'Private surprise' ||
-                  fields['visibility'] == 'Household'))
-            fields['visibility']!,
-        ].join(' · '),
-      ),
+      title: title,
+      subtitle: subtitle,
       value: !outstanding,
-      onChanged: _saving || given
-          ? null
-          : (_) => _change(() async {
-              await widget.database.saveRecord(
-                RecordKind.gifts,
-                {...fields, 'status': outstanding ? 'Bought' : 'To buy'},
-                id: gift.id,
-                expected: fields,
-              );
-              // Buying their gift ticks off the "Arrange and buy a gift"
-              // task in Tasks too, so its reminders stop.
-              final task = forPerson?.task;
-              if (task == null) return;
-              final otherBought = forPerson!.gifts.any(
-                (other) => other.id != gift.id && !isGiftOutstanding(other),
-              );
-              if (outstanding && !forPerson.taskDone) {
-                await _setGiftTaskDone(task, true);
-              } else if (!outstanding && forPerson.taskDone && !otherBought) {
-                await _setGiftTaskDone(task, false);
-              }
-            }),
-      secondary: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (widget.onEditGift case final edit?)
-            IconButton(
-              tooltip: 'Edit ${fields['title']}',
-              icon: const Icon(Icons.edit_outlined, size: 20),
-              onPressed: _saving ? null : () => _change(() => edit(gift)),
-            ),
-          IconButton(
-            tooltip: 'Delete ${fields['title']}',
-            icon: const Icon(Icons.delete_outline_rounded, size: 20),
-            onPressed: _saving ? null : () => _deleteGift(gift),
-          ),
-        ],
-      ),
+      onChanged: toggle == null ? null : (_) => toggle(),
+      secondary: buttons,
     );
   }
 
@@ -828,6 +871,15 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
       final art = birthday == null
           ? OccasionArt.forRecord(record.fields)
           : OccasionArt.birthday;
+      final gentle = milestone && milestoneGentle(record.fields);
+      final born = birthday == null
+          ? null
+          : DateTime.tryParse(record.fields['date'] ?? '')?.year;
+      final age = plan.showAges && born != null && born > unknownBirthYear
+          ? birthday!.year - born
+          : null;
+      // The last thing ticked off wraps up the presents too.
+      final finished = festiveCards.value && !gentle && total > 0 && left == 0;
       final starter = starterChecklistFor(art);
       final history = _historyEntries(record, title, plan.gifts);
       void openHistory([PlanHistoryEntry? year]) => unawaited(
@@ -894,44 +946,73 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
               children: [
-                FeatureBanner(
-                  title: title,
-                  leading: OccasionArtwork(art: art, size: 52),
-                  subtitle: date == null
-                      ? ''
-                      : MaterialLocalizations.of(context).formatFullDate(date),
-                  icon: art.icon,
-                  background: porcelain,
-                  foreground: ink,
-                  footer: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (total > 0) ...[
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 230),
-                          child: LinearProgressIndicator(
-                            value: progress.completedFraction,
-                            minHeight: 5,
-                            borderRadius: BorderRadius.circular(5),
-                            color: pine,
-                            backgroundColor: track,
-                            semanticsLabel:
-                                'Plan progress, ${total - left} of $total done',
+                ValueListenableBuilder(
+                  valueListenable: festiveCards,
+                  builder: (context, festive, _) => festive && !gentle
+                      ? FestivePlanBanner(
+                          look: FestiveLook.of(art.iconKey, age: age),
+                          title: age != null && age > 0
+                              ? '$name turns $age'
+                              : title,
+                          date: date == null
+                              ? ''
+                              : MaterialLocalizations.of(
+                                  context,
+                                ).formatFullDate(date),
+                          lineIcon: OccasionArtwork(art: art, size: 52),
+                          done: total - left,
+                          total: total,
+                          status: total == 0
+                              ? 'No tasks added yet'
+                              : occasionRemainingLabel(left),
+                        )
+                      : FeatureBanner(
+                          title: title,
+                          leading: OccasionArtwork(
+                            art: art,
+                            size: 52,
+                            plain: true,
+                          ),
+                          subtitle: date == null
+                              ? ''
+                              : MaterialLocalizations.of(
+                                  context,
+                                ).formatFullDate(date),
+                          icon: art.icon,
+                          background: porcelain,
+                          foreground: ink,
+                          footer: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (total > 0) ...[
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 230,
+                                  ),
+                                  child: LinearProgressIndicator(
+                                    value: progress.completedFraction,
+                                    minHeight: 5,
+                                    borderRadius: BorderRadius.circular(5),
+                                    color: pine,
+                                    backgroundColor: track,
+                                    semanticsLabel:
+                                        'Plan progress, ${total - left} of $total done',
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                              ],
+                              Text(
+                                total == 0
+                                    ? 'No tasks added yet'
+                                    : occasionRemainingLabel(left),
+                                style: TextStyle(
+                                  color: muted,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 9),
-                      ],
-                      Text(
-                        total == 0
-                            ? 'No tasks added yet'
-                            : occasionRemainingLabel(left),
-                        style: TextStyle(
-                          color: muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
                 if (birthday != null && isHouseholdMember(record)) ...[
                   const SizedBox(height: 12),
@@ -1064,7 +1145,11 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                                   (gift) => !isGiftOutstanding(gift),
                                 ),
                               ])
-                                _gift(gift, forPerson: entry),
+                                _gift(
+                                  gift,
+                                  forPerson: entry,
+                                  wrapped: finished,
+                                ),
                           ],
                         ),
                       ),
@@ -1093,7 +1178,8 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
                           clipBehavior: Clip.antiAlias,
                           child: Column(
                             children: [
-                              for (final gift in personGifts) _gift(gift),
+                              for (final gift in personGifts)
+                                _gift(gift, wrapped: finished),
                             ],
                           ),
                         ),

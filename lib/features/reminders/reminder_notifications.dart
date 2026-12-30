@@ -7,6 +7,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
+import '../../app/festive_art.dart';
 import '../../data/app_database.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/optional_list_dates.dart';
@@ -17,6 +18,7 @@ import 'reminder_actions.dart';
 import 'reminder_messages.dart';
 import 'reminder_rules.dart';
 import '../../log_error.dart';
+import '../occasions/occasion_art.dart';
 import '../../data/occasion_gift_people.dart';
 import '../../data/occasion_plans.dart';
 import '../../data/occasion_rollover.dart';
@@ -132,7 +134,34 @@ typedef _Scheduled = ({
   /// A gentle milestone, such as remembering someone, says Done in place of
   /// All sorted.
   bool gentle,
+
+  /// The painted icon for its occasion, when Festive cards is on.
+  String? icon,
 });
+
+/// The painted icon a birthday or occasion reminder shows, or null for the
+/// ones that stay plain: Life Admin, remembering someone, and milestones
+/// without a drawing.
+String? reminderIcon(RecordKind kind, Map<String, String> fields) =>
+    switch (kind) {
+      RecordKind.people => FestiveLook.of('birthday').icon,
+      RecordKind.occasions
+          when !(isMilestone(fields) && milestoneGentle(fields)) =>
+        FestiveLook.of(OccasionArt.forRecord(fields).iconKey).icon,
+      _ => null,
+    };
+
+/// The Android picture for a painted icon. The files are made by
+/// tool/notification_icons_test.dart.
+String reminderIconResource(String icon) =>
+    'festive_${icon.replaceAll('-', '_')}';
+
+/// A reminder's title without its leading emoji, which the painted icon
+/// stands in for. The ones that say time is running out stay.
+String withoutLeadingEmoji(String title) =>
+    title.startsWith('⏳') || title.startsWith('🚨')
+    ? title
+    : title.replaceFirst(RegExp(r'^[^\p{L}\p{N}\s]+\s+', unicode: true), '');
 
 timezone.TZDateTime? reminderTime(
   RecordKind kind,
@@ -230,12 +259,16 @@ class ReminderNotifications {
     RecordKind kind,
     int daysLeft, {
     bool gentle = false,
+    String? icon,
   }) => NotificationDetails(
     android: AndroidNotificationDetails(
       _channel,
       'Remember You reminders',
       channelDescription: 'Notifications for upcoming occasions and renewals',
       visibility: NotificationVisibility.private,
+      largeIcon: icon == null
+          ? null
+          : DrawableResourceAndroidBitmap(reminderIconResource(icon)),
       timeoutAfter: kind == RecordKind.catchUp || kind == RecordKind.tasks
           ? const Duration(days: 7, hours: -1).inMilliseconds
           : null,
@@ -351,6 +384,7 @@ class ReminderNotifications {
     );
     final now = timezone.TZDateTime.now(zone);
     final upcoming = <_Scheduled>[];
+    final festive = await loadFestiveCards(settingsDatabase);
     // Same time of day, even when the clocks change in between.
     timezone.TZDateTime weeksAfter(timezone.TZDateTime at, int weeks) =>
         timezone.TZDateTime(
@@ -451,6 +485,7 @@ class ReminderNotifications {
           }
           final milestone = kind == RecordKind.occasions && isMilestone(fields);
           final gentle = milestone && milestoneGentle(fields);
+          final icon = festive ? reminderIcon(kind, fields) : null;
           final progress = reminderPlanProgress(
             kind,
             record,
@@ -517,6 +552,7 @@ class ReminderNotifications {
               kind: kind,
               daysLeft: daysToGo,
               gentle: gentle,
+              icon: icon,
               message: reminderMessage(
                 kind: kind,
                 name: fields['title']!,
@@ -550,6 +586,7 @@ class ReminderNotifications {
               kind: kind,
               daysLeft: daysToGo,
               gentle: gentle,
+              icon: icon,
               message: reminderMessage(
                 kind: kind,
                 name: fields['title']!,
@@ -648,6 +685,7 @@ class ReminderNotifications {
             kind: RecordKind.tasks,
             daysLeft: daysToGo,
             gentle: false,
+            icon: null,
             message: reminderMessage(
               kind: RecordKind.tasks,
               name: fields['title']!,
@@ -694,6 +732,7 @@ class ReminderNotifications {
               kind: RecordKind.catchUp,
               daysLeft: 0,
               gentle: false,
+              icon: null,
               message: (
                 title: due.length == 1
                     ? '👋 Time to catch up with ${due.single}'
@@ -736,6 +775,7 @@ class ReminderNotifications {
                 kind: RecordKind.catchUp,
                 daysLeft: 0,
                 gentle: false,
+                icon: null,
                 message: catchUpMessage(
                   person: name,
                   nudge: when == start
@@ -799,7 +839,9 @@ class ReminderNotifications {
       }
       await _plugin.zonedSchedule(
         id: entry.id,
-        title: entry.message.title,
+        title: entry.icon == null
+            ? entry.message.title
+            : withoutLeadingEmoji(entry.message.title),
         body: entry.message.body,
         scheduledDate: entry.at,
         notificationDetails: entry.link.recordId > 0
@@ -807,6 +849,7 @@ class ReminderNotifications {
                 entry.kind,
                 entry.daysLeft,
                 gentle: entry.gentle,
+                icon: entry.icon,
               )
             : _details,
         payload: encodeReminderLink(entry.link),

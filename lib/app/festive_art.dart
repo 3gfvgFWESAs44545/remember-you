@@ -10,8 +10,8 @@ import 'palette.dart';
 
 const festiveCardsKey = 'festiveCards';
 
-/// Whether the Next up card dresses up for birthdays and occasions. Home
-/// follows it.
+/// Whether the app dresses up for birthdays and occasions: Next up, plans,
+/// painted icons and the pictures on empty screens.
 final festiveCards = ValueNotifier<bool>(true);
 
 /// On unless it's been turned off in Settings → Look.
@@ -47,7 +47,13 @@ class FestiveShape {
 
 /// Shapes that move together.
 class FestivePiece {
-  const FestivePiece(this.shapes, {this.move, this.delay = 0, this.at});
+  const FestivePiece(
+    this.shapes, {
+    this.move,
+    this.delay = 0,
+    this.at,
+    this.top = false,
+  });
 
   final List<FestiveShape> shapes;
   final FestiveMove? move;
@@ -57,16 +63,26 @@ class FestivePiece {
 
   /// The point a swaying or flickering piece moves around.
   final Offset? at;
+
+  /// Stays along the card's top edge when the rest moves down.
+  final bool top;
 }
 
 class FestiveDrawing {
-  const FestiveDrawing({required this.dark, List<FestivePiece>? light})
-    : light = light ?? dark;
+  const FestiveDrawing({
+    required this.dark,
+    List<FestivePiece>? light,
+    this.size = const Size.square(52),
+  }) : light = light ?? dark;
 
   final List<FestivePiece> dark;
 
   /// Deeper colours for a white card.
   final List<FestivePiece> light;
+
+  /// How big an icon or picture is drawn. Decorations are pinned to a card
+  /// instead.
+  final Size size;
 
   List<FestivePiece> on({required bool dark}) => dark ? this.dark : light;
 }
@@ -81,6 +97,7 @@ class FestiveLook {
     required this.decoration,
     this.icon,
     this.garland = false,
+    this.hangs = false,
     this.stripedBar = false,
     this.number,
   });
@@ -98,6 +115,10 @@ class FestiveLook {
 
   /// The decoration hangs along the whole top edge.
   final bool garland;
+
+  /// The decoration hangs from the top edge, so it can't move down to clear a
+  /// long title.
+  final bool hangs;
 
   /// Fills the progress bar with candy-cane stripes.
   final bool stripedBar;
@@ -129,6 +150,7 @@ class FestiveLook {
       Color(0xffdcedf8),
       Color(0xff183448),
       decoration: 'boxing-day',
+      hangs: true,
       icon: 'boxing-day',
     ),
     'new-year': FestiveLook._(
@@ -161,6 +183,7 @@ class FestiveLook {
       Color(0xfffbe1ec),
       Color(0xff3a2436),
       decoration: 'mothers-day',
+      hangs: true,
       icon: 'mothers-day',
     ),
     'easter': FestiveLook._(
@@ -177,6 +200,7 @@ class FestiveLook {
       Color(0xffdfe9fb),
       Color(0xff1c2c4c),
       decoration: 'fathers-day',
+      hangs: true,
       icon: 'fathers-day',
     ),
     'halloween': FestiveLook._(
@@ -185,6 +209,7 @@ class FestiveLook {
       Color(0xffece4f8),
       Color(0xff33234d),
       decoration: 'halloween',
+      hangs: true,
       icon: 'halloween',
     ),
     'bonfire-night': FestiveLook._(
@@ -271,8 +296,10 @@ bool isBigBirthday(int age) =>
 /// time the app comes back, then rests. Stays still when the phone asks for
 /// less movement.
 class _Playing extends StatefulWidget {
-  const _Playing({required this.builder});
+  const _Playing({required this.builder, this.still = false});
 
+  /// Never moves, such as the icons in a long list.
+  final bool still;
   final Widget Function(Animation<double> play) builder;
 
   @override
@@ -297,7 +324,7 @@ class _PlayingState extends State<_Playing>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still = widget.still || MediaQuery.disableAnimationsOf(context);
     if (still == _still) return;
     _still = still;
     _start();
@@ -329,12 +356,16 @@ class FestiveIconTile extends StatelessWidget {
     super.key,
     required this.tint,
     this.size = 52,
+    this.still = false,
   });
 
   /// A key from [festiveIcons].
   final String name;
   final Color tint;
   final double size;
+
+  /// Never moves, such as the icons in a long list.
+  final bool still;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -347,6 +378,7 @@ class FestiveIconTile extends StatelessWidget {
       ),
       child: RepaintBoundary(
         child: _Playing(
+          still: still,
           builder: (play) => CustomPaint(
             painter: FestivePainter(
               festiveIcons[name]!.on(dark: palette.dark),
@@ -360,14 +392,53 @@ class FestiveIconTile extends StatelessWidget {
   );
 }
 
-/// The decoration behind the words on the Next up card. Fills the card, which
-/// clips it.
+/// A picture that stands by itself, such as a wrapped present or the basket on
+/// an empty Shopping List.
+class FestivePicture extends StatelessWidget {
+  const FestivePicture(
+    this.name, {
+    super.key,
+    required this.width,
+    this.still = false,
+  });
+
+  /// A key from [festivePictures].
+  final String name;
+  final double width;
+  final bool still;
+
+  @override
+  Widget build(BuildContext context) {
+    final drawing = festivePictures[name]!;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: width,
+        height: width * drawing.size.height / drawing.size.width,
+        child: RepaintBoundary(
+          child: _Playing(
+            still: still,
+            builder: (play) => CustomPaint(
+              painter: FestivePainter(
+                drawing.on(dark: palette.dark),
+                play: play,
+                unitsWide: drawing.size.width,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The decoration behind the words on a card. Fills the card, which clips it.
 class FestiveDecoration extends StatelessWidget {
   const FestiveDecoration(
     this.look, {
     super.key,
     this.lit = false,
     this.crowded = false,
+    this.drop = 0,
   });
 
   final FestiveLook look;
@@ -377,6 +448,10 @@ class FestiveDecoration extends StatelessWidget {
 
   /// The title runs into the corner, so the drawing fades back behind it.
   final bool crowded;
+
+  /// How far down to start, to clear a long title. What runs along the top
+  /// edge stays there.
+  final double drop;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -397,6 +472,7 @@ class FestiveDecoration extends StatelessWidget {
                 garland: look.garland,
                 number: look.number,
                 tucked: lit,
+                drop: drop,
               ),
             ),
           ),
@@ -422,6 +498,7 @@ class FestivePainter extends CustomPainter {
     this.number,
     this.garland = false,
     this.tucked = false,
+    this.drop = 0,
   }) : super(repaint: play);
 
   final List<FestivePiece> pieces;
@@ -435,6 +512,10 @@ class FestivePainter extends CustomPainter {
   /// Keeps clear of the words on a lit card, which run wider: a garland hangs
   /// higher, and anything else is smaller and further into the corner.
   final bool tucked;
+
+  /// How far down, in the card's own pixels, to paint all but the pieces
+  /// along the top edge.
+  final double drop;
 
   static final _paths = <String, Path>{};
   static Path _path(String data) => _paths[data] ??= parseSvgPathData(data);
@@ -456,8 +537,12 @@ class FestivePainter extends CustomPainter {
         ..scale(.74);
     }
     for (final piece in pieces) {
+      canvas.save();
+      if (!piece.top) canvas.translate(0, drop / scale);
       _paintPiece(canvas, piece);
+      canvas.restore();
     }
+    canvas.translate(0, drop / scale);
     if (number case final number?) _paintNumber(canvas, '$number');
     canvas.restore();
   }
@@ -592,7 +677,8 @@ class FestivePainter extends CustomPainter {
       oldDelegate.pieces != pieces ||
       oldDelegate.number != number ||
       oldDelegate.garland != garland ||
-      oldDelegate.tucked != tucked;
+      oldDelegate.tucked != tucked ||
+      oldDelegate.drop != drop;
 }
 
 /// Candy-cane stripes over the filled part of a progress bar.

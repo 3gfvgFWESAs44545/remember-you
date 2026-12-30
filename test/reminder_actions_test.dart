@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:remember_you/app/festive_art.dart';
+import 'package:remember_you/app/festive_drawings.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/data/occasion_plans.dart';
@@ -43,6 +47,10 @@ List<Object?> _buttons(Map<Object?, Object?> scheduled) => [
       in ((scheduled['platformSpecifics'] as Map)['actions'] as List? ?? []))
     (action as Map)['title'],
 ];
+
+/// The painted icon on a reminder.
+Object? _icon(Map<Object?, Object?> scheduled) =>
+    (scheduled['platformSpecifics'] as Map)['largeIcon'];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -171,11 +179,13 @@ void main() {
     expect(
       [for (final s in scheduled) s['title']],
       [
-        '🗓️ Milo’s party is in a week',
+        // The painted icon stands in for the calendar emoji.
+        'Milo’s party is in a week',
         '⏳ Only 3 days until Milo’s party',
         '🚨 Milo’s party is tomorrow!',
       ],
     );
+    expect(_icon(scheduled[0]), 'festive_occasion_other');
     expect(_buttons(scheduled[0]), ['All sorted', 'Tomorrow', 'Day before']);
     expect(_buttons(scheduled[1]), ['All sorted', 'Tomorrow', 'Day before']);
     expect(_buttons(scheduled[2]), ['All sorted', 'In 3 hours']);
@@ -201,6 +211,46 @@ void main() {
     expect(await _schedule(database), isEmpty);
     final saved = (await database.loadRecords(RecordKind.occasions)).single;
     expect(readOccasionTasks(saved.fields['tasks']).first.done, isFalse);
+  });
+
+  test('plain reminders keep their emoji and have no painted icon', () async {
+    await saveFestiveCards(database, false);
+    addTearDown(() => festiveCards.value = true);
+    await database.saveRecord(RecordKind.occasions, {
+      'title': 'Christmas',
+      'date': dateValue(days(10)),
+      'recurrence': 'Yearly',
+    });
+    final scheduled = await _schedule(database);
+    expect(scheduled, isNotEmpty);
+    expect(_icon(scheduled.first), isNull);
+    expect(scheduled.first['title'], isNot(startsWith('Christmas')));
+  });
+
+  test('every painted reminder icon is in the app, light and dark', () {
+    for (final icon in festiveIcons.keys) {
+      for (final folder in ['drawable-nodpi', 'drawable-night-nodpi']) {
+        final file = '$folder/${reminderIconResource(icon)}.png';
+        expect(
+          File('android/app/src/main/res/$file').existsSync(),
+          isTrue,
+          reason: file,
+        );
+      }
+    }
+  });
+
+  test('only occasions with a painted icon use one', () {
+    String? icon(Map<String, String> fields) =>
+        reminderIcon(RecordKind.occasions, fields);
+    expect(icon({'title': 'Christmas'}), 'christmas');
+    expect(icon({'title': 'Street party'}), 'occasion-other');
+    expect(
+      icon({'milestone': 'yes', 'title': 'Grandad', 'tone': 'gentle'}),
+      isNull,
+    );
+    expect(reminderIcon(RecordKind.people, {'title': 'Milo'}), 'birthday');
+    expect(reminderIcon(RecordKind.renewals, {'title': 'MOT'}), isNull);
   });
 
   test('a snooze is forgotten when the date it was about changes', () {
