@@ -918,6 +918,7 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
               )
             else
               PopupMenuButton<String>(
+                icon: const Icon(Icons.more_horiz_rounded),
                 enabled: !_saving,
                 onSelected: (action) => _change(
                   () => switch (action) {

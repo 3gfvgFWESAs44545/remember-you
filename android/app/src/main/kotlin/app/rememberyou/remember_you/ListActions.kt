@@ -25,6 +25,7 @@ class ListActions(private val activity: Activity, messenger: BinaryMessenger) {
 
     init {
         channel.setMethodCallHandler(::handle)
+        Thread(::redrawIcons).start()
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -36,7 +37,7 @@ class ListActions(private val activity: Activity, messenger: BinaryMessenger) {
                 }
                 "print" -> printPage(call.text("name"), call.text("html"), result)
                 "pin" -> result.success(
-                    pin(call.text("list"), call.text("label"), requireNotNull(call.argument<ByteArray>("icon"))),
+                    pin(call.text("list"), call.text("label")),
                 )
                 "launchedWith" -> result.success(takeList(activity.intent))
                 else -> result.notImplemented()
@@ -98,22 +99,59 @@ class ListActions(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     /** False when the home screen doesn't take icons from apps. */
-    private fun pin(list: String, label: String, icon: ByteArray): Boolean {
+    private fun pin(list: String, label: String): Boolean {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(activity)) return false
-        val picture = requireNotNull(BitmapFactory.decodeByteArray(icon, 0, icon.size))
+        return ShortcutManagerCompat.requestPinShortcut(activity, shortcut(list, label), null)
+    }
+
+    private fun shortcut(list: String, label: String): ShortcutInfoCompat {
+        val picture = BitmapFactory.decodeResource(activity.resources, icons.getValue(list))
         val open = Intent(activity, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(LIST, list)
-        val shortcut = ShortcutInfoCompat.Builder(activity, "list-$list")
+        return ShortcutInfoCompat.Builder(activity, PREFIX + list)
             .setShortLabel(label)
             .setIcon(IconCompat.createWithAdaptiveBitmap(picture))
             .setIntent(open)
             .build()
-        return ShortcutManagerCompat.requestPinShortcut(activity, shortcut, null)
+    }
+
+    /**
+     * Gives icons already on the home screen their current picture, once.
+     * 1.0.5 dev.6 drew them on the phone, and some came out half drawn.
+     */
+    private fun redrawIcons() {
+        try {
+            val settings = activity.getSharedPreferences("list_icons", Context.MODE_PRIVATE)
+            if (settings.getInt("drawn", 0) == DRAWN) return
+            val current = ShortcutManagerCompat.getShortcuts(activity, ShortcutManagerCompat.FLAG_MATCH_PINNED)
+                .mapNotNull { pinned ->
+                    val list = pinned.id.removePrefix(PREFIX)
+                    if (list in icons) shortcut(list, pinned.shortLabel.toString()) else null
+                }
+            if (current.isEmpty() || ShortcutManagerCompat.updateShortcuts(activity, current)) {
+                settings.edit().putInt("drawn", DRAWN).apply()
+            }
+        } catch (_: Exception) {
+            // They still open their lists. The next start tries again.
+        }
     }
 
     private companion object {
         const val LIST = "app.rememberyou.LIST"
+        const val PREFIX = "list-"
+
+        /** Goes up when the pictures change, so icons already added change too. */
+        const val DRAWN = 1
+
+        /** Drawn by tool/home_screen_icons_test.dart. */
+        val icons = mapOf(
+            "shopping" to R.drawable.list_shopping,
+            "tasks" to R.drawable.list_tasks,
+            "lifeAdmin" to R.drawable.list_life_admin,
+            "wishes" to R.drawable.list_wishes,
+            "recommendations" to R.drawable.list_recommendations,
+        )
     }
 }

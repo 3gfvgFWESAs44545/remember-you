@@ -187,11 +187,9 @@ void main() {
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
       expect(find.text('Recommendations'), findsNothing);
-      await tester.tap(
-        find.byTooltip(
-          'Lists settings: switch lists on or off and reorder them',
-        ),
-      );
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose lists').last);
       await tester.pumpAndSettle();
       final recommendationsSwitch = find.descendant(
         of: find.widgetWithText(ListTile, 'Recommendations'),
@@ -446,11 +444,62 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('People'));
     await tester.pumpAndSettle();
-    expect(
-      find.byTooltip(
-        'People settings: birthdays, gift tasks and keeping in touch',
-      ),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('People options'), findsOneWidget);
+  });
+
+  testWidgets('every area has one ⋯ button, and only Home has a gear', (
+    tester,
+  ) async {
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      await database.saveRecord(RecordKind.occasions, {
+        'title': 'Family dinner',
+        'date': '2027-03-01',
+      });
+    });
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+
+    Future<void> openOptions(
+      String area,
+      String label,
+      List<String> rows,
+    ) async {
+      await tester.tap(find.text(area).last);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.settings_outlined), findsNothing);
+      await tester.tap(find.byTooltip(label));
+      await tester.pumpAndSettle();
+      for (final row in rows) {
+        expect(find.text(row), findsOneWidget);
+      }
+    }
+
+    await openOptions('Occasions', 'Occasion options', [
+      'Show',
+      'Occasion settings',
+    ]);
+    // The bottom bar is behind the menu, so a tap there only closes it.
+    expect(find.text('People').hitTestable(), findsNothing);
+    await tester.tap(find.text('Occasion settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milestones'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await openOptions('People', 'People options', [
+      'All gift ideas',
+      'People settings',
+    ]);
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+    await openOptions('More', 'More options', ['Bottom bar']);
+    await tester.tap(find.text('Choose lists').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Lists settings'), findsOneWidget);
+    expect(find.byIcon(Icons.settings_outlined), findsNothing);
   });
 }

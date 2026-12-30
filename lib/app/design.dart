@@ -258,8 +258,7 @@ ThemeData rememberYouThemeFor(Palette p) {
         borderRadius: BorderRadius.all(Radius.circular(22)),
       ),
     ),
-    bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: paper,
+    bottomSheetTheme: const BottomSheetThemeData(
       surfaceTintColor: Colors.transparent,
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -376,7 +375,7 @@ class PageHeader extends StatelessWidget {
   );
 }
 
-/// A round white button with a hairline border, used for gear and back.
+/// A round white button with a hairline border, used for Settings and back.
 class CircleIconButton extends StatelessWidget {
   const CircleIconButton({
     super.key,

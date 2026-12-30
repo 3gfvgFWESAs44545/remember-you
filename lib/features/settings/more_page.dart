@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/painted_tile.dart';
 import '../../app/design.dart';
+import '../../app/list_menu.dart';
 import '../../app/palette.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
@@ -17,19 +18,21 @@ String appListArt(AppList list) => switch (list) {
   AppList.recommendations => 'section-recommendations',
 };
 
-/// The Lists area: every list as a card, with one gear for which lists show.
+/// The Lists area: every list as a card, with a ⋯ menu for which lists show.
 class ListsPage extends StatefulWidget {
   const ListsPage({
     super.key,
     required this.database,
     required this.openList,
     required this.openListSettings,
+    required this.editDock,
     this.offTheBar = const [],
   });
 
   final AppDatabase database;
   final ValueChanged<AppList> openList;
   final ValueChanged<AppList> openListSettings;
+  final Future<void> Function() editDock;
 
   /// Parts of the notebook that aren't pinned to the bottom bar, so they can
   /// still be reached from here.
@@ -100,6 +103,25 @@ class _ListsPageState extends State<ListsPage> {
     return (enabled, lines);
   }
 
+  Future<void> _openOptions() => showListMenu(
+    context,
+    title: 'More options',
+    actions: [
+      (
+        art: 'tasks',
+        label: 'Choose lists',
+        detail: 'Switch them on or off',
+        run: _openSettings,
+      ),
+      (
+        art: 'menu-bottom-bar',
+        label: 'Bottom bar',
+        detail: 'Choose and rearrange your tabs',
+        run: widget.editDock,
+      ),
+    ],
+  );
+
   Future<void> _openSettings() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -137,11 +159,9 @@ class _ListsPageState extends State<ListsPage> {
                         ? ''
                         : '${enabled.length} ${enabled.length == 1 ? 'list' : 'lists'} in this notebook',
                     actions: [
-                      CircleIconButton(
-                        icon: Icons.settings_outlined,
-                        tooltip:
-                            'Lists settings: switch lists on or off and reorder them',
-                        onPressed: _openSettings,
+                      ListMenuButton(
+                        label: 'More options',
+                        onPressed: _openOptions,
                       ),
                     ],
                   ),
@@ -204,7 +224,7 @@ class _ListsPageState extends State<ListsPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Every list has its own settings. Tap the gear inside a list to change it.',
+                            'Every list has its own settings. Tap ⋯ inside a list to change them.',
                             style: TextStyle(fontSize: 13.5, color: muted),
                           ),
                         ),
@@ -357,7 +377,7 @@ class _ListsSettingsPageState extends State<ListsSettingsPage> {
                           if (list != AppList.recommendations)
                             IconButton(
                               tooltip: '${list.label} settings',
-                              icon: const Icon(Icons.settings_outlined),
+                              icon: const Icon(Icons.more_horiz_rounded),
                               onPressed: enabled.contains(list)
                                   ? () => widget.openListSettings(list)
                                   : null,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/face_picker.dart';
+import '../../app/sheet.dart';
 import '../../data/task_assignment.dart';
 
 /// The faces to choose who's doing a task from, ending with "Anyone".
@@ -33,10 +34,8 @@ Future<String?> pickAssignee(
   HouseholdRoster roster, {
   required String task,
   required String assigned,
-}) => showModalBottomSheet<String>(
-  context: context,
-  showDragHandle: true,
-  isScrollControlled: true,
+}) => showSheet<String>(
+  context,
   builder: (context) => SafeArea(
     child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),

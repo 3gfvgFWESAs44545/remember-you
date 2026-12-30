@@ -6,6 +6,7 @@ import '../../app/design.dart';
 import '../../app/festive_cards.dart';
 import '../../app/list_menu.dart';
 import '../../app/palette.dart';
+import '../../app/sheet.dart';
 import '../../data/app_database.dart';
 import '../../data/extra_tools.dart';
 import '../../data/list_sort.dart';
@@ -903,10 +904,8 @@ class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
     if (!mounted) return;
     final current = _aisle.text.trim().toLowerCase();
     const newAisle = '\u0000new';
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
+    final choice = await showSheet<String>(
+      context,
       builder: (context) => SafeArea(
         child: FractionallySizedBox(
           heightFactor: .8,

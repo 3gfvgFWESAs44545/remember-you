@@ -9,6 +9,7 @@ import '../updates/updates_page.dart';
 import 'debug_page.dart';
 import 'home_sections.dart';
 import '../../app/ry_icons.dart';
+import '../../app/sheet.dart';
 import '../../app/quick_add.dart';
 import '../lists/task_editor_page.dart';
 import '../people/about_you_page.dart';

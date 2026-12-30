@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'design.dart';
 import 'painted_tile.dart';
+import 'sheet.dart';
 
-/// The one round ⋯ button in a list's header. It fills in while the list is
-/// only showing some of what's on it.
+/// The one round ⋯ button in a page's header, for everything to do with the
+/// whole page. It fills in while only some of what's there is showing.
 class ListMenuButton extends StatelessWidget {
   const ListMenuButton({
     super.key,
@@ -47,11 +48,8 @@ Future<void> showListMenu(
   required String title,
   required List<ListMenuAction> actions,
 }) async {
-  final picked = await showModalBottomSheet<ListMenuAction>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    backgroundColor: paper,
+  final picked = await showSheet<ListMenuAction>(
+    context,
     builder: (context) => ListSheet(
       title: title,
       child: SettingsGroup(
@@ -86,11 +84,8 @@ Future<({T value})?> pickFromList<T>(
   String detail = '',
   required T selected,
   required List<ListChoice<T>> choices,
-}) => showModalBottomSheet<({T value})>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  backgroundColor: paper,
+}) => showSheet<({T value})>(
+  context,
   builder: (context) => ListSheet(
     title: title,
     detail: detail,
@@ -117,6 +112,25 @@ Future<({T value})?> pickFromList<T>(
     ),
   ),
 );
+
+/// Narrows a page to one of [options], where the first is everything.
+Future<void> pickWhatShows<T>(
+  BuildContext context, {
+  required T selected,
+  required Map<T, String> options,
+  required ValueChanged<T> onPicked,
+}) async {
+  final picked = await pickFromList<T>(
+    context,
+    title: 'Show',
+    selected: selected,
+    choices: [
+      for (final MapEntry(key: value, value: label) in options.entries)
+        (value: value, label: label, detail: ''),
+    ],
+  );
+  if (picked != null && context.mounted) onPicked(picked.value);
+}
 
 /// The layout of a sheet about a list: a title, something that scrolls, and
 /// buttons that stay in reach.

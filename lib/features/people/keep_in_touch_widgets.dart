@@ -4,6 +4,7 @@ import '../../app/painted_tile.dart';
 import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/palette.dart';
+import '../../app/sheet.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/app_database.dart';
 import '../../log_error.dart';
@@ -246,7 +247,7 @@ class KeepInTouchCard extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Keep in touch settings for $firstName',
-                icon: const Icon(Icons.tune_rounded),
+                icon: const Icon(Icons.more_horiz_rounded),
                 onPressed: onEdit,
               ),
             ],
@@ -338,14 +339,9 @@ Future<bool> showLogCatchUp(
   required KeepInTouch keep,
   CatchUpWay how = CatchUpWay.saw,
 }) async {
-  final saved = await showModalBottomSheet<bool>(
-    context: context,
-    isScrollControlled: true,
+  final saved = await showSheet<bool>(
+    context,
     useSafeArea: true,
-    backgroundColor: paper,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-    ),
     builder: (_) => _LogCatchUpSheet(
       database: database,
       person: person,
@@ -415,7 +411,7 @@ class _LogCatchUpSheetState extends State<_LogCatchUpSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
-        12,
+        0,
         20,
         20 + MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -424,17 +420,6 @@ class _LogCatchUpSheetState extends State<_LogCatchUpSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: rule,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
             Row(
               children: [
                 KeepInTouchAvatar(name, size: 44),
@@ -459,13 +444,13 @@ class _LogCatchUpSheetState extends State<_LogCatchUpSheet> {
                       child: Material(
                         color: _how == way
                             ? Theme.of(context).colorScheme.primaryContainer
-                            : porcelain,
+                            : sheetCard,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                           side: BorderSide(
                             color: _how == way
                                 ? Theme.of(context).colorScheme.primary
-                                : rule,
+                                : sheetRule,
                             width: 1.5,
                           ),
                         ),

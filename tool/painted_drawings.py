@@ -106,6 +106,7 @@ ICONS = {  # key: (tile, drawing). The keys match lib/app/ry_icons.dart where it
     'menu-send': ('sky', lambda d: path('M6 25L45 8 34 44 24 32z','#58abe3') + path('M6 25L45 8 20 29z','#a9d8f7' if d else '#8ecbf2') + path('M20 29l25-21-21 24-3 10z','#2f78ad')),
     'menu-print': ('purple', lambda d: rect(15,7,22,16,2,'#fff') + rect(6,18,40,20,5,'#8a7be0') + rect(6,18,40,9,4.5,'#a99cf5') + rect(14,29,24,16,2,'#fff') + path('M18.500 34.500h15M18.500 39.500h9','none','#b9c3dd',2.4) + circle(39.5,22.8,1.8,'#ffcf5a')),
     'menu-home-screen': ('coral', lambda d: rect(13,5,26,42,5.5,'#ff8d78') + rect(16,10,20,30,2.5,'#fff3ee') + rect(18.5,13,6.500,6.500,2,'#9db0ff') + rect(27,13,6.500,6.500,2,'#ffcf5a') + rect(18.5,22,15,15,4,'#35a08e') + heart(26,30,9.5,'#fff') + circle(26,43.6,1.4,'#fff3ee')),
+    'menu-bottom-bar': ('purple', lambda d: rect(13,5,26,42,5.5,'#8a7be0') + rect(16,9,20,34,2.5,'#fff') + rect(19,13,14,3,1.5,'#c9c0fa') + rect(19,18.5,10,3,1.5,'#c9c0fa') + rect(16,33,20,10,2.5,'#ffcf5a') + circle(20.5,38,1.9,'#fff') + rect(23.3,35.3,5.4,5.4,1.8,'#ff6b5e') + circle(31.5,38,1.9,'#fff')),
     'menu-settings': ('grey', lambda d: ''.join(f'<g transform="rotate({a} 26 26)">' + rect(21.500,5,9,12,2.500,'#8c97b0') + '</g>' for a in range(0,360,45)) + circle(26,26,15,'#c3cbdc' if d else '#a9b6cc') + circle(26,26,6.500,'#ff6b5e')),
 }
 # The same drawing under a second key.

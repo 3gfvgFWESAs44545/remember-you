@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
 import '../../app/list_menu.dart';
+import '../../app/sheet.dart';
 import '../../data/app_database.dart';
 import '../../data/extra_tools.dart';
 import '../../data/list_sort.dart';
@@ -73,11 +74,8 @@ Future<Set<int>?> pickUsuals(
     ];
     if (!context.mounted) return null;
     if (usuals.isNotEmpty) {
-      final picked = await showModalBottomSheet<({bool edit, Set<int> ids})>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        backgroundColor: paper,
+      final picked = await showSheet<({bool edit, Set<int> ids})>(
+        context,
         builder: (_) => _UsualsSheet(usuals: usuals),
       );
       if (picked == null) return null;
