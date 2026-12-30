@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'app/app_look.dart';
 import 'app/date_style.dart';
 import 'app/design.dart';
+import 'app/festive_art.dart';
 import 'app/palette.dart';
 import 'data/app_database.dart';
 import 'data/workspace_setup.dart';
@@ -131,6 +132,7 @@ class _RememberYouAppState extends State<RememberYouApp>
       appLook.value = await loadAppLook(_database);
       appTheme.value = await loadThemeChoice(_database);
       americanDates.value = await loadAmericanDates(_database);
+      festiveCards.value = await loadFestiveCards(_database);
       final household = await _database.readSetting('activeHousehold');
       return (
         personal: await _database.readSetting('mode') == 'personal',

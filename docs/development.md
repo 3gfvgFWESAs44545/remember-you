@@ -80,4 +80,12 @@ The screenshots in the README and guides are taken by a script, with made-up peo
 flutter test --update-goldens tool/guide_screenshots_test.dart
 ```
 
+The icons and decorations on the **Next up** card are drawn in `tool/festive_drawings.py`, which writes `lib/app/festive_drawings.dart`. After changing one, follow the steps at the top of that file, then check every card in dark, light and on the day:
+
+```sh
+flutter test --update-goldens tool/festive_screenshots_test.dart
+```
+
+The pictures are saved in `build/festive`.
+
 To try the app with the same sample records, use **Settings → Debug tools → Add dummy data** in a debug run or a dev build. Keep live household records, account tokens and signing keys out of screenshots and commits.
