@@ -234,6 +234,18 @@ void main() {
       await shoot(tester, '${folder}gift-idea');
       await openList(tester, 'Shopping');
       await shoot(tester, '${folder}shopping');
+      // The first item, which opens a panel of its own.
+      await tap(tester, find.text('Milk × 2'));
+      await shoot(tester, '${folder}shopping-item');
+      if (!dark) {
+        await tap(tester, find.byTooltip('Options for Milk'));
+        await shoot(tester, 'item-options');
+        await tester.tapAt(const Offset(200, 20));
+        await tester.pumpAndSettle();
+      }
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
+      await openList(tester, 'Shopping');
       await tap(tester, find.byTooltip('Shopping options'));
       await shoot(tester, '${folder}list-options');
       if (!dark) {
@@ -256,6 +268,10 @@ void main() {
 
       await openList(tester, 'Tasks');
       await shoot(tester, 'task-list');
+      await tap(tester, find.text('Book a boiler service'));
+      await tap(tester, find.byTooltip(RegExp('^Edit ')).hitTestable());
+      await shoot(tester, 'task-edit');
+      await tap(tester, find.text('Cancel'));
       await openList(tester, 'Wish List');
       await shoot(tester, 'wish-list');
       await openList(tester, 'Recommendations');
@@ -329,7 +345,8 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     await tap(tester, find.text('Christmas'));
-    await tester.tap(find.byTooltip('History'));
+    await tap(tester, find.byTooltip('Options for Christmas'));
+    await tester.tap(find.text('Past years'));
     await shoot(tester, 'history');
   });
 
@@ -358,7 +375,7 @@ void main() {
     );
     await tap(tester, find.text('Add more details'));
     final fields = find.descendant(
-      of: find.byType(Dialog),
+      of: find.byType(BottomSheet),
       matching: find.byType(TextField),
     );
     await tester.enterText(fields.at(0), '24.00');

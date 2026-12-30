@@ -36,9 +36,11 @@ Future<void> renameShoppingItem(
   }
 }
 
-Future<void> forgetUsual(AppDatabase database, String name) async {
+/// Whether [name] is something you buy most weeks.
+Future<void> setUsual(AppDatabase database, String name, bool usual) async {
   final usuals = await loadUsuals(database);
-  if (usuals.remove(shoppingOrderKey(name))) {
+  final key = shoppingOrderKey(name);
+  if (usual ? usuals.add(key) : usuals.remove(key)) {
     await _saveUsuals(database, usuals);
   }
 }

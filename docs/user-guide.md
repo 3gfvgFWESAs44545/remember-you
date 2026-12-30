@@ -16,6 +16,23 @@ Every screen has one **⋯** button in the top right for everything to do with t
 
 <img src="screenshots/settings.png" width="238" alt="Settings with each part of the notebook, household, app and help sections">
 
+### Tapping things
+
+It works the same way on every screen:
+
+- **Tick box**: ticks something off, or back on.
+- **Tap an item**: a menu pulls up with its details and a big button for what you’re most likely to do, such as **Tick off** or **Open the link**.
+- **Pencil**: at the top of that menu, edits the item.
+- **⋯**: next to the pencil, has everything else. **Delete** is always last, and asks you first.
+
+People, birthdays, occasions, milestones and Life Admin items hold more, so they open a page of their own, with the same pencil and **⋯** at the top.
+
+Pressing or swiping back closes an open menu first, and leaves you on the same screen.
+
+| Tap an item | ⋯ for everything else | The pencil to edit |
+| :---: | :---: | :---: |
+| <img src="screenshots/shopping-item.png" width="220" alt="A menu pulled up for Milk, with how many, its aisle and a Tick off button"> | <img src="screenshots/item-options.png" width="220" alt="Add to my usuals and Delete for Milk"> | <img src="screenshots/task-edit.png" width="220" alt="A task’s name, date, repeat and notes ready to change, with Cancel and Save changes"> |
+
 To rearrange the bottom bar, open **Settings → Bottom bar**. Drag tabs into the first five rows to pin them, then tap **Save**.
 
 ## People
@@ -28,7 +45,7 @@ Open the **People** tab, or choose **+ → Something else → Person**. On Peopl
 
 Every year, 4 weeks before each ticked occasion, a task appears: “Arrange and buy a Christmas gift for Emma”, due 5 days before. In **Tasks** these show as one row per occasion, such as **Christmas gifts · 4 still to buy**, which opens the occasion’s plan. Delete one and it won’t come back that year. Change the timing, who it’s assigned to, and which occasions are ticked for new people in **People → ⋯ → People settings**, along with **Birthday reminders and ages**.
 
-People are listed by whose birthday is next, grouped by Family, Friends and so on, with **All**, **Family**, **Friends**, **Keep in touch** and **Gifts due** filters. Tap someone to see how old they’re turning, the occasions you buy for, and their **Gifts** and **Tasks**. Tap their birthday card to open the full **Birthday plan**. The **+** on their page asks gift or task, already set up for them. Use the pencil to edit them, or the menu to delete them.
+People are listed by whose birthday is next, grouped by Family, Friends and so on, with **All**, **Family**, **Friends**, **Keep in touch** and **Gifts due** filters. Tap someone to see how old they’re turning, the occasions you buy for, and their **Gifts** and **Tasks**. Tap their birthday card to open the full **Birthday plan**. The **+** on their page asks gift or task, already set up for them. Use the pencil to edit them, or **⋯** to see all their gift ideas or delete them.
 
 ### Keep in touch
 
@@ -50,17 +67,17 @@ Add someone with **+ → Something else → Person** and set their birthday to s
 
 Use **+ → Occasion** to choose a holiday preset with artwork or set up a custom date. **Occasions** keeps holidays, anniversaries and your own dates. People’s birthdays live in **People**. Tap **⋯ → Show** to choose **Holidays**, **Anniversaries**, **Milestones** or **Other**.
 
-Tap a birthday or occasion to open its page. **Tasks** and **Gifts** each fold away when you tap their heading. Gifts are grouped by who they’re for: tap one to mark it bought, or use the pencil and bin beside any gift or task to edit or delete it. On an occasion such as Christmas, everyone who has it ticked on their person page is listed, even before you’ve picked them a gift, with **Still to buy for** at the top naming who’s left. Tap **Add gift** beside someone to add one for them. Marking their gift bought, or ticking them off, also ticks off their “Arrange and buy a gift” task. Add **Notes** at the bottom for anything else to remember.
+Tap a birthday or occasion to open its page. **Tasks** and **Gifts** each fold away when you tap their heading. Gifts are grouped by who they’re for: tick one to mark it bought, or tap any gift or task to see its details, edit it or delete it. On an occasion such as Christmas, everyone who has it ticked on their person page is listed, even before you’ve picked them a gift, with **Still to buy for** at the top naming who’s left. Tap **Add gift** beside someone to add one for them. Marking their gift bought, or ticking them off, also ticks off their “Arrange and buy a gift” task. Add **Notes** at the bottom for anything else to remember.
 
 Adding a gift from the + on a birthday or occasion offers the gift ideas you’ve already saved for that person (or for everyone, on an occasion) before **A new gift idea**.
 
-Once a birthday or occasion has been and gone, tap **History** at the top to see what was bought and done. Use the arrows to step back and forward a year at a time. You can still change any year: add **Notes** for next time, tick off or edit its gifts and tasks, or tap **+** to add one it’s missing. The latest notes show at the top of the plan when you’re planning the next one. While a plan has no tasks yet, presets offer an **Add … starter checklist** button that fills it with suggested tasks. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents.
+Once a birthday or occasion has been and gone, tap **⋯ → Past years** at the top to see what was bought and done. Use the arrows to step back and forward a year at a time. You can still change any year: add **Notes** for next time, tick off or edit its gifts and tasks, or tap **+** to add one it’s missing. The latest notes show at the top of the plan when you’re planning the next one. While a plan has no tasks yet, presets offer an **Add … starter checklist** button that fills it with suggested tasks. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents.
 
-Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. The day after an occasion, a repeating one moves on to its next date by itself, with its checklist unticked and that year’s gifts, tasks and notes kept in **History**, even if some weren’t done. A one-off occasion leaves Home and shows as **Completed** in **Occasions**. Give it a new date to use it again.
+Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. The day after an occasion, a repeating one moves on to its next date by itself, with its checklist unticked and that year’s gifts, tasks and notes kept in **Past years**, even if some weren’t done. A one-off occasion leaves Home and shows as **Completed** in **Occasions**. Give it a new date to use it again.
 
-| On the day | A year in History |
+| On the day | A past year |
 | :---: | :---: |
-| <img src="screenshots/home-today.png" width="238" alt="Home with a family dinner card lit up in coral, saying it’s happening right now"> | <img src="screenshots/history.png" width="238" alt="Christmas 2025 in History with notes, gifts and tasks that can still be changed"> |
+| <img src="screenshots/home-today.png" width="238" alt="Home with a family dinner card lit up in coral, saying it’s happening right now"> | <img src="screenshots/history.png" width="238" alt="Christmas 2025 with notes, gifts and tasks that can still be changed"> |
 
 | People | Occasions | Family dinner plan |
 | :---: | :---: | :---: |
@@ -70,7 +87,7 @@ Tick off planning tasks and mark gifts as bought as you go. Both count toward th
 
 <img src="screenshots/add.png" width="238" alt="The + sheet asking what you’re adding, with A gift and A task at the bottom">
 
-Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Gift ideas** from the bottom bar or **More** later to search ideas or update their status, and tap **⋯** to see only gifts **Still to get** or **Bought**. Tap any gift to edit it, or to **Delete** it.
+Choose **+ → A gift**. Name the idea, choose who it’s for and link an occasion if you know it. Use **Decide later** to leave a choice open. On the final step, **Add more details** lets you record the price, shop, URL or notes. Open **Gift ideas** from the bottom bar or **More** later to search ideas or update their status, and tap **⋯** to see only gifts **Still to get** or **Bought**. Tap any gift to see its details, mark it as bought, edit it or delete it.
 
 Keep **Private surprise** on when a gift should stay on your device. Turn it off if you want the household to help with the purchase. A gift for someone in your household is always private. Earlier GitHub history can retain details of gifts you previously shared. [How household privacy works](household-guide.md#what-syncs).
 
@@ -85,7 +102,7 @@ Keep **Private surprise** on when a gift should stay on your device. Turn it off
 1. Tap **+ → Shopping item** and type what you’re looking for. Select a previous match to reuse its details.
 2. For something new, tap **Add new item** and pick its aisle. Choose **New aisle…** if it isn’t there. Add a quantity or note if useful.
 3. Tick off items as you go. The **Undo** banner stays for about ten seconds.
-4. In **Collected**, re-add a past item or tap the pencil to change its saved details. Tap the bin and confirm to remove it from the catalogue and from future matches.
+4. In **Collected**, re-add a past item, or tap it to change its saved details. To remove an item from your list, the catalogue and future matches, tap it and choose **⋯ → Delete**. You don’t have to tick it off first.
 
 Tap **⋯ → Shopping settings** on the Shopping List to change:
 
@@ -100,7 +117,7 @@ Tap **⋯ → Shopping settings** on the Shopping List to change:
 
 ### My usuals
 
-Buy the same things most weeks? Tap **⋯ → Add my usuals** and tick what they are, from everything that’s been on your list. Next time, the same button offers them all together. Untick anything you don’t need, then tap **Add to the list**. Tap **Edit usuals** to change them. They’re only for your phone.
+Buy the same things most weeks? Tap **⋯ → Add my usuals** and tick what they are, from everything that’s been on your list. Next time, the same button offers them all together. Untick anything you don’t need, then tap **Add to the list**. Tap **Edit usuals** to change them, or tap any item on the list and choose **⋯ → Add to my usuals**. They’re only for your phone.
 
 ## List options
 
@@ -124,7 +141,7 @@ Printing and home screen icons need the Android app.
 
 Life Admin is for the things that come round again: car insurance, MOT, boiler service, passport and so on. Open it from **More**, or add one with **+ → Life Admin item**. Save the due date and how often it repeats. Provider, price, reference, link and notes are optional.
 
-Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. Each step has a time to start, such as **6 weeks before** for getting quotes or **On the day** for saving documents. Tap the time under a step to change it. Until a step’s time comes, the item shows a green tick and **Nothing to do for now**, with the date the next step starts. After that it says **What to do now**. Tick steps off as you go and add your own. In a household, an item with **Visibility** set to **Household** also shows who’s doing each step. Tap the name to change it. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
+Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. Each step has a time to start, such as **6 weeks before** for getting quotes or **On the day** for saving documents. Tap a step to change its time or name, or to delete it. Until a step’s time comes, the item shows a green tick and **Nothing to do for now**, with the date the next step starts. After that it says **What to do now**. Tick steps off as you go and add your own. In a household, an item with **Visibility** set to **Household** also shows who’s doing each step. Tap the step to change who. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
 
 Anything due in the next two weeks shows as a **Heads up** on Home, with its next step.
 
@@ -138,15 +155,15 @@ Open **More** to see every list as a card. Tap **⋯ → Choose lists** to switc
 
 ### Tasks
 
-Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), who it’s for, and when: **Today**, **Tomorrow**, **Weekend** or a date. Repeat, a reminder and notes are below. Tick it off when it’s done, or tap it to edit or delete it. A repeating task (daily, weekly on chosen days, monthly, yearly or every few days) adds the next one when you tick it off. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
+Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), who it’s for, and when: **Today**, **Tomorrow**, **Weekend** or a date. Repeat, a reminder and notes are below. Tick it off when it’s done, or tap it to see its details, edit it or delete it. A repeating task (daily, weekly on chosen days, monthly, yearly or every few days) adds the next one when you tick it off. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
 
 Tap **⋯ → Task settings** to allow repeating tasks, count the next one from the due date or the day you did it, keep ticked-off tasks, hide them after a day or move them to a **Ticked off** section, and assign new tasks to yourself in a household.
 
 ### Wish List
 
-Save what you’d like to receive, with an optional shop link and notes. Use **Copy wish** to paste one into a message, or **⋯ → Send a copy** for all of yours.
+Save what you’d like to receive, with an optional shop link and notes. Tap a wish to open its link or see its notes. Choose **⋯ → Copy wish** there to paste it into a message, or **⋯ → Send a copy** at the top of the list for all of yours.
 
-In a household the Wish List is on from the start, and new wishes are shared. The others see them on [your page in **People**](household-guide.md#3-add-yourselves) and on their own Wish List, where they can tap **+** to add one to their gifts without you knowing. Turn off **Share with household** on a wish to keep it to yourself, or use **⋯ → Wish List settings** to start every new one private. **⋯ → Show → My wishes only** hides everyone else’s.
+In a household the Wish List is on from the start, and new wishes are shared. The others see them on [your page in **People**](household-guide.md#3-add-yourselves) and on their own Wish List, where they can tap one to add it to their gifts without you knowing. Turn off **Share with household** on a wish to keep it to yourself, or use **⋯ → Wish List settings** to start every new one private. **⋯ → Show → My wishes only** hides everyone else’s.
 
 ### Recommendations
 

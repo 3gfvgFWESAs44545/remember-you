@@ -1,5 +1,127 @@
 part of 'planning_page.dart';
 
+List<Field> _fieldsFor(RecordKind kind) => [
+  field('title', kind == RecordKind.people ? 'Name' : 'Title', required: true),
+  ...switch (kind) {
+    RecordKind.people => [
+      field('date', 'Birthday', date: true),
+      field('relationship', 'Relationship'),
+      field('interests', 'Interests'),
+    ],
+    RecordKind.occasions => [
+      field('person', 'Person', relation: RecordKind.people),
+      field('date', 'Next occurrence', date: true, required: true),
+      field(
+        'recurrence',
+        'Repeats',
+        choices: ['Yearly', 'One-off', ...OccasionPreset.calendarRules.keys],
+      ),
+      field(
+        'lead',
+        'Remind me',
+        choices: [
+          '7 days before',
+          '14 days before',
+          '30 days before',
+          'On the day',
+        ],
+      ),
+    ],
+    RecordKind.gifts => [
+      field('person', 'Recipient', relation: RecordKind.people),
+      field('occasion', 'Occasion', relation: RecordKind.occasions),
+      field('cost', 'Budget or price'),
+      field('shop', 'Shop'),
+      field('status', 'Status', choices: ['Idea', 'To buy', 'Bought', 'Given']),
+      field(
+        'visibility',
+        'Visibility',
+        choices: ['Private surprise', 'Household'],
+      ),
+      field('link', 'Link'),
+    ],
+    RecordKind.renewals => [
+      field('date', 'Next due date', date: true, required: true),
+      field(
+        'recurrence',
+        'Repeats',
+        choices: [
+          'Yearly',
+          'Monthly',
+          'Quarterly',
+          'Every six months',
+          'Custom',
+          'One-off',
+        ],
+      ),
+      field(
+        'lead',
+        'Remind me',
+        choices: [
+          '30 days before',
+          '14 days before',
+          '7 days before',
+          'On the day',
+        ],
+      ),
+      field('provider', 'Provider'),
+      field('cost', 'Amount paid'),
+      field('reference', 'Reference'),
+      field('link', 'Link'),
+      field('person', 'Assigned to', relation: RecordKind.people),
+      field('visibility', 'Visibility', choices: ['Private', 'Household']),
+    ],
+    RecordKind.recommendations ||
+    RecordKind.tasks ||
+    RecordKind.catchUp ||
+    RecordKind.wishes => throw StateError('This kind does not use the planner'),
+  },
+  field('notes', 'Notes'),
+];
+
+/// Asks for the details of a record in a panel. Null when it's cancelled.
+Future<Map<String, String>?> _showEditor(
+  BuildContext context,
+  AppDatabase database,
+  String title,
+  List<Field> fields,
+  Map<String, String> values, {
+  Future<List<int>> Function(Map<String, String>)? schedule,
+  bool gift = false,
+}) async {
+  final kinds = fields.map((field) => field.relation).nonNulls.toSet();
+  final linked = <RecordKind, List<HouseholdRecord>>{};
+  try {
+    for (final kind in kinds) {
+      linked[kind] = gift && kind == RecordKind.people
+          ? await database.loadPeopleToBuyFor()
+          : await database.loadRecords(kind);
+    }
+  } catch (error, stack) {
+    logError(error, stack);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not load linked records. Try again.'),
+        ),
+      );
+    }
+    return null;
+  }
+  if (!context.mounted) return null;
+  return showEditSheet<Map<String, String>>(
+    context,
+    builder: (_) => _RecordEditor(
+      title: title,
+      fields: fields,
+      initial: values,
+      linked: linked,
+      household: database.isHousehold,
+      schedule: schedule,
+    ),
+  );
+}
+
 class _RecordEditor extends StatefulWidget {
   const _RecordEditor({
     required this.title,
@@ -8,11 +130,8 @@ class _RecordEditor extends StatefulWidget {
     required this.linked,
     required this.household,
     this.schedule,
-    this.canDelete = false,
   });
 
-  /// Shows Delete, which closes the editor with [deleteRequest].
-  final bool canDelete;
   final String title;
   final List<Field> fields;
   final Map<String, String> initial;
@@ -157,138 +276,117 @@ class _RecordEditorState extends State<_RecordEditor> {
     );
   }
 
+  void _save() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.pop(context, {
+      ..._values,
+      for (final field in widget.fields)
+        if (field.relation == null)
+          field.key: field.choices.isEmpty
+              ? _controllers[field.key]!.text.trim()
+              : _values[field.key] ?? field.choices.first,
+    });
+  }
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    scrollable: true,
-    content: SizedBox(
-      width: 400,
-      child: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.fields.isEmpty)
-              const Text('Mark this one-off occasion complete?'),
-            for (final field in widget.fields)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: field.relation != null
-                    ? _relationField(field)
-                    : field.choices.isNotEmpty
-                    ? DropdownButtonFormField<String>(
-                        initialValue: _values[field.key] ?? field.choices.first,
-                        isExpanded: true,
-                        decoration: InputDecoration(
-                          labelText: field.label,
-                          helperText: _visibilityHint(field),
-                          helperMaxLines: 4,
-                        ),
-                        items: [
-                          for (final choice in field.choices)
-                            DropdownMenuItem(
-                              value: choice,
-                              child: Text(
-                                choice,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: (value) {
-                          if (value == null) return;
-                          if (field.key == 'visibility') {
-                            setState(() {
-                              _values[field.key] = value;
-                            });
-                          } else {
-                            _values[field.key] = value;
-                          }
-                        },
-                      )
-                    : TextFormField(
-                        controller: _controllers[field.key],
-                        textCapitalization: switch (field.key) {
-                          'title' when field.label == 'Name' =>
-                            TextCapitalization.words,
-                          'title' ||
-                          'notes' ||
-                          'interests' ||
-                          'relationship' ||
-                          'provider' ||
-                          'shop' => TextCapitalization.sentences,
-                          _ => TextCapitalization.none,
-                        },
-                        keyboardType: field.key == 'link'
-                            ? TextInputType.url
-                            : null,
-                        decoration: InputDecoration(
-                          labelText: field.label,
-                          suffixIcon: field.date
-                              ? const Icon(Icons.calendar_today)
-                              : null,
-                        ),
-                        readOnly: field.date,
-                        onTap: field.date
-                            ? () => _pickDate(
-                                _controllers[field.key]!,
-                                field.after,
-                              )
-                            : null,
-                        maxLines: field.key == 'notes' ? 3 : 1,
-                        validator: (value) {
-                          if (field.required && (value ?? '').trim().isEmpty) {
-                            return 'Enter ${field.label.toLowerCase()}';
-                          }
-                          final after = field.after;
-                          if (after != null &&
-                              DateTime.tryParse(value ?? '')?.isAfter(after) !=
-                                  true) {
-                            return 'Choose a date after ${MaterialLocalizations.of(context).formatMediumDate(after)}';
-                          }
-                          return null;
-                        },
+  Widget build(BuildContext context) => EditSheet(
+    title: widget.title,
+    onSave: _save,
+    child: Form(
+      key: _form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.fields.isEmpty)
+            const Text('Mark this one-off occasion complete?'),
+          for (final field in widget.fields)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: field.relation != null
+                  ? _relationField(field)
+                  : field.choices.isNotEmpty
+                  ? DropdownButtonFormField<String>(
+                      initialValue: _values[field.key] ?? field.choices.first,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: field.label,
+                        helperText: _visibilityHint(field),
+                        helperMaxLines: 4,
                       ),
-              ),
-            if (widget.schedule != null)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.notifications_outlined),
-                title: const Text('Reminder schedule'),
-                subtitle: Text(_scheduleSummary),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: _editReminderSchedule,
-              ),
-          ],
-        ),
+                      items: [
+                        for (final choice in field.choices)
+                          DropdownMenuItem(
+                            value: choice,
+                            child: Text(
+                              choice,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        if (field.key == 'visibility') {
+                          setState(() {
+                            _values[field.key] = value;
+                          });
+                        } else {
+                          _values[field.key] = value;
+                        }
+                      },
+                    )
+                  : TextFormField(
+                      controller: _controllers[field.key],
+                      textCapitalization: switch (field.key) {
+                        'title' when field.label == 'Name' =>
+                          TextCapitalization.words,
+                        'title' ||
+                        'notes' ||
+                        'interests' ||
+                        'relationship' ||
+                        'provider' ||
+                        'shop' => TextCapitalization.sentences,
+                        _ => TextCapitalization.none,
+                      },
+                      keyboardType: field.key == 'link'
+                          ? TextInputType.url
+                          : null,
+                      decoration: InputDecoration(
+                        labelText: field.label,
+                        suffixIcon: field.date
+                            ? const Icon(Icons.calendar_today)
+                            : null,
+                      ),
+                      readOnly: field.date,
+                      onTap: field.date
+                          ? () =>
+                                _pickDate(_controllers[field.key]!, field.after)
+                          : null,
+                      maxLines: field.key == 'notes' ? 3 : 1,
+                      validator: (value) {
+                        if (field.required && (value ?? '').trim().isEmpty) {
+                          return 'Enter ${field.label.toLowerCase()}';
+                        }
+                        final after = field.after;
+                        if (after != null &&
+                            DateTime.tryParse(value ?? '')?.isAfter(after) !=
+                                true) {
+                          return 'Choose a date after ${MaterialLocalizations.of(context).formatMediumDate(after)}';
+                        }
+                        return null;
+                      },
+                    ),
+            ),
+          if (widget.schedule != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.notifications_outlined),
+              title: const Text('Reminder schedule'),
+              subtitle: Text(_scheduleSummary),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _editReminderSchedule,
+            ),
+        ],
       ),
     ),
-    actions: [
-      if (widget.canDelete)
-        TextButton(
-          onPressed: () => Navigator.pop(context, deleteRequest),
-          style: TextButton.styleFrom(
-            foregroundColor: inkFor(const Color(0xffb42318)),
-          ),
-          child: const Text('Delete'),
-        ),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (!_form.currentState!.validate()) return;
-          Navigator.pop(context, {
-            ..._values,
-            for (final field in widget.fields)
-              if (field.relation == null)
-                field.key: field.choices.isEmpty
-                    ? _controllers[field.key]!.text.trim()
-                    : _values[field.key] ?? field.choices.first,
-          });
-        },
-        child: const Text('Save'),
-      ),
-    ],
   );
 }

@@ -19,6 +19,8 @@ extension _LifeAdminPlanning on _PlanningPageState {
       next = dateValue(nextDue);
     }
     final values = await _showEditor(
+      context,
+      widget.database,
       repeats ? 'Record renewal' : 'Complete reminder',
       [
         if (repeats)
@@ -570,9 +572,16 @@ extension _LifeAdminPlanning on _PlanningPageState {
         SettingsGroup(
           children: [
             for (final (index, step) in steps.indexed)
-              CheckboxListTile(
-                controlAffinity: ListTileControlAffinity.leading,
-                value: step.done,
+              ListTile(
+                contentPadding: const EdgeInsets.only(left: 6, right: 16),
+                horizontalTitleGap: 8,
+                leading: Checkbox(
+                  semanticLabel: step.title,
+                  value: step.done,
+                  onChanged: _saving
+                      ? null
+                      : (_) => _tickStep(record, steps, index),
+                ),
                 title: Text(
                   step.title,
                   style: step.done
@@ -583,14 +592,7 @@ extension _LifeAdminPlanning on _PlanningPageState {
                       : null,
                 ),
                 subtitle: _stepDetails(record, steps, index),
-                onChanged: _saving
-                    ? null
-                    : (done) => _saveSteps(record, [
-                        for (final (other, item) in steps.indexed)
-                          other == index
-                              ? item.copyWith(done: done == true)
-                              : item,
-                      ]),
+                onTap: _saving ? null : () => _openStep(record, steps, index),
               ),
             ListTile(
               leading: const Icon(Icons.add_rounded),
@@ -610,7 +612,7 @@ extension _LifeAdminPlanning on _PlanningPageState {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: Text(
-              'To share the steps out, tap Edit and set Visibility to '
+              'To share the steps out, tap the pencil and set Visibility to '
               'Household.',
               style: TextStyle(fontSize: 13, color: muted),
             ),
@@ -678,20 +680,6 @@ extension _LifeAdminPlanning on _PlanningPageState {
                   : 'Mark as renewed',
             ),
           ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          children: [
-            TextButton(
-              onPressed: _saving ? null : () => _edit(record),
-              child: const Text('Edit'),
-            ),
-            TextButton(
-              onPressed: _saving ? null : () => _delete(record),
-              child: const Text('Delete'),
-            ),
-          ],
-        ),
         if (history.isNotEmpty) _renewalHistory(context, history),
       ],
     );
@@ -706,6 +694,111 @@ extension _LifeAdminPlanning on _PlanningPageState {
           expected: record.fields,
         ),
       );
+
+  /// The pencil and ⋯ for the Life Admin item that's open.
+  Widget _renewalButtons(int id) => FutureBuilder(
+    future: _records,
+    builder: (context, snapshot) {
+      final record = snapshot.data?.records
+          .where((record) => record.id == id)
+          .firstOrNull;
+      return record == null
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: ItemButtons(
+                title: record.fields['title']!,
+                enabled: !_saving,
+                menu: ItemMenu(
+                  edit: () => _edit(record),
+                  delete: () => _delete(record),
+                ),
+              ),
+            );
+    },
+  );
+
+  Future<void> _tickStep(
+    HouseholdRecord record,
+    List<OccasionTask> steps,
+    int index,
+  ) => _saveSteps(
+    record,
+    [...steps]..[index] = steps[index].copyWith(done: !steps[index].done),
+  );
+
+  /// Opens a step, with when to start it, who's doing it, and everything that
+  /// can be done to it.
+  Future<void> _openStep(
+    HouseholdRecord record,
+    List<OccasionTask> steps,
+    int index,
+  ) {
+    final step = steps[index];
+    return openPlanTask(
+      context,
+      step,
+      plan: record.fields['title']!,
+      facts: [
+        (
+          label: 'When to start',
+          value: step.done
+              ? ''
+              : stepLeadLabel(stepLeadDays(record.fields, step.title)),
+          run: () => _chooseLead(record, step.title),
+        ),
+        assigneeFact(
+          _sharedItem(record) ? _roster : HouseholdRoster.none,
+          assigned: step.assignedTo,
+          done: step.done,
+          run: () => _assignStep(record, steps, index),
+        ),
+      ],
+      onTick: () => _tickStep(record, steps, index),
+      onEdit: () => _renameStep(record, steps, index),
+      onDelete: () => _saveSteps(record, [...steps]..removeAt(index)),
+    );
+  }
+
+  /// Gives a step a new name. It keeps when it starts and who's doing it.
+  Future<void> _renameStep(
+    HouseholdRecord record,
+    List<OccasionTask> steps,
+    int index,
+  ) async {
+    final step = steps[index];
+    final title = await editLine(
+      context,
+      title: 'Edit step',
+      label: 'Step',
+      initial: step.title,
+    );
+    if (title == null || !mounted) return;
+    // Your own new wording isn't news to you.
+    if (_roster.isMe(step.assignedTo)) {
+      await notePlanTaskTaken(widget.database, record.id, title);
+    }
+    final days = stepLeadDays(record.fields, step.title);
+    final leads = readStepLeads(record.fields['stepLeads'])..remove(step.title);
+    if (days !=
+        defaultStepLeadDays(title, item: record.fields['title'] ?? '')) {
+      leads[title] = days;
+    }
+    await _change(
+      () => widget.database.saveRecord(
+        RecordKind.renewals,
+        {
+          ...record.fields,
+          'tasks': writeOccasionTasks(
+            [...steps]..[index] = step.copyWith(title: title),
+          ),
+          'stepLeads': jsonEncode(leads),
+        },
+        id: record.id,
+        expected: record.fields,
+      ),
+    );
+  }
 
   bool _sharedItem(HouseholdRecord record) =>
       record.fields['visibility'] == 'Household';
@@ -726,9 +819,6 @@ extension _LifeAdminPlanning on _PlanningPageState {
             roster: _roster,
             assigned: step.assignedTo,
             task: step.title,
-            onTap: _saving || step.done
-                ? null
-                : () => _assignStep(record, steps, index),
           )
         : null;
     if (step.done && assignee == null) return null;
@@ -737,28 +827,21 @@ extension _LifeAdminPlanning on _PlanningPageState {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (!step.done)
-          InkWell(
+          Row(
             key: ValueKey('step-lead-$index'),
-            borderRadius: BorderRadius.circular(8),
-            onTap: _saving ? null : () => _chooseLead(record, step.title),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.schedule_rounded, size: 15, color: accent),
-                  const SizedBox(width: 4),
-                  Text(
-                    stepLeadLabel(stepLeadDays(record.fields, step.title)),
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.schedule_rounded, size: 15, color: accent),
+              const SizedBox(width: 4),
+              Text(
+                stepLeadLabel(stepLeadDays(record.fields, step.title)),
+                style: TextStyle(
+                  color: accent,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
+            ],
           ),
         ?assignee,
       ],
@@ -849,33 +932,9 @@ extension _LifeAdminPlanning on _PlanningPageState {
     HouseholdRecord record,
     List<OccasionTask> steps,
   ) async {
-    final controller = TextEditingController();
-    final title = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add a step'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(labelText: 'Step'),
-          onSubmitted: (value) => Navigator.pop(context, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (title == null || title.trim().isEmpty || !mounted) return;
-    await _saveSteps(record, [...steps, planTask(title.trim())]);
+    final title = await editLine(context, title: 'Add a step', label: 'Step');
+    if (title == null || !mounted) return;
+    await _saveSteps(record, [...steps, planTask(title)]);
   }
 
   Future<void> _openLifeAdminSettings() async {

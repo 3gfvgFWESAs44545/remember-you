@@ -333,9 +333,8 @@ void main() {
     await tester.tap(find.text('Milo graduated uni'));
     await tester.pumpAndSettle();
     expect(find.text('Milestone'), findsOneWidget);
-    await tester.tap(find.byType(PopupMenuButton<String>));
-    await tester.pumpAndSettle();
-    expect(find.text('Edit milestone'), findsOneWidget);
+    expect(find.textContaining('Milo'), findsWidgets);
+    expect(find.byTooltip(RegExp('^Edit .*')).hitTestable(), findsOneWidget);
   });
 
   testWidgets('Occasions lists a milestone by its years', (tester) async {

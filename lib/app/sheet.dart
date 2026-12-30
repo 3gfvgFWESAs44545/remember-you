@@ -31,6 +31,7 @@ Future<T?> showSheet<T>(
   required WidgetBuilder builder,
   bool isScrollControlled = true,
   bool useSafeArea = false,
+  bool isDismissible = true,
   BoxConstraints? constraints,
 }) => showModalBottomSheet<T>(
   context: context,
@@ -38,6 +39,7 @@ Future<T?> showSheet<T>(
   showDragHandle: true,
   isScrollControlled: isScrollControlled,
   useSafeArea: useSafeArea,
+  isDismissible: isDismissible,
   constraints: constraints,
   backgroundColor: sheetColour,
   barrierColor: Colors.black.withValues(alpha: palette.dark ? .7 : .54),

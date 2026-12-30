@@ -11,7 +11,7 @@ import 'home_sections.dart';
 import '../../app/ry_icons.dart';
 import '../../app/sheet.dart';
 import '../../app/quick_add.dart';
-import '../lists/task_editor_page.dart';
+import '../lists/task_editor.dart';
 import '../people/about_you_page.dart';
 import '../people/add_chooser.dart';
 import '../people/people_gifts.dart';
@@ -22,6 +22,7 @@ import '../../data/keep_in_touch.dart';
 import '../people/person_setup_page.dart' show unknownBirthYear;
 import '../people/birthday_settings_page.dart' show birthdaysShowAgeKey;
 
+import '../../app/back.dart';
 import '../../app/design.dart';
 import '../../app/festive_art.dart';
 import '../../app/festive_cards.dart';
@@ -607,16 +608,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     child: Scaffold(
       body: NavigatorPopHandler(
         onPopWithResult: (result) =>
-            _sectionNavigator.currentState!.pop(result),
-        child: HeroControllerScope.none(
-          child: Navigator(
-            key: _sectionNavigator,
-            observers: [_sectionObserver],
-            onGenerateRoute: (settings) => MaterialPageRoute<void>(
-              settings: settings,
-              builder: (_) => ListenableBuilder(
-                listenable: _homeLooks,
-                builder: (context, _) => _buildHome(context),
+            _sectionNavigator.currentState!.maybePop(result),
+        child: BackClosesMenusFirst(
+          child: HeroControllerScope.none(
+            child: Navigator(
+              key: _sectionNavigator,
+              observers: [_sectionObserver],
+              onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => ListenableBuilder(
+                  listenable: _homeLooks,
+                  builder: (context, _) => _buildHome(context),
+                ),
               ),
             ),
           ),

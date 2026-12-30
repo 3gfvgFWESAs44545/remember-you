@@ -9,6 +9,8 @@ import 'package:remember_you/features/shopping/shopping_aisles.dart';
 import 'package:remember_you/features/shopping/shopping_page.dart';
 import 'package:remember_you/features/shopping/shopping_settings_page.dart';
 
+import 'support/item_sheet.dart';
+
 void main() {
   testWidgets('shopping settings reorder, rename and add aisles', (
     tester,
@@ -55,9 +57,9 @@ void main() {
       '["drinks","bakery","fresh"]',
     );
 
-    await tester.tap(find.byTooltip('Edit Fresh'));
+    await tester.tap(find.text('Fresh'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Name, icon and colour'));
+    await tester.tap(find.byTooltip('Edit Fresh'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'Fruit & Veg');
     await tester.tap(find.text('Save'));
@@ -133,15 +135,17 @@ void main() {
     ));
 
     // Hiding and renaming both leave the look alone.
-    Future<void> choose(String aisle, String action) async {
-      await tester.tap(find.byTooltip('Edit $aisle'));
+    Future<void> choose(String aisle, [String? action]) async {
+      await tester.tap(find.text(aisle));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(action));
+      await tester.tap(
+        action == null ? find.byTooltip('Edit $aisle') : find.text(action),
+      );
       await tester.pumpAndSettle();
     }
 
     await choose('Dog food', 'Hide when adding items');
-    await choose('Dog food', 'Name, icon and colour');
+    await choose('Dog food');
     await tester.enterText(find.byType(TextFormField), 'Treats for Rex');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -153,7 +157,7 @@ void main() {
     ));
 
     // The usual aisles can change too, and a name can't be used twice.
-    await choose('Frozen', 'Name, icon and colour');
+    await choose('Frozen');
     await tester.enterText(find.byType(TextFormField), 'treats for rex');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -275,27 +279,29 @@ void main() {
     await tester.tap(collected);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(catalogueSearch).controller!.text, 'bre');
-    final edit = find.descendant(
+    final bread = find.descendant(
       of: find.byType(ExpansionTile),
-      matching: find.byTooltip('Edit Bread'),
+      matching: find.widgetWithText(ListTile, 'Bread'),
     );
-    await tester.ensureVisible(edit);
+    await tester.ensureVisible(bread);
     await tester.pumpAndSettle();
-    await tester.tap(edit);
+    await tester.tap(bread);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit Bread'));
     await tester.pumpAndSettle();
     expect(find.text('Edit shopping item'), findsOneWidget);
     Future<void> pickAisle(String name) async {
       await tester.tap(find.widgetWithText(TextFormField, 'Aisle'));
       await tester.pumpAndSettle();
       final option = find.descendant(
-        of: find.byType(BottomSheet),
+        of: find.byType(BottomSheet).last,
         matching: find.text(name),
       );
       await tester.scrollUntilVisible(
         option,
         120,
         scrollable: find.descendant(
-          of: find.byType(BottomSheet),
+          of: find.byType(BottomSheet).last,
           matching: find.byType(Scrollable),
         ),
       );
@@ -450,7 +456,7 @@ void main() {
       MaterialApp(home: ShoppingPage(database: database)),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(CheckboxListTile, 'Chips'));
+    await tester.tap(tickBox('Chips'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Chips collected'), findsOneWidget);
@@ -479,20 +485,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Collected (1)'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Delete Sourdough'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await openAndPick(tester, 'Sourdough', 'Delete');
+    await tester.tap(find.text('Keep it'));
     await tester.pumpAndSettle();
     expect((await database.loadItems()).single.name, 'Sourdough');
-    await tester.tap(find.byTooltip('Delete Sourdough'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete item'));
+    await openAndPick(tester, 'Sourdough', 'Delete');
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(await database.loadItems(), isEmpty);
     expect(find.text('Collected (1)'), findsNothing);
   });
 
-  testWidgets('the add dialog restores a past item with its details', (
+  testWidgets('the add panel restores a past item with its details', (
     tester,
   ) async {
     final database = AppDatabase.withExecutor(NativeDatabase.memory());
@@ -508,14 +512,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add item'));
     await tester.pumpAndSettle();
-    final dialog = find.byType(AlertDialog);
+    final panel = find.byType(BottomSheet);
     await tester.enterText(
-      find.descendant(of: dialog, matching: find.byType(TextFormField)).first,
+      find.descendant(of: panel, matching: find.byType(TextFormField)).first,
       'sour',
     );
     await tester.pumpAndSettle();
     await tester.tap(
-      find.descendant(of: dialog, matching: find.text('Sourdough')),
+      find.descendant(of: panel, matching: find.text('Sourdough')),
     );
     await tester.pumpAndSettle();
     expect(find.text('Sourdough × 2'), findsOneWidget);

@@ -6,6 +6,8 @@ import 'package:remember_you/features/home/home_page.dart';
 import 'package:remember_you/features/life_admin/life_admin_steps.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 
+import 'support/item_sheet.dart';
+
 void main() {
   testWidgets('Life Admin shows the next step and lets you tick it off', (
     tester,
@@ -44,7 +46,7 @@ void main() {
       find.textContaining('What to do now', findRichText: true),
       findsOneWidget,
     );
-    await tester.tap(find.text('Check this year’s renewal price').last);
+    await tester.tap(tickBox('Check this year’s renewal price'));
     await tester.pumpAndSettle();
     final saved = await tester.runAsync(
       () => database.loadRecords(RecordKind.renewals),

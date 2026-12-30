@@ -5,6 +5,7 @@ import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/features/people/people_page.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 
+import 'support/item_sheet.dart';
 import 'support/quick_add.dart';
 
 void main() {
@@ -40,11 +41,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Rowan'));
     await tester.pumpAndSettle();
-    // Their page lists their gift ideas. Tapping one opens them all.
-    await tester.ensureVisible(find.text('Baking book'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Baking book'));
-    await tester.pumpAndSettle();
+    await pickOption(tester, 'Rowan', 'Gift ideas');
     expect(find.text('Gifts for Rowan'), findsOneWidget);
     expect(find.text('Baking book'), findsOneWidget);
     expect(find.text('Garden seeds'), findsOneWidget);

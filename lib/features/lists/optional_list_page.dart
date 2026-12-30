@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 
 import '../../app/date_style.dart';
 import '../../app/design.dart';
+import '../../app/item_sheet.dart';
 import '../../app/list_menu.dart';
 import '../../data/extra_tools.dart';
 import '../../data/app_database.dart';
@@ -19,7 +19,7 @@ import 'list_copy.dart';
 import 'list_options.dart';
 import 'wish_editor.dart';
 import 'wish_settings_page.dart';
-import 'task_editor_page.dart';
+import 'task_editor.dart';
 import 'task_settings_page.dart';
 import '../../log_error.dart';
 
@@ -86,8 +86,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
     AppList.wishes => RecordKind.wishes,
     _ => throw StateError('${widget.list.label} has its own page'),
   };
-
-  String get _itemName => widget.list == AppList.tasks ? 'task' : 'wish';
 
   @override
   void initState() {
@@ -199,27 +197,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
     if (mounted) _reload();
   }
 
-  Future<void> _setTaskDone(
-    HouseholdRecord record,
-    bool done,
-    _ListData data,
-  ) => _save(() async {
-    if (done) {
-      await completeTask(
-        widget.database,
-        record,
-        repeatFromDone: data.tasks?.repeatFromDone ?? false,
-      );
-    } else {
-      await widget.database.saveRecord(
-        _kind,
-        {...record.fields, 'complete': 'no', 'completedAt': ''},
-        id: record.id,
-        expected: record.fields,
-      );
-    }
-  });
-
   void _message(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -256,25 +233,35 @@ class _OptionalListPageState extends State<OptionalListPage> {
     });
   }
 
-  Future<void> _delete(HouseholdRecord record) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Delete $_itemName?'),
-        content: Text(record.fields['title']!),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+  Future<void> _openWish(HouseholdRecord wish, _ListData data) {
+    final mine = _mine(wish, data);
+    final member = mine ? null : data.members[_owner(wish)];
+    return openWish(
+      context,
+      wish,
+      list: mine
+          ? widget.list.label
+          : '${data.roster.nameOf((wish.fields['addedBy'] ?? '').trim())}’s '
+                'wishes',
+      seenBy: !mine || !widget.database.isHousehold
+          ? ''
+          : wish.fields['visibility'] == 'Household'
+          ? 'Your household'
+          : 'Only you',
+      planned: member != null && isWishPlanned(wish, member.gifts),
+      onPlan: member == null ? null : () => _plan(member.person, wish),
+      onEdit: mine ? () => _edit(data, wish) : null,
+      onDelete: mine ? () => _deleteWish(wish) : null,
     );
-    if (confirmed != true || !mounted) return;
+  }
+
+  Future<void> _deleteWish(HouseholdRecord record) async {
+    final confirmed = await confirmDelete(
+      context,
+      title: 'Delete this wish?',
+      detail: record.fields['title']!,
+    );
+    if (!confirmed || !mounted) return;
     await _save(
       () => widget.database.deleteRecord(
         _kind,
@@ -294,21 +281,6 @@ class _OptionalListPageState extends State<OptionalListPage> {
   /// Who a shared wish belongs to, by their lower-case name or login.
   static String _owner(HouseholdRecord wish) =>
       (wish.fields['addedBy'] ?? '').trim().toLowerCase();
-
-  Future<void> _copyWish(HouseholdRecord wish) async {
-    final message = [
-      wish.fields['title']!,
-      if ((wish.fields['link'] ?? '').isNotEmpty) wish.fields['link']!,
-      if ((wish.fields['notes'] ?? '').isNotEmpty) wish.fields['notes']!,
-    ].join('\n');
-    try {
-      await Clipboard.setData(ClipboardData(text: message));
-      if (mounted) _message('Copied. Paste it into a message to share.');
-    } catch (error, stack) {
-      logError(error, stack);
-      if (mounted) _message('Could not copy the wish.');
-    }
-  }
 
   /// How someone's name reads to whoever is sent the list, where "Me" would
   /// be them.
@@ -467,8 +439,13 @@ class _OptionalListPageState extends State<OptionalListPage> {
                           value: fields['complete'] == 'yes',
                           onChanged: _saving
                               ? null
-                              : (checked) =>
-                                    _setTaskDone(record, checked == true, data),
+                              : (checked) => _save(
+                                  () => setTaskDone(
+                                    widget.database,
+                                    record,
+                                    checked == true,
+                                  ),
+                                ),
                         ),
                         title: Text(
                           title,
@@ -480,54 +457,47 @@ class _OptionalListPageState extends State<OptionalListPage> {
                               : null,
                         ),
                         subtitle: footer,
-                        onTap: _saving ? null : () => _edit(data, record),
+                        onTap: _saving
+                            ? null
+                            : () => openTask(
+                                context,
+                                widget.database,
+                                record,
+                                save: _save,
+                              ),
                       )
-                    : ListTile(title: Text(title), subtitle: footer),
+                    : ListTile(
+                        title: Text(title),
+                        subtitle: footer,
+                        onTap: _saving ? null : () => _openWish(record, data),
+                      ),
               ),
               if (task && assignee.isNotEmpty)
-                Tooltip(
-                  message: data.roster.isMe(assignee)
-                      ? 'You’re doing it'
-                      : '${data.roster.nameOf(assignee)} is doing it',
-                  child: AssigneeFace(
-                    roster: data.roster,
-                    assigned: assignee,
-                    radius: 14,
+                Padding(
+                  padding: const EdgeInsets.only(right: 14),
+                  child: Tooltip(
+                    message: data.roster.isMe(assignee)
+                        ? 'You’re doing it'
+                        : '${data.roster.nameOf(assignee)} is doing it',
+                    child: AssigneeFace(
+                      roster: data.roster,
+                      assigned: assignee,
+                      radius: 14,
+                    ),
                   ),
                 ),
               if (!mine)
                 if (data.members[_owner(record)] case final member?)
-                  PlanWishButton(
-                    wish: record,
-                    planned: isWishPlanned(record, member.gifts),
-                    onPlan: _saving ? null : () => _plan(member.person, record),
-                  ),
-              PopupMenuButton<String>(
-                tooltip: 'Options for $title',
-                icon: const Icon(Icons.more_horiz_rounded),
-                enabled: !_saving,
-                onSelected: (action) {
-                  switch (action) {
-                    case 'edit':
-                      _edit(data, record);
-                    case 'delete':
-                      _delete(record);
-                    case 'copy':
-                      _copyWish(record);
-                  }
-                },
-                itemBuilder: (_) => [
-                  if (wish)
-                    const PopupMenuItem(
-                      value: 'copy',
-                      child: Text('Copy wish'),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: PlanWishButton(
+                      wish: record,
+                      planned: isWishPlanned(record, member.gifts),
+                      onPlan: _saving
+                          ? null
+                          : () => _plan(member.person, record),
                     ),
-                  if (mine) ...[
-                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
-                ],
-              ),
+                  ),
             ],
           ),
         ],

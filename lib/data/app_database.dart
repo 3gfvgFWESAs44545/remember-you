@@ -448,16 +448,19 @@ class AppDatabase extends GeneratedDatabase {
     ),
   );
 
-  Future<void> deleteCollectedItem(ShoppingItem item) =>
+  /// Deletes an item, on the list or ticked off, unless it has changed since
+  /// it was loaded.
+  Future<void> deleteShoppingItem(ShoppingItem item) =>
       _changeShopping(() async {
         final removed = await customUpdate(
           '''
           DELETE FROM shopping_items
-          WHERE id = ? AND checked = 1 AND name COLLATE BINARY = ?
+          WHERE id = ? AND checked = ? AND name COLLATE BINARY = ?
             AND aisle COLLATE BINARY = ? AND quantity = ? AND notes = ?
           ''',
           variables: [
             Variable(item.id),
+            Variable(item.checked ? 1 : 0),
             Variable(item.name),
             Variable(item.aisle),
             Variable(item.quantity),

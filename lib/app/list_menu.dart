@@ -139,14 +139,22 @@ class ListSheet extends StatelessWidget {
     super.key,
     required this.title,
     this.detail = '',
-    required this.child,
+    this.trailing,
+    this.child,
     this.footer,
+    this.tall = false,
   });
 
   final String title;
   final String detail;
-  final Widget child;
+
+  /// Buttons beside the title.
+  final Widget? trailing;
+  final Widget? child;
   final Widget? footer;
+
+  /// Fills the screen if it needs to, for a form.
+  final bool tall;
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -155,7 +163,9 @@ class ListSheet extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 680,
-          maxHeight: MediaQuery.sizeOf(context).height * .82,
+          maxHeight: tall
+              ? double.infinity
+              : MediaQuery.sizeOf(context).height * .82,
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
@@ -163,23 +173,41 @@ class ListSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        if (detail.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(detail, style: TextStyle(color: muted)),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
+                  if (trailing != null) ...[
+                    const SizedBox(width: 12),
+                    trailing!,
+                  ],
+                ],
               ),
-              if (detail.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(detail, style: TextStyle(color: muted)),
-                ),
-              const SizedBox(height: 14),
-              Flexible(child: SingleChildScrollView(child: child)),
+              if (child != null) ...[
+                const SizedBox(height: 14),
+                Flexible(child: SingleChildScrollView(child: child)),
+              ],
               if (footer != null) ...[const SizedBox(height: 14), footer!],
             ],
           ),

@@ -185,9 +185,7 @@ void main() {
 
     await tester.tap(find.text('Leaving do'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit occasion'));
+    await tester.tap(find.byTooltip('Edit Leaving do'));
     await tester.pumpAndSettle();
     // Repeating it gives it a date to come, which switches it back on.
     await tester.tap(find.text('One-off'));

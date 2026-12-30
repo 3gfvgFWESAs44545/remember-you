@@ -199,4 +199,26 @@ Future<void> completeTask(
   await database.takeListPlace(AppList.tasks, '${task.id}', '$comesBackAs');
 });
 
+/// Ticks a task off, or puts it back on the list.
+Future<void> setTaskDone(
+  AppDatabase database,
+  HouseholdRecord task,
+  bool done,
+) async {
+  if (done) {
+    await completeTask(
+      database,
+      task,
+      repeatFromDone: (await loadTaskPreferences(database)).repeatFromDone,
+    );
+    return;
+  }
+  await database.saveRecord(
+    RecordKind.tasks,
+    {...task.fields, 'complete': 'no', 'completedAt': ''},
+    id: task.id,
+    expected: task.fields,
+  );
+}
+
 DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);

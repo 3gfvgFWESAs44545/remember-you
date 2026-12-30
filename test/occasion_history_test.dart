@@ -8,6 +8,7 @@ import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/features/occasions/planning_page.dart';
 
+import 'support/item_sheet.dart';
 import 'support/quick_add.dart';
 
 void main() {
@@ -92,8 +93,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // History opens on last year and steps back a year.
-      await tester.tap(find.byTooltip('History'));
-      await tester.pumpAndSettle();
+      await pickOption(tester, 'Christmas', 'Past years');
       expect(find.text('Christmas 2025'), findsOneWidget);
       expect(find.text('Scarf'), findsOneWidget);
       expect(find.text('Order the turkey'), findsOneWidget);
@@ -124,10 +124,10 @@ void main() {
       ))!.singleWhere((gift) => gift.fields['title'] == 'Pottery class');
       expect(pottery.fields['occasionOccurrence'], '2');
 
-      // Each gift can be deleted from the plan.
-      await tester.tap(find.byTooltip('Delete Board game'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      // Each gift can be deleted from the plan,
+      // but not before it's asked.
+      await openAndPick(tester, 'Board game', 'Delete');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
       expect(find.text('Board game'), findsNothing);
     },
@@ -189,10 +189,10 @@ void main() {
     expect(find.text('Borrow more chairs'), findsOneWidget);
 
     // Its tasks and gifts can still be ticked off.
-    await tester.tap(find.text('Hang the bunting'));
+    await tester.tap(tickBox('Hang the bunting'));
     await tester.pumpAndSettle();
     expect(find.text('Not done'), findsNothing);
-    await tester.tap(find.text('Plant pot'));
+    await tester.tap(tickBox('Plant pot'));
     await tester.pumpAndSettle();
     expect(find.text('Not bought'), findsNothing);
     // The + adds to the year showing, not next year's plan.
@@ -266,9 +266,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('History'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Bake a cake'));
+    await pickOption(tester, 'Emma\'s birthday', 'Past years');
+    await tester.tap(tickBox('Bake a cake'));
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();

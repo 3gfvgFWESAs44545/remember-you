@@ -333,7 +333,7 @@ void main() {
     expect(await loadUsuals(database), {'bread', 'milk', 'eggs'});
 
     await renameShoppingItem(database, 'Bread', 'Brown bread');
-    await forgetUsual(database, 'Milk');
+    await setUsual(database, 'Milk', false);
     expect(await loadUsuals(database), {'brown bread', 'eggs'});
   });
 
