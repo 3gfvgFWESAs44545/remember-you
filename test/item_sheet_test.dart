@@ -257,6 +257,8 @@ void main() {
     await tap(tester, find.text('Toolbox'));
     await tap(tester, button('Mark as bought'));
     expect(await saved(), ('Bought', 'yes'));
+    // It's folded away with everything else that's bought.
+    await tap(tester, find.text('Bought (1)'));
     await tap(tester, find.text('Toolbox'));
     await tap(tester, button('Put it back to buy'));
     expect(await saved(), ('To buy', 'no'));

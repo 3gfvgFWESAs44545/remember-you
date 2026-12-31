@@ -136,19 +136,195 @@ extension _GiftPlanning on _PlanningPageState {
         ),
       );
 
-  /// Which gifts show is all there is to choose, so it opens straight there.
   Widget _giftMenuButton() => ListMenuButton(
     label: 'Gift options',
     narrowed: _giftFilter != _GiftFilter.all,
-    onPressed: () => pickWhatShows(
+    onPressed: () => showListMenu(
       context,
-      selected: _giftFilter,
-      options: const {
-        _GiftFilter.all: 'All gifts',
-        _GiftFilter.toGet: 'Still to get',
-        _GiftFilter.bought: 'Bought',
-      },
-      onPicked: (filter) => _update(() => _giftFilter = filter),
+      title: 'Gift options',
+      actions: [
+        (
+          art: 'menu-show',
+          label: 'Show',
+          detail: _giftFilter.label,
+          run: () => pickWhatShows(
+            context,
+            selected: _giftFilter,
+            options: {
+              for (final filter in _GiftFilter.values) filter: filter.label,
+            },
+            onPicked: (filter) => _update(() => _giftFilter = filter),
+          ),
+        ),
+        (
+          art: 'menu-sort',
+          label: 'Sort by',
+          detail: _shownGiftSort.label,
+          run: _pickGiftSort,
+        ),
+      ],
+    ),
+  );
+
+  /// One person's gifts can't be sorted by who they're for.
+  _GiftSort get _shownGiftSort =>
+      widget.giftRecipient != null && _giftSort == _GiftSort.person
+      ? _GiftSort.newest
+      : _giftSort;
+
+  Future<void> _pickGiftSort() async {
+    final picked = await pickFromList<_GiftSort>(
+      context,
+      title: 'Sort by',
+      detail: widget.database.isHousehold
+          ? 'Only changes it on your phone'
+          : '',
+      selected: _shownGiftSort,
+      choices: [
+        for (final sort in _GiftSort.values)
+          if (sort != _GiftSort.person || widget.giftRecipient == null)
+            (value: sort, label: sort.label, detail: sort.detail),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    await _change(
+      () => widget.database.writeSetting(_giftSortKey, picked.value.name),
+    );
+  }
+
+  /// [gifts] as they're sorted, in groups with a heading each when that's by
+  /// person or occasion. Whatever has neither goes last.
+  List<({String? heading, List<HouseholdRecord> gifts})> _sortedGifts(
+    Iterable<HouseholdRecord> gifts,
+    Map<int, HouseholdRecord> people,
+  ) {
+    // Record numbers go up, so the last added has the highest.
+    final newest = gifts.toList()..sort((a, b) => b.id.compareTo(a.id));
+    String name(HouseholdRecord gift) => gift.fields['title']!.toLowerCase();
+    final today = dateValue(DateTime.now());
+    // Dates that have been, or that aren't known, go after what's coming up.
+    String date(HouseholdRecord gift) {
+      final date = gift.fields['occasionDate'] ?? '';
+      return date.compareTo(today) < 0 ? '9999' : date;
+    }
+
+    switch (_shownGiftSort) {
+      case _GiftSort.newest:
+        return [(heading: null, gifts: newest)];
+      case _GiftSort.name:
+        return [
+          (
+            heading: null,
+            gifts: newest..sort((a, b) => name(a).compareTo(name(b))),
+          ),
+        ];
+      case _GiftSort.person || _GiftSort.occasion:
+        final byPerson = _shownGiftSort == _GiftSort.person;
+        final groups = <String, List<HouseholdRecord>>{};
+        final headings = <String, String>{};
+        for (final gift in newest) {
+          final heading =
+              ((byPerson
+                          ? _giftRecipientName(gift, people)
+                          : gift.fields['occasion']) ??
+                      '')
+                  .trim();
+          final key = heading.toLowerCase();
+          headings.putIfAbsent(key, () => heading);
+          (groups[key] ??= []).add(gift);
+        }
+        String soonest(String key) => groups[key]!
+            .map(date)
+            .reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+        final keys = groups.keys.toList()
+          ..sort((a, b) {
+            if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
+            final first = byPerson ? 0 : soonest(a).compareTo(soonest(b));
+            return first == 0 ? a.compareTo(b) : first;
+          });
+        return [
+          for (final key in keys)
+            (
+              heading: key.isNotEmpty
+                  ? headings[key]
+                  : byPerson
+                  ? 'No one chosen yet'
+                  : 'No occasion yet',
+              gifts: groups[key]!,
+            ),
+        ];
+    }
+  }
+
+  /// Ideas still to get, with what's been bought folded away underneath, the
+  /// way Shopping keeps what's been collected. Searching for something or
+  /// choosing to see only what's bought opens it out.
+  List<Widget> _giftRows(
+    Iterable<HouseholdRecord> gifts,
+    Map<int, HouseholdRecord> people,
+  ) {
+    final ideas = gifts.where(isGiftOutstanding).toList();
+    final bought = [
+      for (final group in _sortedGifts(
+        gifts.where((gift) => !isGiftOutstanding(gift)),
+        people,
+      ))
+        ...group.gifts,
+    ];
+    Widget card(HouseholdRecord gift) => Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: _giftTile(gift, _giftRecipientName(gift, people)),
+    );
+    final searching = _giftSearch.text.trim().isNotEmpty;
+    return [
+      for (final group in _sortedGifts(ideas, people)) ...[
+        if (group.heading case final heading?) SettingsLabel(heading),
+        for (final gift in group.gifts) card(gift),
+      ],
+      if (bought.isNotEmpty)
+        if (searching || _giftFilter == _GiftFilter.bought) ...[
+          if (searching) SettingsLabel('Bought (${bought.length})'),
+          for (final gift in bought) card(gift),
+        ] else ...[
+          if (ideas.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
+              child: Text(
+                'Everything’s bought. New ideas will show here.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: muted),
+              ),
+            ),
+          _boughtCard(bought, people),
+        ],
+    ];
+  }
+
+  Widget _boughtCard(
+    List<HouseholdRecord> bought,
+    Map<int, HouseholdRecord> people,
+  ) => Card(
+    margin: const EdgeInsets.only(bottom: 10),
+    clipBehavior: Clip.antiAlias,
+    child: ExpansionTile(
+      key: const ValueKey('bought-gifts'),
+      initiallyExpanded: _boughtExpanded,
+      onExpansionChanged: (expanded) => _boughtExpanded = expanded,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+      leading: const PaintedTile('present-green', size: 44),
+      title: Text(
+        'Bought (${bought.length})',
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: Text('Your previous ideas', style: TextStyle(color: muted)),
+      children: [
+        for (final gift in bought) ...[
+          const Divider(height: 1, indent: 18, endIndent: 18),
+          _giftTile(gift, _giftRecipientName(gift, people)),
+        ],
+      ],
     ),
   );
 
@@ -393,40 +569,40 @@ extension _GiftPlanning on _PlanningPageState {
     onDelete: () => _deleteRecord(gift),
   );
 
-  Widget _personOrGiftCard(
-    BuildContext context,
-    HouseholdRecord record, {
-    String? recipientName,
-  }) {
-    final values = {...record.fields, 'person': ?recipientName};
+  Widget _giftTile(HouseholdRecord record, String? recipientName) {
+    final values = record.fields;
+    final subtitle = [
+      if (widget.giftRecipient == null) recipientName,
+      values['occasion'],
+      values['cost'],
+    ].nonNulls.where((value) => value.isNotEmpty).join(' · ');
+    return ListTile(
+      key: ValueKey('gift-${record.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      leading: PaintedTile(giftArt(record), size: 44),
+      title: Text(
+        values['title']!,
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: Text(
+        [
+          if (subtitle.isNotEmpty) subtitle,
+          values['visibility'] == 'Household'
+              ? 'Household'
+              : 'Private surprise',
+        ].join('\n'),
+      ),
+      trailing: GiftStatusLabel(record),
+      onTap: _saving ? null : () => _openGift(record, recipientName),
+    );
+  }
+
+  Widget _personCard(BuildContext context, HouseholdRecord record) {
+    final values = record.fields;
     final title = values['title']!;
-    final gift = widget.kind == RecordKind.gifts;
-    final shared = values['visibility'] == 'Household';
-    final subtitle = gift
-        ? [
-            if (widget.giftRecipient == null) values['person'],
-            values['occasion'],
-            values['cost'],
-          ].nonNulls.where((value) => value.isNotEmpty).join(' · ')
-        : widget.kind == RecordKind.people
+    final subtitle = widget.kind == RecordKind.people
         ? _birthdayLine(values)
         : _subtitle(context, values);
-    if (gift) {
-      return ListTile(
-        key: ValueKey('gift-${record.id}'),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        leading: PaintedTile(giftArt(record), size: 44),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text(
-          [
-            if (subtitle.isNotEmpty) subtitle,
-            shared ? 'Household' : 'Private surprise',
-          ].join('\n'),
-        ),
-        trailing: GiftStatusLabel(record),
-        onTap: _saving ? null : () => _openGift(record, recipientName),
-      );
-    }
     // Tapping someone opens their birthday page, full screen like an
     // occasion. Its person button has their details, gift ideas and Edit.
     if (widget.kind == RecordKind.people &&
@@ -590,4 +766,19 @@ extension _GiftPlanning on _PlanningPageState {
             ),
     ),
   );
+}
+
+const _giftSortKey = 'giftIdeasSort';
+
+/// How gift ideas are sorted, kept on this phone like the lists' own orders.
+enum _GiftSort {
+  newest('Newest first', 'Last added at the top'),
+  person('Who it’s for', 'Grouped by person'),
+  occasion('Occasion', 'Soonest first'),
+  name('A to Z', 'By name');
+
+  const _GiftSort(this.label, this.detail);
+
+  final String label;
+  final String detail;
 }
