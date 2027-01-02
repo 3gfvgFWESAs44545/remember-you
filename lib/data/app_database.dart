@@ -30,6 +30,10 @@ const householdMembersKey = 'householdGitHubMembers';
 /// The version each household member last opened the household with.
 const householdVersionsKey = 'householdMemberVersions';
 
+/// Starts the setting that says who was last told a task is theirs, in lower
+/// case. The task's number follows.
+const taskNoticePrefix = 'taskAssignmentNotice.';
+
 /// The household's data version when it didn't match this phone's at the last
 /// sync. Missing when they match.
 const householdLockedAtKey = 'householdLockedAtVersion';
@@ -240,10 +244,22 @@ class AppDatabase extends GeneratedDatabase {
         final kept = await _keepSurprise(kind, fields, id);
         final saved = await _storeRecord(kind, kept, id: id);
         if (journal) await _journalPlanningRecord(kind, saved, kept);
+        if (kind == RecordKind.tasks) await _noteOwnTask(saved, kept);
         return saved;
       });
     }
     return _storeRecord(kind, fields, id: id);
+  }
+
+  /// A task saved on this phone for whoever uses it isn't news to them, so
+  /// they're only told about tasks that arrive from someone else's.
+  Future<void> _noteOwnTask(int id, Map<String, String> fields) async {
+    if (!isHousehold) return;
+    final me = await readSetting(householdLoginKey) ?? '';
+    if (me.isNotEmpty &&
+        GitHubHouseholdSync.sameMember(fields['assignedTo'] ?? '', me)) {
+      await writeSetting('$taskNoticePrefix$id', me.toLowerCase());
+    }
   }
 
   Future<int> _storeRecord(

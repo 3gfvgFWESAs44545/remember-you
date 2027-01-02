@@ -119,8 +119,6 @@ OccasionProgress reminderPlanProgress(
   );
 }
 
-const _assignmentNoticePrefix = 'taskAssignmentNotice.';
-
 typedef _Scheduled = ({
   int id,
   timezone.TZDateTime at,
@@ -612,15 +610,15 @@ class ReminderNotifications {
       }
       final taskIds = {for (final task in tasks) '${task.id}'};
       for (final key in taskSettings.keys) {
-        if (key.startsWith(_assignmentNoticePrefix) &&
-            !taskIds.contains(key.substring(_assignmentNoticePrefix.length))) {
+        if (key.startsWith(taskNoticePrefix) &&
+            !taskIds.contains(key.substring(taskNoticePrefix.length))) {
           await source.deleteSetting(key);
         }
       }
       for (final task in tasks) {
         if (keptElsewhere.contains(task.id)) continue;
         final fields = task.fields;
-        final marker = '$_assignmentNoticePrefix${task.id}';
+        final marker = '$taskNoticePrefix${task.id}';
         if (!taskReminderApplies(
           fields,
           household: source.isHousehold,

@@ -26,7 +26,7 @@ const _phoneOnlySettings = {
   householdVersionsKey,
   householdLockedAtKey,
 };
-const _phoneOnlySettingPrefixes = ['taskAssignmentNotice.', 'planTaskNotice.'];
+const _phoneOnlySettingPrefixes = [taskNoticePrefix, 'planTaskNotice.'];
 
 bool _backsUpSetting(String key) =>
     !_phoneOnlySettings.contains(key) &&

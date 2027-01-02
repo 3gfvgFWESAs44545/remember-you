@@ -12,6 +12,7 @@ import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/occasion_plans.dart';
 import 'package:remember_you/data/occasion_rollover.dart';
 import 'package:remember_you/data/task_assignment.dart';
+import 'package:remember_you/data/task_repeat.dart';
 import 'package:remember_you/features/lists/assignee.dart';
 import 'package:remember_you/features/lists/optional_list_page.dart';
 import 'package:remember_you/data/extra_tools.dart';
@@ -80,6 +81,30 @@ Future<void> _give(WidgetTester tester, String chip, String name) async {
   expect(find.text('Who’s doing it?'), findsOneWidget);
   await tester.tap(find.bySemanticsLabel(name).last);
   await tester.pumpAndSettle();
+}
+
+/// Stands in for Android's notifications, and lists what the app asks of it.
+List<MethodCall> _notificationCalls(WidgetTester tester) {
+  debugDefaultTargetPlatformOverride = TargetPlatform.android;
+  AndroidFlutterLocalNotificationsPlugin.registerWith();
+  final calls = <MethodCall>[];
+  const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+  const zones = MethodChannel('flutter_timezone');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(zones, (_) async => 'Europe/London');
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    calls.add(call);
+    return switch (call.method) {
+      'initialize' => true,
+      'pendingNotificationRequests' || 'getActiveNotifications' => [],
+      _ => null,
+    };
+  });
+  addTearDown(() {
+    messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(zones, null);
+  });
+  return calls;
 }
 
 void main() {
@@ -345,25 +370,7 @@ void main() {
   });
 
   testWidgets('being given checklist tasks is announced once', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    AndroidFlutterLocalNotificationsPlugin.registerWith();
-    final calls = <MethodCall>[];
-    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
-    const zones = MethodChannel('flutter_timezone');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(zones, (_) async => 'Europe/London');
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      return switch (call.method) {
-        'initialize' => true,
-        'pendingNotificationRequests' || 'getActiveNotifications' => [],
-        _ => null,
-      };
-    });
-    addTearDown(() {
-      messenger.setMockMethodCallHandler(channel, null);
-      messenger.setMockMethodCallHandler(zones, null);
-    });
+    final calls = _notificationCalls(tester);
     await tester.runAsync(() async {
       final home = AppDatabase.withExecutor(NativeDatabase.memory());
       addTearDown(home.close);
@@ -429,6 +436,92 @@ void main() {
         planTask('Invites', assignedTo: 'robin'),
       ]);
       expect(await shown(), isEmpty);
+    });
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a task you give yourself isn’t announced, one from others is', (
+    tester,
+  ) async {
+    final calls = _notificationCalls(tester);
+    await tester.runAsync(() async {
+      final home = AppDatabase.withExecutor(NativeDatabase.memory());
+      addTearDown(home.close);
+      await home.initialize();
+      await home.writeSetting('notifications', 'enabled');
+      final robin = await _phone('Robin');
+      final sam = await _phone('sam-hub');
+      final reminders = ReminderNotifications(
+        robin,
+        settingsDatabase: home,
+        workspaceId: 'owner/shared-data',
+      );
+      Future<List<String>> bodies(String method) async {
+        calls.clear();
+        await reminders.refresh();
+        return [
+          for (final call in calls)
+            if (call.method == method)
+              '${call.arguments['title']} ${call.arguments['body']}',
+        ];
+      }
+
+      Future<HouseholdRecord> task(AppDatabase phone, String title) async =>
+          (await phone.loadRecords(
+            RecordKind.tasks,
+          )).lastWhere((task) => task.fields['title'] == title);
+
+      // Made for yourself, whatever the capitals. Its reminders still come.
+      await robin.saveRecord(RecordKind.tasks, {
+        'title': 'Book the vet',
+        'assignedTo': 'robin',
+        'date': _inDays(5),
+        'repeat': 'weekly',
+      });
+      expect(await bodies('show'), isEmpty);
+      expect(await bodies('zonedSchedule'), contains(contains('Book the vet')));
+
+      // Nor is it news when it comes round again after you tick it off.
+      await completeTask(
+        robin,
+        await task(robin, 'Book the vet'),
+        repeatFromDone: false,
+      );
+      expect(await robin.loadRecords(RecordKind.tasks), hasLength(2));
+      expect(await bodies('show'), isEmpty);
+
+      // Taking on a task that was anyone's isn't either.
+      await robin.saveRecord(RecordKind.tasks, {'title': 'Buy paint'});
+      final paint = await task(robin, 'Buy paint');
+      await robin.saveRecord(RecordKind.tasks, {
+        ...paint.fields,
+        'assignedTo': 'Robin',
+      }, id: paint.id);
+      expect(await bodies('show'), isEmpty);
+
+      // Someone else giving you one still is, once.
+      await sam.saveRecord(RecordKind.tasks, {
+        'title': 'Water the plants',
+        'assignedTo': 'Robin',
+      });
+      await robin.applySharedHousehold(await sam.loadSharedHousehold());
+      expect((await bodies('show')).single, contains('Water the plants'));
+      expect(await bodies('show'), isEmpty);
+
+      // So is getting one back that you'd handed over.
+      await robin.saveRecord(RecordKind.tasks, {
+        ...(await task(robin, 'Buy paint')).fields,
+        'assignedTo': 'sam-hub',
+      }, id: paint.id);
+      expect(await bodies('show'), isEmpty);
+      await sam.applySharedHousehold(await robin.loadSharedHousehold());
+      final handed = await task(sam, 'Buy paint');
+      await sam.saveRecord(RecordKind.tasks, {
+        ...handed.fields,
+        'assignedTo': 'Robin',
+      }, id: handed.id);
+      await robin.applySharedHousehold(await sam.loadSharedHousehold());
+      expect((await bodies('show')).single, contains('Buy paint'));
     });
     debugDefaultTargetPlatformOverride = null;
   });
