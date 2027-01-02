@@ -9,6 +9,7 @@ import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
 import '../people/people_gifts.dart';
 import 'assignee.dart';
+import 'repeat_options.dart';
 
 /// Opens a task's panel. Whatever is picked there goes through [save], so the
 /// page behind can wait for it and show what changed.
@@ -98,6 +99,7 @@ Future<bool> editTask(
       roster: roster,
       myId: me,
       allowRepeats: preferences.allowRepeats,
+      repeatFromDone: preferences.repeatFromDone,
       assignToMe: preferences.assignToMe,
       personId: personId,
     ),
@@ -121,6 +123,7 @@ class TaskEditor extends StatefulWidget {
     required this.people,
     required this.roster,
     required this.allowRepeats,
+    this.repeatFromDone = false,
     required this.assignToMe,
     this.personId,
     this.myId,
@@ -133,6 +136,9 @@ class TaskEditor extends StatefulWidget {
   final List<HouseholdRecord> people;
   final HouseholdRoster roster;
   final bool allowRepeats;
+
+  /// How repeats are counted until a task says otherwise.
+  final bool repeatFromDone;
   final bool assignToMe;
   final int? personId;
 
@@ -151,7 +157,33 @@ class _TaskEditorState extends State<TaskEditor> {
   late int? _person =
       widget.personId ?? int.tryParse(_fields['personId'] ?? '');
   late DateTime? _date = DateTime.tryParse(_fields['date'] ?? '');
-  late TaskRepeat? _repeat = TaskRepeat.parse(_fields['repeat']);
+  late TaskRepeat? _repeat = _counted(TaskRepeat.parse(_fields['repeat']));
+
+  /// [repeat] saying how it's counted, where it was left to the setting. Set
+  /// weekdays are a schedule whatever the setting says.
+  TaskRepeat? _counted(TaskRepeat? repeat) {
+    if (repeat == null || repeat.fromDone != null) return repeat;
+    return TaskRepeat.parse(
+      '${repeat.value};'
+      '${widget.repeatFromDone && (repeat is! Weekly || repeat.weekdays.isEmpty) ? 'done' : 'due'}',
+    );
+  }
+
+  /// What to save. A schedule names its day, so a task due on the 31st goes
+  /// back to the 31st after February.
+  TaskRepeat? get _repeatToSave => switch ((_repeat, _date)) {
+    (
+      Weekly(:final weeks, weekdays: Set(isEmpty: true), fromDone: false),
+      final date?,
+    ) =>
+      Weekly({date.weekday}, weeks: weeks, fromDone: false),
+    (Monthly(:final months, on: null, fromDone: false), final date?) => Monthly(
+      months: months,
+      on: OnDate(date.day),
+      fromDone: false,
+    ),
+    (final repeat, _) => repeat,
+  };
 
   /// Whether the date was filled in because the task repeats, not picked.
   bool _dateFromRepeat = false;
@@ -187,7 +219,7 @@ class _TaskEditorState extends State<TaskEditor> {
   void initState() {
     super.initState();
     // Repeating tasks used to be saved without a date, so never came due.
-    if (_fields['complete'] != 'yes') _startRepeat();
+    if (_fields['complete'] != 'yes' && _date == null) _startRepeat();
   }
 
   @override
@@ -235,18 +267,13 @@ class _TaskEditorState extends State<TaskEditor> {
   }
 
   /// A repeating task needs a first date to be due and send reminders. Until
-  /// one is picked, it's today, or the first of its weekdays.
+  /// one is picked, it's today, or the first day it can fall on from today.
+  /// A picked date moves on to the first that fits the days chosen since.
   void _startRepeat() {
     final repeat = _repeat;
-    if (repeat == null || (_date != null && !_dateFromRepeat)) return;
-    var first = _today;
-    if (repeat case Weekly(
-      :final weekdays,
-    ) when weekdays.isNotEmpty && !weekdays.contains(first.weekday)) {
-      first = repeat.next(first);
-    }
-    _date = first;
-    _dateFromRepeat = true;
+    if (repeat == null) return;
+    if (_date == null) _dateFromRepeat = true;
+    _date = repeat.firstFrom(_dateFromRepeat ? _today : _date!);
   }
 
   Future<void> _pickDate() async {
@@ -271,7 +298,7 @@ class _TaskEditorState extends State<TaskEditor> {
       'assignedTo': _assignee,
       'personId': person == null ? '' : '${person.id}',
       'person': person?.fields['title'] ?? '',
-      'repeat': _repeat?.value ?? '',
+      'repeat': _repeatToSave?.value ?? '',
       if (_hidden || _fields.containsKey(surpriseField))
         surpriseField: _hidden ? 'yes' : '',
     });
@@ -424,8 +451,7 @@ class _TaskEditorState extends State<TaskEditor> {
                     trailing: DropdownButton<String>(
                       value: switch (_repeat) {
                         null => 'none',
-                        EveryDays(days: 1) => 'daily',
-                        EveryDays() => 'none',
+                        EveryDays() => 'daily',
                         Weekly() => 'weekly',
                         Monthly() => 'monthly',
                         Yearly() => 'yearly',
@@ -451,37 +477,15 @@ class _TaskEditorState extends State<TaskEditor> {
                         ),
                       ],
                       onChanged: (value) => setState(() {
-                        _setRepeat(switch (value) {
-                          'daily' => const EveryDays(1),
-                          'weekly' => Weekly({(_date ?? _today).weekday}),
-                          'monthly' => const Monthly(),
-                          'yearly' => const Yearly(),
-                          _ => null,
-                        });
+                        _setRepeat(_counted(TaskRepeat.parse(value)));
                       }),
                     ),
                   ),
-                if (_repeat case Weekly(:final weekdays))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (var day = 1; day <= 7; day++)
-                          FilterChip(
-                            label: Text(Weekly.names[day - 1].substring(0, 3)),
-                            tooltip: Weekly.names[day - 1],
-                            selected: weekdays.contains(day),
-                            showCheckmark: false,
-                            onSelected: (on) => setState(() {
-                              final next = {...weekdays};
-                              on ? next.add(day) : next.remove(day);
-                              if (next.isNotEmpty) _setRepeat(Weekly(next));
-                            }),
-                          ),
-                      ],
-                    ),
+                if ((_repeat, _date) case (final repeat?, final date?))
+                  RepeatOptions(
+                    repeat: repeat,
+                    date: date,
+                    onChanged: (repeat) => setState(() => _setRepeat(repeat)),
                   ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),

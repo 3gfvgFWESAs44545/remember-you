@@ -59,6 +59,131 @@ void main() {
     expect(latest.fields['date'], '2026-12-15');
   });
 
+  DateTime day(String date) => DateTime.parse(date);
+
+  test('detailed repeats keep their value, label and dates', () {
+    for (final (value, label, from, next) in [
+      // Saturday 2 January 2027 is the first weekend.
+      (
+        'weekly*4:6;due',
+        'Every 4 weeks on Saturday',
+        '2027-01-02',
+        '2027-01-30',
+      ),
+      ('weekly*2:1,4', 'Every 2 weeks on Mon, Thu', '2027-01-04', '2027-01-07'),
+      ('weekly*2:1,4', 'Every 2 weeks on Mon, Thu', '2027-01-07', '2027-01-18'),
+      ('monthly:3;due', 'Monthly on the 3rd', '2027-01-03', '2027-02-03'),
+      ('monthly:last', 'Monthly on the last day', '2027-02-28', '2027-03-31'),
+      (
+        'monthly*3:30',
+        'Every 3 months on the 30th',
+        '2026-11-30',
+        '2027-02-28',
+      ),
+      (
+        'monthly:1-weekend',
+        'Monthly on the first weekend',
+        '2027-01-02',
+        '2027-02-06',
+      ),
+      (
+        'monthly:last-5',
+        'Monthly on the last Friday',
+        '2027-01-29',
+        '2027-02-26',
+      ),
+      // Started on the Sunday of the last weekend in January.
+      (
+        'monthly:last-weekend',
+        'Monthly on the last weekend',
+        '2026-02-01',
+        '2026-02-28',
+      ),
+      ('yearly*2', 'Every 2 years', '2027-01-02', '2029-01-02'),
+      (
+        'monthly;done',
+        'Monthly, from when it’s done',
+        '2027-01-02',
+        '2027-02-02',
+      ),
+    ]) {
+      final repeat = TaskRepeat.parse(value)!;
+      expect(repeat.value, value);
+      expect(repeat.label, label);
+      expect(repeat.next(day(from)), day(next), reason: '$value from $from');
+    }
+    for (final value in [
+      'monthly:0',
+      'monthly:32',
+      'monthly:5-6',
+      'monthly:1-0',
+      'monthly:x',
+      'monthly:',
+      'weekly*0',
+      'weekly*x',
+      'daily;later',
+      'daily;due;done',
+    ]) {
+      expect(TaskRepeat.parse(value), isNull, reason: value);
+    }
+  });
+
+  test('a repeat starts on the first day it can fall on', () {
+    for (final (value, from, first) in [
+      ('daily', '2027-01-02', '2027-01-02'),
+      ('weekly*4:3', '2027-01-02', '2027-01-06'),
+      ('monthly:3', '2027-01-02', '2027-01-03'),
+      ('monthly:1', '2027-01-02', '2027-02-01'),
+      ('monthly:1-weekend', '2027-01-02', '2027-01-02'),
+      ('monthly:1-weekend', '2027-01-03', '2027-01-03'),
+      ('monthly:1-weekend', '2027-01-04', '2027-02-06'),
+      // A Sunday that starts a month belongs to the month before.
+      ('monthly:1-weekend', '2026-02-01', '2026-02-07'),
+    ]) {
+      expect(
+        TaskRepeat.parse(value)!.firstFrom(day(from)),
+        day(first),
+        reason: '$value from $from',
+      );
+    }
+  });
+
+  test('ticking one off late keeps to the schedule', () async {
+    for (final (value, due, ticked, next) in [
+      // A little late, or early.
+      ('monthly:1-weekend;due', '2027-01-02', '2027-01-20', '2027-02-06'),
+      ('monthly:1-weekend;due', '2027-02-06', '2027-01-30', '2027-03-06'),
+      ('weekly*4:6;due', '2027-01-02', '2027-01-19', '2027-01-30'),
+      // So late that the next one has come round: that's still to do.
+      ('monthly:1-weekend;due', '2027-01-02', '2027-02-10', '2027-02-06'),
+      ('monthly:3;due', '2027-01-03', '2027-02-03', '2027-02-03'),
+      // Missed ones don't pile up.
+      ('monthly:3;due', '2027-01-03', '2027-05-20', '2027-05-03'),
+      ('monthly;done', '2027-01-03', '2027-01-20', '2027-02-20'),
+      ('weekly*4;done', '2027-01-03', '2027-01-20', '2027-02-17'),
+    ]) {
+      final database = AppDatabase.withExecutor(NativeDatabase.memory());
+      addTearDown(database.close);
+      await database.initialize();
+      await database.saveRecord(RecordKind.tasks, {
+        'title': 'Check the car',
+        'date': due,
+        'repeat': value,
+        'complete': 'no',
+      });
+      await completeTask(
+        database,
+        (await database.loadRecords(RecordKind.tasks)).single,
+        // The task's own choice comes before the setting.
+        repeatFromDone: value.endsWith(';due'),
+        now: day(ticked),
+      );
+      final tasks = await database.loadRecords(RecordKind.tasks);
+      expect(tasks, hasLength(2));
+      expect(tasks.last.fields['date'], next, reason: '$value ticked $ticked');
+    }
+  });
+
   group('putting a repeating task back', () {
     Future<AppDatabase> ticked(Map<String, String> fields) async {
       final database = AppDatabase.withExecutor(NativeDatabase.memory());
@@ -187,7 +312,7 @@ void main() {
       await repeat(tester, 'Doesn’t repeat', 'Monthly');
       final task = await save(tester, database);
       expect(task['date'], dateValue(today));
-      expect(task['repeat'], 'monthly');
+      expect(task['repeat'], 'monthly:${OnDate(today.day).value};due');
     });
 
     testWidgets('leaves a picked date alone', (tester) async {
@@ -223,8 +348,58 @@ void main() {
         await tester.pumpAndSettle();
       }
       final task = await save(tester, database);
-      expect(task['repeat'], 'weekly:${later.weekday}');
+      expect(task['repeat'], 'weekly:${later.weekday};due');
       expect(task['date'], dateValue(later));
+    });
+
+    testWidgets('follows a monthly weekend every few months', (tester) async {
+      final database = await open(tester);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'What needs doing?'),
+        'Check the car',
+      );
+      await repeat(tester, 'Doesn’t repeat', 'Monthly');
+      await tester.tap(find.text('Weekday or weekend'));
+      await tester.pumpAndSettle();
+      for (final (key, label) in [
+        ('repeat-week', 'first'),
+        ('repeat-weekday', 'weekend'),
+      ]) {
+        await tester.ensureVisible(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.byTooltip('Further apart'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Further apart'));
+      await tester.pumpAndSettle();
+      expect(find.text('Every 2 months'), findsOneWidget);
+      final task = await save(tester, database);
+      expect(task['repeat'], 'monthly*2:1-weekend;due');
+      expect(
+        task['date'],
+        dateValue(
+          const Monthly(on: OnWeekday(1, OnWeekday.weekend)).firstFrom(today),
+        ),
+      );
+    });
+
+    testWidgets('can count from the day it’s done', (tester) async {
+      final database = await open(tester);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'What needs doing?'),
+        'Water the plants',
+      );
+      await repeat(tester, 'Doesn’t repeat', 'Weekly');
+      await tester.tap(find.text('After it’s done'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FilterChip), findsNothing);
+      final task = await save(tester, database);
+      expect(task['repeat'], 'weekly;done');
+      expect(task['date'], dateValue(today));
     });
 
     testWidgets('is filled in when an older task is edited', (tester) async {

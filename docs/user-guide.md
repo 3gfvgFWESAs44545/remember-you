@@ -155,9 +155,16 @@ Open **More** to see every list as a card. Tap **⋯ → Choose lists** to switc
 
 ### Tasks
 
-Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), who it’s for, and when: **Today**, **Tomorrow**, **Weekend** or a date. Repeat, a reminder and notes are below. Tick it off when it’s done, or tap it to see its details, edit it or delete it. A repeating task (daily, weekly on chosen days, monthly, yearly or every few days) adds the next one when you tick it off, and putting it back takes that one away again. It needs a date to start from, so if you haven’t picked one it starts today, or on the first of its chosen days. **No date** turns the repeat off. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
+Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), who it’s for, and when: **Today**, **Tomorrow**, **Weekend** or a date. Repeat, a reminder and notes are below. Tick it off when it’s done, or tap it to see its details, edit it or delete it. A repeating task adds the next one when you tick it off, and putting it back takes that one away again. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
 
-Tap **⋯ → Task settings** to allow repeating tasks, count the next one from the due date or the day you did it, keep ticked-off tasks, hide them after a day or move them to a **Ticked off** section, and assign new tasks to yourself in a household.
+**Repeat** can be daily, weekly, monthly or yearly. Tap **+** to space it out, such as every 4 weeks, then choose how it’s counted:
+
+- **On a schedule** keeps to its dates, however late you tick one off. Pick the days of the week, or for a monthly task a date (the 3rd, the last day) or a weekday or weekend (the first weekend, the second Friday). The next few dates show underneath. If a whole turn goes by before you tick it off, the latest one comes back as due, and older ones don’t pile up.
+- **After it’s done** counts from the day you tick it off.
+
+A repeating task needs a date to start from, so if you haven’t picked one it starts on the first day that fits. **No date** turns the repeat off. A weekend task is due on the Saturday.
+
+Tap **⋯ → Task settings** to allow repeating tasks, choose whether repeats are usually counted from the due date or the day you tick them off, keep ticked-off tasks, hide them after a day or move them to a **Ticked off** section, and assign new tasks to yourself in a household.
 
 ### Wish List
 
