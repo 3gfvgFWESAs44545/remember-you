@@ -23,6 +23,7 @@ import '../people/person_setup_page.dart' show unknownBirthYear;
 import '../people/birthday_settings_page.dart' show birthdaysShowAgeKey;
 
 import '../../app/back.dart';
+import '../../app/date_style.dart';
 import '../../app/design.dart';
 import '../../app/festive_art.dart';
 import '../../app/festive_cards.dart';

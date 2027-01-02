@@ -38,14 +38,19 @@ extension _HomeDashboard on _HomePageState {
       ? LifeAdminArtwork(title: item.title, size: size)
       : OccasionArtwork(art: item.art, size: size, plain: plain || item.gentle);
 
-  /// Whether a title on the top card reaches the corner its decoration is in,
-  /// so the decoration should fade back.
-  bool _titleReachesCorner(String title, double cardWidth) {
+  /// Whether the title or date on the top card reaches the corner its
+  /// decoration is in, so the decoration should fade back.
+  bool _wordsReachCorner(String title, String? date, double cardWidth) {
     // The words start after the padding, the icon and its gap, and stop
     // before the chevron.
     const before = 16.0 + 52 + 14;
     final text = TextPainter(
-      text: TextSpan(text: title, style: _topTitleStyle),
+      text: TextSpan(
+        children: [
+          TextSpan(text: title, style: _topTitleStyle),
+          if (date != null) TextSpan(text: '\n$date', style: _topDateStyle),
+        ],
+      ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout(maxWidth: math.max(0, cardWidth - before - 24 - 16));
@@ -62,6 +67,12 @@ extension _HomeDashboard on _HomePageState {
     fontWeight: FontWeight.w800,
   );
 
+  static const _topDateStyle = TextStyle(
+    fontFamily: appFont,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+  );
+
   /// A big card at the top: the next thing to plan for, or something that's
   /// happening today. Occasions and birthdays fill with colour on the day.
   /// Life Admin and remembering someone stay quiet, and the rest are dressed
@@ -75,6 +86,10 @@ extension _HomeDashboard on _HomePageState {
       1 => 'TOMORROW',
       _ => 'IN $days DAYS',
     };
+    // Today's date is already at the top of Home.
+    final date = days == 0
+        ? null
+        : datedFrom(item.due, DateUtils.dateOnly(DateTime.now()));
     final colour = switch (item.area) {
       Area.admin => AreaColour.admin,
       Area.occasions => AreaColour.occasions,
@@ -115,6 +130,7 @@ extension _HomeDashboard on _HomePageState {
           child: _dressed(
             festive,
             title: item.title,
+            date: date,
             lit: lit,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,6 +190,13 @@ extension _HomeDashboard on _HomePageState {
                               color: lit ? colour.onFill : null,
                             ),
                           ),
+                          if (date != null) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              date,
+                              style: _topDateStyle.copyWith(color: muted),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -234,6 +257,7 @@ extension _HomeDashboard on _HomePageState {
   Widget _dressed(
     FestiveLook? festive, {
     required String title,
+    required String? date,
     required bool lit,
     required Widget child,
   }) {
@@ -246,7 +270,7 @@ extension _HomeDashboard on _HomePageState {
             builder: (context, card) => FestiveDecoration(
               festive,
               lit: lit,
-              crowded: _titleReachesCorner(title, card.maxWidth),
+              crowded: _wordsReachCorner(title, date, card.maxWidth),
             ),
           ),
         ),
