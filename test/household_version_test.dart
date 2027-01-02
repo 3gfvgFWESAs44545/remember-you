@@ -502,7 +502,9 @@ void main() {
         ),
       );
       await _settle(tester);
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(find.text('More'));
+      await _settle(tester);
+      await tester.tap(find.text('Settings'));
       await _settle(tester);
       // A household syncs from its own settings, so there's no backup.
       expect(find.text('Backup'), findsNothing);

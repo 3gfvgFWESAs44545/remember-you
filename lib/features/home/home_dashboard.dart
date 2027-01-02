@@ -660,18 +660,11 @@ extension _HomeDashboard on _HomePageState {
         context,
       ).formatFullDate(DateTime.now()),
       title: _household ? 'Our page' : 'Today’s page',
-      actions: [
-        if (_household && widget.syncStatus != null) _syncButton(),
-        CircleIconButton(
-          icon: Icons.settings_outlined,
-          tooltip: 'Settings',
-          onPressed: _syncing ? null : _showAppSettings,
-        ),
-      ],
+      actions: [if (_household && widget.syncStatus != null) _syncButton()],
     ),
   );
 
-  /// A cloud by the gear that shows whether the household is syncing. Tap it
+  /// A cloud at the top that shows whether the household is syncing. Tap it
   /// to sync now and see how it went.
   Widget _syncButton() => ValueListenableBuilder(
     valueListenable: widget.syncStatus!,

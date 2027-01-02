@@ -56,16 +56,20 @@ extension _HomeNavigation on _HomePageState {
         openList: (list) => _open(Area.forAppList(list)),
         openListSettings: _openListSettings,
         editDock: _editDock,
-        offTheBar: [
-          for (final (destination, area) in const [
-            (DockDestination.occasions, Area.occasions),
-            (DockDestination.people, Area.people),
-            (DockDestination.gifts, Area.gifts),
+        openGifts: () => _open(Area.gifts),
+        openSettings: () async {
+          if (!_syncing) await _showAppSettings();
+        },
+        offTheBar: () => [
+          for (final (destination, area, line) in const [
+            (DockDestination.occasions, Area.occasions, 'Dates to plan for'),
+            (DockDestination.people, Area.people, 'Birthdays and gifts'),
           ])
             if (!_dock.contains(destination))
               (
                 label: destination.label,
                 art: area.art,
+                line: line,
                 open: () => _open(area),
               ),
         ],
@@ -390,7 +394,7 @@ extension _HomeNavigation on _HomePageState {
     MaterialPageRoute(builder: (_) => page),
   );
 
-  void _showAppSettings() => _sectionNavigator.currentState!.push<void>(
+  Future<void> _showAppSettings() => _sectionNavigator.currentState!.push<void>(
     MaterialPageRoute(
       builder: (_) => AppSettingsPage(
         household: _household,

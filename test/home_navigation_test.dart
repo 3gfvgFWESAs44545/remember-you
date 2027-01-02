@@ -89,7 +89,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
     for (final destination in [
-      find.byTooltip('Settings'),
+      find.text('More'),
+      find.text('Settings'),
       find.text('Bottom bar'),
     ]) {
       await tester.tap(destination);
@@ -269,7 +270,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Backup'), findsOneWidget);
     expect(find.text('Personal mode'), findsOneWidget);
@@ -282,9 +285,8 @@ void main() {
       await tester.tap(find.byTooltip('Back').last);
       await tester.pumpAndSettle();
     }
+    // Settings opens from More, so Back returns there.
     await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.text('Life Admin'), findsOneWidget);
     expect(find.text('Shopping'), findsOneWidget);
@@ -439,7 +441,6 @@ void main() {
     expect(find.text('People'), findsNothing);
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
-    expect(find.text('EVERYTHING ELSE'), findsOneWidget);
     await tester.ensureVisible(find.text('People'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('People'));
@@ -447,7 +448,70 @@ void main() {
     expect(find.byTooltip('People options'), findsOneWidget);
   });
 
-  testWidgets('every area has one ⋯ button, and only Home has a gear', (
+  testWidgets('More has squares for Gift ideas and, last, Settings', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final database = AppDatabase.withExecutor(NativeDatabase.memory());
+    addTearDown(database.close);
+    await tester.runAsync(() async {
+      await database.initialize();
+      for (final (title, status) in [
+        ('Scarf', 'Idea'),
+        ('Mug', 'Idea'),
+        ('Book', 'Bought'),
+      ]) {
+        await database.saveRecord(RecordKind.gifts, {
+          'title': title,
+          'status': status,
+        });
+      }
+    });
+    await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    // Shopping and Life Admin start switched on.
+    expect(find.text('3 lists in this notebook'), findsOneWidget);
+    expect(find.text('2 still to get'), findsOneWidget);
+    Offset at(String title) => tester.getCenter(find.text(title));
+    expect(at('Settings').dy, closeTo(at('Gift ideas').dy, 5));
+    expect(at('Settings').dx, greaterThan(at('Gift ideas').dx));
+
+    // Changing the lists and the bottom bar from Settings shows here at once.
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lists'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch).at(1));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bottom bar'));
+    await tester.pumpAndSettle();
+    final bar = tester.widget<ReorderableListView>(
+      find.byType(ReorderableListView),
+    );
+    // Gift ideas takes the place of People.
+    bar.onReorderItem!(6, 3);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('4 lists in this notebook'), findsOneWidget);
+    expect(find.text('Tasks'), findsOneWidget);
+    expect(find.text('People'), findsOneWidget);
+    // Like the other lists, Gift ideas keeps its square when it's pinned.
+    expect(find.text('Gift ideas'), findsNWidgets(2));
+    await tester.tap(find.text('2 still to get'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ideas, budgets and surprises'), findsOneWidget);
+  });
+
+  testWidgets('every area but Home has one ⋯ button, and none has a gear', (
     tester,
   ) async {
     final database = AppDatabase.withExecutor(NativeDatabase.memory());
@@ -461,7 +525,7 @@ void main() {
     });
     await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.settings_outlined), findsNothing);
 
     Future<void> openOptions(
       String area,

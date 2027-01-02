@@ -55,7 +55,9 @@ void main() {
       });
       await tester.pumpWidget(MaterialApp(home: HomePage(database: database)));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       final page = find.text('Bottom bar');
       expect(page, findsOneWidget);
@@ -69,7 +71,7 @@ void main() {
 
       await back(tester);
       expect(page, findsNothing);
-      expect(find.byTooltip('Settings'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
     }, variant: const TargetPlatformVariant({TargetPlatform.android}));
   }
 }

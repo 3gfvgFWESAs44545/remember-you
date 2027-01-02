@@ -22,7 +22,7 @@ The app then goes one step per screen. Do each one, then tap the button at the b
 6. **Paste your token**, and the name your household should call you. The app checks the token opens the repository, then saves it encrypted on this phone. It’s never synced or put in a backup.
 7. **Your household is ready.**
 
-From then on the household syncs when you open it and keeps syncing while it’s open. A cloud next to the gear on Home shows how it’s going: a tick when it’s up to date, and a crossed-out cloud if something went wrong. Tap it to sync straight away and see the details of any problem.
+From then on the household syncs when you open it and keeps syncing while it’s open. A cloud at the top of Home shows how it’s going: a tick when it’s up to date, and a crossed-out cloud if something went wrong. Tap it to sync straight away and see the details of any problem.
 
 To stop the phone remembering the token, go to **Settings → Household** and tap **Forget** next to **GitHub token saved**. If GitHub stops accepting a saved token, for example when it expires, the app forgets it and asks for a new one.
 
