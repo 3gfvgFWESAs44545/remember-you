@@ -1,3 +1,4 @@
+import '../../data/repeat_rule.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
 import '../../data/birthday_dates.dart';
@@ -122,7 +123,8 @@ DateTime? nextOccasionDate(Map<String, String> fields, DateTime today) {
   final recurrence = fields['recurrence'] ?? 'Yearly';
   final repeats =
       recurrence == 'Yearly' ||
-      OccasionPreset.calendarRules.containsKey(recurrence);
+      OccasionPreset.calendarRules.containsKey(recurrence) ||
+      TaskRepeat.parse(recurrence) != null;
   if (!repeats && fields['complete'] == 'yes') return null;
   var date = DateTime(saved.year, saved.month, saved.day);
   for (var periods = 1; date.isBefore(today); periods++) {

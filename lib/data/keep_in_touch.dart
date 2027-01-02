@@ -25,14 +25,34 @@ typedef CatchUpEntry = ({DateTime date, CatchUpWay how, String note});
 /// How often you can choose to keep in touch, in days.
 const keepInTouchGaps = [7, 14, 30, 90];
 
-String keepInTouchGapLabel(int days) => switch (days) {
-  7 => 'Every week',
-  14 => 'Every 2 weeks',
-  30 => 'Every month',
-  90 => 'Every 3 months',
-  _ when days % 7 == 0 => 'Every ${days ~/ 7} weeks',
-  _ => 'Every $days days',
-};
+String keepInTouchGapLabel(int days) {
+  final (:count, :unit) = splitGap(days);
+  return count == 1 ? 'Every ${unit.name}' : 'Every $count ${unit.name}s';
+}
+
+/// What a gap is counted in. A month counts as 30 days.
+enum GapUnit {
+  day(1, 30),
+  week(7, 26),
+  month(30, 12);
+
+  const GapUnit(this.days, this.most);
+
+  final int days;
+
+  /// The most that can be chosen, which keeps a gap within a year.
+  final int most;
+}
+
+/// A gap in days in the biggest unit that fits it exactly.
+({int count, GapUnit unit}) splitGap(int days) {
+  for (final unit in [GapUnit.month, GapUnit.week]) {
+    if (days > 0 && days % unit.days == 0) {
+      return (count: days ~/ unit.days, unit: unit);
+    }
+  }
+  return (count: days, unit: GapUnit.day);
+}
 
 const defaultCatchUpWays = {CatchUpWay.saw, CatchUpWay.called};
 

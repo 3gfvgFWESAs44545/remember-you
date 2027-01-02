@@ -73,7 +73,9 @@ extension MoveIntoHousehold on AppDatabase {
                   !isMilestone(other) &&
                   mine['recurrence'] != 'One-off' &&
                   mine['recurrence'] == other['recurrence'] &&
-                  _sameTimeOfYear(mine['date'], other['date'])),
+                  // One every few weeks or months can be anywhere in the year.
+                  (TaskRepeat.parse(mine['recurrence']) != null ||
+                      _sameTimeOfYear(mine['date'], other['date']))),
         RecordKind.gifts => same('person', other) && same('occasion', other),
         RecordKind.recommendations || RecordKind.wishes => true,
         _ => same('date', other),

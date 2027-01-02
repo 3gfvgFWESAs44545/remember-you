@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/design.dart';
 import '../../app/face_picker.dart';
 import '../../app/item_sheet.dart';
+import '../../app/repeat_options.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
 import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
 import '../people/people_gifts.dart';
 import 'assignee.dart';
-import 'repeat_options.dart';
 
 /// Opens a task's panel. Whatever is picked there goes through [save], so the
 /// page behind can wait for it and show what changed.
@@ -257,7 +257,9 @@ class _TaskEditorState extends State<TaskEditor> {
     final repeat = _repeat;
     if (repeat == null) return;
     if (_date == null) _dateFromRepeat = true;
-    _date = repeat.firstFrom(_dateFromRepeat ? _today : _date!);
+    _date = _dateFromRepeat
+        ? repeat.firstFrom(_today)
+        : repeat.fit(_date!, _today);
   }
 
   /// Whether Daily, Weekly, Monthly or Yearly says it all. Set weekdays are
@@ -269,16 +271,18 @@ class _TaskEditorState extends State<TaskEditor> {
     TaskRepeat(:final fromDone) when fromDone != widget.repeatFromDone => false,
     Monthly(on: OnDate(:final day)) => day == _date?.day,
     Monthly(:final on) => on == null,
+    Yearly(on: OnDate(:final day), :final month) =>
+      day == _date?.day && month == _date?.month,
+    Yearly(:final on) => on == null,
     _ => true,
   };
 
   Future<void> _customRepeat() async {
-    final from = _dateFromRepeat ? _today : _date ?? _today;
     final repeat = await showCustomRepeat(
       context,
       repeat: _repeat ?? _counted(const Weekly({}))!,
-      date: _date ?? _today,
-      from: from,
+      date: _dateFromRepeat ? _today : _date ?? _today,
+      today: _today,
     );
     if (repeat != null && mounted) setState(() => _setRepeat(repeat));
   }

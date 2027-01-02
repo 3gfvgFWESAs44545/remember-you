@@ -154,7 +154,7 @@ void main() {
     ]..sort();
     // Changed sharedRecordFields? Raise householdDataVersion, then update
     // both parts of this. Older apps drop fields they don't know.
-    expect(householdDataVersion, 4);
+    expect(householdDataVersion, 5);
     expect(shared, [
       'gifts: birthdayGiftYear cost link notes occasion occasionDate '
           'occasionOccurrence occasionRef person personRef shop status '

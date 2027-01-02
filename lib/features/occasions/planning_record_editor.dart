@@ -240,7 +240,98 @@ class _RecordEditorState extends State<_RecordEditor> {
       lastDate: last,
       initialDate: current.isBefore(first) ? first : current,
     );
-    if (chosen != null && mounted) controller.text = dateValue(chosen);
+    if (chosen != null && mounted) {
+      setState(() => controller.text = dateValue(chosen));
+    }
+  }
+
+  /// How often it comes round. The usual choices are all in the list, and
+  /// Custom… opens the rest.
+  Widget _repeatField(Field field) {
+    final value = _values[field.key] ?? field.choices.first;
+    final custom = TaskRepeat.parse(value);
+    final date = DateTime.tryParse(_controllers['date']!.text);
+    final selected = custom == null ? value : _customRepeat;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DropdownButtonFormField<String>(
+          // Shows what's saved again when Custom… is opened and cancelled.
+          key: ValueKey('repeat-$selected-$_customTries'),
+          initialValue: selected,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: field.label),
+          items: [
+            for (final choice in {
+              ...field.choices,
+              if (custom == null) value,
+              _customRepeat,
+            })
+              DropdownMenuItem(
+                value: choice,
+                child: Text(
+                  choice == 'Custom' ? 'I’ll pick each date' : choice,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: (choice) {
+            if (choice == _customRepeat) {
+              _pickRepeat(field);
+            } else if (choice != null) {
+              setState(() => _values[field.key] = choice);
+            }
+          },
+        ),
+        if ((custom, date) case (final repeat?, final date?)) ...[
+          const SizedBox(height: 8),
+          SettingsGroup(
+            children: [
+              RepeatSummary(
+                repeat: repeat,
+                first: date,
+                done: 'do it',
+                onTap: () => _pickRepeat(field),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  static const _customRepeat = 'Custom…';
+  int _customTries = 0;
+
+  Future<void> _pickRepeat(Field field) async {
+    final value = _values[field.key] ?? field.choices.first;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final date = _controllers['date']!;
+    final due = DateTime.tryParse(date.text) ?? today;
+    // Occasions happen whether or not anyone ticks them off.
+    final occasion = field.choices.contains(easterRecurrence);
+    final repeat = await showCustomRepeat(
+      context,
+      repeat:
+          TaskRepeat.parse(value) ??
+          switch (value) {
+            'Monthly' => const Monthly(fromDone: false),
+            'Quarterly' => const Monthly(months: 3, fromDone: false),
+            'Every six months' => const Monthly(months: 6, fromDone: false),
+            _ => const Yearly(fromDone: false),
+          },
+      date: due,
+      today: today,
+      done: occasion ? null : 'do it',
+      units: occasion ? const ['week', 'month', 'year'] : repeatUnits,
+    );
+    if (!mounted) return;
+    setState(() {
+      _customTries++;
+      if (repeat == null) return;
+      _values[field.key] = repeat.value;
+      date.text = dateValue(repeat.fit(due, today));
+    });
   }
 
   Widget _relationField(Field field) {
@@ -278,14 +369,22 @@ class _RecordEditorState extends State<_RecordEditor> {
 
   void _save() {
     if (!_form.currentState!.validate()) return;
-    Navigator.pop(context, {
+    final values = {
       ..._values,
       for (final field in widget.fields)
         if (field.relation == null)
           field.key: field.choices.isEmpty
               ? _controllers[field.key]!.text.trim()
               : _values[field.key] ?? field.choices.first,
-    });
+    };
+    final date = DateTime.tryParse(values['date'] ?? '');
+    if ((TaskRepeat.parse(values['recurrence']), date) case (
+      final repeat?,
+      final date?,
+    )) {
+      values['recurrence'] = repeat.withDayOf(date).value;
+    }
+    Navigator.pop(context, values);
   }
 
   @override
@@ -304,6 +403,8 @@ class _RecordEditorState extends State<_RecordEditor> {
               padding: const EdgeInsets.only(bottom: 12),
               child: field.relation != null
                   ? _relationField(field)
+                  : field.key == 'recurrence'
+                  ? _repeatField(field)
                   : field.choices.isNotEmpty
                   ? DropdownButtonFormField<String>(
                       initialValue: _values[field.key] ?? field.choices.first,

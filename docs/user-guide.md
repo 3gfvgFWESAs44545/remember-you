@@ -41,7 +41,7 @@ Open the **People** tab, or choose **+ → Something else → Person**. On Peopl
 
 1. **Who are you adding?** Their name, how you know them (Family, Friend, Partner, Work or Other), the relationship, their interests, and their birthday. The year is optional.
 2. **When do you buy them presents?** Tick their birthday, Christmas, Valentine’s Day, Mother’s Day or Father’s Day.
-3. **Keep in touch?** Turn it on to get a nudge when it’s been a while. Choose how often (every week, 2 weeks, month or 3 months) and what counts: seeing them, calls, messages or video. You can also say when you last caught up.
+3. **Keep in touch?** Turn it on to get a nudge when it’s been a while. Choose how often (every week, 2 weeks, month or 3 months, or **Other…** for your own gap) and what counts: seeing them, calls, messages or video. You can also say when you last caught up.
 
 Every year, 4 weeks before each ticked occasion, a task appears: “Arrange and buy a Christmas gift for Emma”, due 5 days before. In **Tasks** these show as one row per occasion, such as **Christmas gifts · 4 still to buy**, which opens the occasion’s plan. Delete one and it won’t come back that year. Change the timing, who it’s assigned to, and which occasions are ticked for new people in **People → ⋯ → People settings**, along with **Birthday reminders and ages**.
 
@@ -73,7 +73,7 @@ Adding a gift from the + on a birthday or occasion offers the gift ideas you’v
 
 Once a birthday or occasion has been and gone, tap **⋯ → Past years** at the top to see what was bought and done. Use the arrows to step back and forward a year at a time. You can still change any year: add **Notes** for next time, tick off or edit its gifts and tasks, or tap **+** to add one it’s missing. The latest notes show at the top of the plan when you’re planning the next one. While a plan has no tasks yet, presets offer an **Add … starter checklist** button that fills it with suggested tasks. You can edit or remove them like any other task. For example, the Christmas checklist includes getting the tree down from storage and wrapping presents.
 
-Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. The day after an occasion, a repeating one moves on to its next date by itself, with its checklist unticked and that year’s gifts, tasks and notes kept in **Past years**, even if some weren’t done. A one-off occasion leaves Home and shows as **Completed** in **Occasions**. Give it a new date to use it again.
+Tick off planning tasks and mark gifts as bought as you go. Both count toward the plan’s progress. The day after an occasion, a repeating one moves on to its next date by itself, with its checklist unticked and that year’s gifts, tasks and notes kept in **Past years**, even if some weren’t done. Occasions are yearly unless you choose otherwise. For one that’s on the second Saturday in September, say, or every few months, edit it and pick **Custom…** under **Repeats**. A one-off occasion leaves Home and shows as **Completed** in **Occasions**. Give it a new date to use it again.
 
 | On the day | A past year |
 | :---: | :---: |
@@ -139,7 +139,7 @@ Printing and home screen icons need the Android app.
 
 ## Life Admin
 
-Life Admin is for the things that come round again: car insurance, MOT, boiler service, passport and so on. Open it from **More**, or add one with **+ → Life Admin item**. Save the due date and how often it repeats. Provider, price, reference, link and notes are optional.
+Life Admin is for the things that come round again: car insurance, MOT, boiler service, passport and so on. Open it from **More**, or add one with **+ → Life Admin item**. Save the due date and how often it repeats. Most are yearly, and **Custom…** covers the rest, such as every 2 years or the first Monday of every 3 months. It can also count the next one from the day you did it, which suits a boiler service, instead of from the due date. **I’ll pick each date** asks you for the next date each time. Provider, price, reference, link and notes are optional.
 
 Each item has steps to work through before it renews, such as **Get 3 quotes** and **Renew or switch**. Each step has a time to start, such as **6 weeks before** for getting quotes or **On the day** for saving documents. Tap a step to change its time or name, or to delete it. Until a step’s time comes, the item shows a green tick and **Nothing to do for now**, with the date the next step starts. After that it says **What to do now**. Tick steps off as you go and add your own. In a household, an item with **Visibility** set to **Household** also shows who’s doing each step. Tap the step to change who. When you record a renewal, confirm what you paid, who you used and the next date. The steps start again for next time, and earlier details stay in its history.
 
@@ -160,7 +160,7 @@ Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), w
 **Repeat** can be daily, weekly on chosen days, monthly or yearly. What you’ve chosen and its next few dates show underneath. For anything else, pick **Custom…** or tap that line:
 
 - **Every** spaces it out, such as every 4 weeks or every 2 months.
-- **On** is for weekly and monthly tasks. A monthly one can be on a date (the 3rd, the last day), or on a weekday or weekend (the first weekend, the second Friday).
+- **On** is the day it falls on. A monthly one can be on a date (the 3rd, the last day), or on a weekday or weekend (the first weekend, the second Friday). So can a yearly one, in the month you choose.
 - **Count the next one from** the due date to keep to the same dates, however late you tick one off, or from the day you tick it. If you’re so late that the next one has come round too, it’s still there to do. Older ones don’t pile up.
 
 A repeating task needs a date to start from, so if you haven’t picked one it starts on the first day that fits. **No date** turns the repeat off. A weekend task is due on the Saturday.

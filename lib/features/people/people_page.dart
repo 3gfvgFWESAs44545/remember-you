@@ -1573,8 +1573,16 @@ class _PeopleSettingsPageState extends State<PeopleSettingsPage> {
                         value: days,
                         child: Text(keepInTouchGapLabel(days)),
                       ),
+                    const DropdownMenuItem(value: 0, child: Text('Other…')),
                   ],
-                  onChanged: (days) => _write(catchUpDefaultDaysKey, '$days'),
+                  onChanged: (days) async {
+                    final chosen = days == 0
+                        ? await pickKeepInTouchGap(context, keep.defaultGap)
+                        : days;
+                    if (chosen != null && mounted) {
+                      _write(catchUpDefaultDaysKey, '$chosen');
+                    }
+                  },
                 ),
               ),
             ],
