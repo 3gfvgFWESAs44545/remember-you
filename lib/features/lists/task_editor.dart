@@ -153,6 +153,9 @@ class _TaskEditorState extends State<TaskEditor> {
   late DateTime? _date = DateTime.tryParse(_fields['date'] ?? '');
   late TaskRepeat? _repeat = TaskRepeat.parse(_fields['repeat']);
 
+  /// Whether the date was filled in because the task repeats, not picked.
+  bool _dateFromRepeat = false;
+
   /// Whether to keep the task from the household member it's about, once
   /// they've chosen.
   bool? _hide;
@@ -179,6 +182,13 @@ class _TaskEditorState extends State<TaskEditor> {
               (widget.record == null ||
                   '$_person' != _fields['personId'] ||
                   _fields[surpriseField] == 'yes')));
+
+  @override
+  void initState() {
+    super.initState();
+    // Repeating tasks used to be saved without a date, so never came due.
+    if (_fields['complete'] != 'yes') _startRepeat();
+  }
 
   @override
   void dispose() {
@@ -208,6 +218,37 @@ class _TaskEditorState extends State<TaskEditor> {
     return DateUtils.addDaysToDate(today, DateTime.saturday - today.weekday);
   }
 
+  void _setDate(DateTime? date) {
+    _date = date;
+    _dateFromRepeat = false;
+    // Without a date there's nothing to count the next one from.
+    if (date == null) _repeat = null;
+  }
+
+  void _setRepeat(TaskRepeat? repeat) {
+    _repeat = repeat;
+    if (repeat != null) {
+      _startRepeat();
+    } else if (_dateFromRepeat) {
+      _setDate(null);
+    }
+  }
+
+  /// A repeating task needs a first date to be due and send reminders. Until
+  /// one is picked, it's today, or the first of its weekdays.
+  void _startRepeat() {
+    final repeat = _repeat;
+    if (repeat == null || (_date != null && !_dateFromRepeat)) return;
+    var first = _today;
+    if (repeat case Weekly(
+      :final weekdays,
+    ) when weekdays.isNotEmpty && !weekdays.contains(first.weekday)) {
+      first = repeat.next(first);
+    }
+    _date = first;
+    _dateFromRepeat = true;
+  }
+
   Future<void> _pickDate() async {
     final date = await showDatePicker(
       context: context,
@@ -216,7 +257,7 @@ class _TaskEditorState extends State<TaskEditor> {
       initialDate: _date ?? _today,
       lastDate: DateTime(2101),
     );
-    if (date != null && mounted) setState(() => _date = date);
+    if (date != null && mounted) setState(() => _setDate(date));
   }
 
   void _save() {
@@ -343,19 +384,19 @@ class _TaskEditorState extends State<TaskEditor> {
                 _choice(
                   'Today',
                   when == _When.today,
-                  () => setState(() => _date = _today),
+                  () => setState(() => _setDate(_today)),
                 ),
                 _choice(
                   'Tomorrow',
                   when == _When.tomorrow,
                   () => setState(
-                    () => _date = DateUtils.addDaysToDate(_today, 1),
+                    () => _setDate(DateUtils.addDaysToDate(_today, 1)),
                   ),
                 ),
                 _choice(
                   'Weekend',
                   when == _When.weekend,
-                  () => setState(() => _date = _weekend),
+                  () => setState(() => _setDate(_weekend)),
                 ),
                 _choice(
                   when == _When.pick
@@ -369,7 +410,7 @@ class _TaskEditorState extends State<TaskEditor> {
                 _choice(
                   'No date',
                   when == _When.none,
-                  () => setState(() => _date = null),
+                  () => setState(() => _setDate(null)),
                 ),
               ],
             ),
@@ -410,13 +451,13 @@ class _TaskEditorState extends State<TaskEditor> {
                         ),
                       ],
                       onChanged: (value) => setState(() {
-                        _repeat = switch (value) {
+                        _setRepeat(switch (value) {
                           'daily' => const EveryDays(1),
                           'weekly' => Weekly({(_date ?? _today).weekday}),
                           'monthly' => const Monthly(),
                           'yearly' => const Yearly(),
                           _ => null,
-                        };
+                        });
                       }),
                     ),
                   ),
@@ -436,7 +477,7 @@ class _TaskEditorState extends State<TaskEditor> {
                             onSelected: (on) => setState(() {
                               final next = {...weekdays};
                               on ? next.add(day) : next.remove(day);
-                              if (next.isNotEmpty) _repeat = Weekly(next);
+                              if (next.isNotEmpty) _setRepeat(Weekly(next));
                             }),
                           ),
                       ],

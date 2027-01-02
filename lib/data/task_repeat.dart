@@ -182,14 +182,11 @@ Future<void> completeTask(
     expected: task.fields,
   );
   if (repeat == null) return;
-  final due = DateTime.tryParse(fields['date'] ?? '');
-  var base = repeatFromDone || due == null ? today : due;
-  var next = repeat.next(base);
-  // A long-overdue task comes back once, on its next date from today.
-  while (next.isBefore(today)) {
-    base = next;
-    next = repeat.next(base);
-  }
+  final next = _comesBackOn(
+    repeat,
+    repeatFromDone ? null : DateTime.tryParse(fields['date'] ?? ''),
+    today,
+  );
   final comesBackAs = await database.addRecord(RecordKind.tasks, {
     ...fields,
     'date': dateValue(next),
@@ -199,7 +196,52 @@ Future<void> completeTask(
   await database.takeListPlace(AppList.tasks, '${task.id}', '$comesBackAs');
 });
 
-/// Ticks a task off, or puts it back on the list.
+/// When a task ticked off on [ticked] comes back, counted from [due], or from
+/// the day it was ticked when that's null.
+DateTime _comesBackOn(TaskRepeat repeat, DateTime? due, DateTime ticked) {
+  var next = repeat.next(due ?? ticked);
+  // A long-overdue task comes back once, on its next date from then.
+  while (next.isBefore(ticked)) {
+    next = repeat.next(next);
+  }
+  return next;
+}
+
+/// The next one that ticking off [task] added, if it's still waiting and
+/// hasn't been changed since.
+///
+/// It's found by what it says, not by a saved link, so it works for tasks
+/// ticked off on another phone in the household too.
+Future<HouseholdRecord?> _nextAddedBy(
+  AppDatabase database,
+  HouseholdRecord task,
+) async {
+  final fields = task.fields;
+  final repeat = TaskRepeat.parse(fields['repeat']);
+  final ticked = DateTime.tryParse(fields['completedAt'] ?? '');
+  if (repeat == null || ticked == null) return null;
+  // The setting may have changed since, or differ on the phone it was
+  // ticked on, so either way of counting will do.
+  final dates = {
+    for (final due in [DateTime.tryParse(fields['date'] ?? ''), null])
+      dateValue(_comesBackOn(repeat, due, ticked)),
+  };
+  const same = ['title', 'notes', 'repeat', 'assignedTo', 'person', 'occasion'];
+  return (await database.loadRecords(RecordKind.tasks))
+      .where(
+        (other) =>
+            other.id != task.id &&
+            other.fields['complete'] != 'yes' &&
+            dates.contains(other.fields['date']) &&
+            same.every(
+              (field) => (other.fields[field] ?? '') == (fields[field] ?? ''),
+            ),
+      )
+      .lastOrNull;
+}
+
+/// Ticks a task off, or puts it back on the list. Putting a repeating task
+/// back takes away the next one that ticking it off added.
 Future<void> setTaskDone(
   AppDatabase database,
   HouseholdRecord task,
@@ -213,12 +255,22 @@ Future<void> setTaskDone(
     );
     return;
   }
-  await database.saveRecord(
-    RecordKind.tasks,
-    {...task.fields, 'complete': 'no', 'completedAt': ''},
-    id: task.id,
-    expected: task.fields,
-  );
+  await database.transaction(() async {
+    final next = await _nextAddedBy(database, task);
+    await database.saveRecord(
+      RecordKind.tasks,
+      {...task.fields, 'complete': 'no', 'completedAt': ''},
+      id: task.id,
+      expected: task.fields,
+    );
+    if (next == null) return;
+    await database.takeListPlace(AppList.tasks, '${next.id}', '${task.id}');
+    await database.deleteRecord(
+      RecordKind.tasks,
+      next.id,
+      expected: next.fields,
+    );
+  });
 }
 
 DateTime dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);

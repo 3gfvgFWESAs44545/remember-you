@@ -155,7 +155,7 @@ Open **More** to see every list as a card. Tap **⋯ → Choose lists** to switc
 
 ### Tasks
 
-Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), who it’s for, and when: **Today**, **Tomorrow**, **Weekend** or a date. Repeat, a reminder and notes are below. Tick it off when it’s done, or tap it to see its details, edit it or delete it. A repeating task (daily, weekly on chosen days, monthly, yearly or every few days) adds the next one when you tick it off. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
+Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), who it’s for, and when: **Today**, **Tomorrow**, **Weekend** or a date. Repeat, a reminder and notes are below. Tick it off when it’s done, or tap it to see its details, edit it or delete it. A repeating task (daily, weekly on chosen days, monthly, yearly or every few days) adds the next one when you tick it off, and putting it back takes that one away again. It needs a date to start from, so if you haven’t picked one it starts today, or on the first of its chosen days. **No date** turns the repeat off. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
 
 Tap **⋯ → Task settings** to allow repeating tasks, count the next one from the due date or the day you did it, keep ticked-off tasks, hide them after a day or move them to a **Ticked off** section, and assign new tasks to yourself in a household.
 
