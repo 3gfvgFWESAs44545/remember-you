@@ -107,6 +107,43 @@ extension SharedPlanningStorage on AppDatabase {
     return row == null ? null : _readPlanningEntry(row);
   }
 
+  /// The household's id for the next turn of repeating task [id], worked out
+  /// from the task as it is before it's ticked off. Two members who tick it
+  /// off before their phones sync get the same one, so it comes back once.
+  /// Null when the task isn't shared.
+  Future<String?> nextTurnId(int id) async {
+    if (!isHousehold) return null;
+    final entry = await _planningEntryForLocalId(id);
+    if (entry == null || entry.fields == null) return null;
+    final digest = sha256.convert(utf8.encode('${entry.id} ${entry.revision}'));
+    return 'tasks:${base64UrlEncode(digest.bytes.sublist(0, 18))}';
+  }
+
+  /// Shares the new task [id] as [turnId]. Only for one that hasn't synced.
+  Future<void> shareAsTurn(int id, String turnId) async {
+    final entry = await _planningEntryForLocalId(id);
+    if (entry == null) return;
+    final taken = await customSelect(
+      'SELECT id FROM household_planning_journal WHERE id = ?',
+      variables: [Variable(turnId)],
+    ).getSingleOrNull();
+    if (taken != null) return;
+    await customStatement(
+      'DELETE FROM household_planning_journal WHERE id = ?',
+      [entry.id],
+    );
+    await _writePlanningEntry(
+      SharedEntry(
+        id: turnId,
+        kind: entry.kind,
+        revision: entry.revision,
+        actor: entry.actor,
+        fields: entry.fields,
+      ),
+      id,
+    );
+  }
+
   SharedEntry _readPlanningEntry(QueryRow row) => SharedEntry.fromJson(
     jsonDecode(row.read<String>('entry')) as Map<String, dynamic>,
   );
@@ -522,16 +559,17 @@ extension SharedPlanningStorage on AppDatabase {
     }
     if (kind == RecordKind.occasions || kind == RecordKind.renewals) {
       if (DateTime.tryParse(fields['date'] ?? '') == null ||
-          !{
-            'Yearly',
-            'Monthly',
-            'Quarterly',
-            'Every six months',
-            'Custom',
-            'One-off',
-            if (kind == RecordKind.occasions)
-              ...OccasionPreset.calendarRules.keys,
-          }.contains(fields['recurrence'])) {
+          TaskRepeat.parse(fields['recurrence']) == null &&
+              !{
+                'Yearly',
+                'Monthly',
+                'Quarterly',
+                'Every six months',
+                'Custom',
+                'One-off',
+                if (kind == RecordKind.occasions)
+                  ...OccasionPreset.calendarRules.keys,
+              }.contains(fields['recurrence'])) {
         throw const FormatException('Invalid household reminder.');
       }
     }

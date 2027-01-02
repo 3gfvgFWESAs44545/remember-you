@@ -1,3 +1,5 @@
+import 'repeat_rule.dart';
+
 const easterRecurrence = 'Easter Sunday';
 
 String dateValue(DateTime date) => date.toIso8601String().split('T').first;
@@ -106,6 +108,13 @@ DateTime gregorianEaster(int year) {
 DateTime advanceDate(DateTime due, String recurrence, {int periods = 1}) {
   final preset = OccasionPreset.calendarRules[recurrence];
   if (preset != null) return preset.inYear(due.year + periods);
+  if (TaskRepeat.parse(recurrence) case final repeat?) {
+    var next = due;
+    for (var turn = 0; turn < periods; turn++) {
+      next = repeat.next(next);
+    }
+    return next;
+  }
   final months = switch (recurrence) {
     'Yearly' => 12,
     'Every six months' => 6,

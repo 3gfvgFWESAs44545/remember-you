@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/painted_tile.dart';
 import '../../app/date_style.dart';
 import '../../app/design.dart';
+import '../../app/item_sheet.dart';
 import '../../app/palette.dart';
+import '../../app/repeat_options.dart';
 import '../../app/sheet.dart';
 import '../../data/keep_in_touch.dart';
 import '../../data/app_database.dart';
@@ -579,5 +581,51 @@ class CatchUpHistory extends StatelessWidget {
           ),
         ),
     ],
+  );
+}
+
+/// Asks how often to keep in touch when none of [keepInTouchGaps] fit.
+/// Returns a number of days, or null when it's cancelled.
+Future<int?> pickKeepInTouchGap(BuildContext context, int days) =>
+    showEditSheet<int>(context, builder: (_) => _GapPicker(days: days));
+
+class _GapPicker extends StatefulWidget {
+  const _GapPicker({required this.days});
+
+  final int days;
+
+  @override
+  State<_GapPicker> createState() => _GapPickerState();
+}
+
+class _GapPickerState extends State<_GapPicker> {
+  late int _count = splitGap(widget.days).count;
+  late GapUnit _unit = splitGap(widget.days).unit;
+
+  @override
+  Widget build(BuildContext context) => EditSheet(
+    title: 'How often?',
+    save: 'Done',
+    onSave: () => Navigator.pop(context, _count * _unit.days),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EveryPicker(
+          count: _count,
+          most: _unit.most,
+          unit: _unit.name,
+          units: [for (final unit in GapUnit.values) unit.name],
+          onChanged: (chosen, name) => setState(() {
+            _unit = GapUnit.values.byName(name);
+            _count = chosen > _unit.most ? _unit.most : chosen;
+          }),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Counted from when you last caught up.',
+          style: TextStyle(color: muted),
+        ),
+      ],
+    ),
   );
 }

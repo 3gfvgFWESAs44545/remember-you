@@ -576,13 +576,24 @@ class _OccasionPlanPageState extends State<OccasionPlanPage> {
           '';
     }
 
+    final years = [for (final order in orders) dateOf(order).split('-').first];
+    String when(int order) {
+      final year = dateOf(order).split('-').first;
+      final date = DateTime.tryParse(dateOf(order));
+      // More than one in a year needs the day to tell them apart.
+      return date != null && years.where((other) => other == year).length > 1
+          ? '${MaterialLocalizations.of(context).formatShortMonthDay(date)} '
+                '$year'
+          : year;
+    }
+
     return [
       for (final order in orders)
         (
           order: order,
           label: [
             title,
-            dateOf(order).split('-').first,
+            when(order),
           ].where((part) => part.isNotEmpty).join(' '),
           date: dateOf(order),
           tasks: saved[order]?.tasks ?? const [],

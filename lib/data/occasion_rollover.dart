@@ -12,6 +12,7 @@ import 'app_database.dart';
 import 'milestones.dart';
 import 'occasion_calendar.dart';
 import 'occasion_plans.dart';
+import 'repeat_rule.dart';
 
 /// The fields to save once [fields], an occasion that isn't a milestone, has
 /// passed by [today], or null when there's nothing to change.
@@ -35,6 +36,12 @@ Map<String, String>? movedOnOccasion(
   }
   final occurrence = occasionOccurrence(fields);
   final tasks = readOccasionTasks(fields['tasks']);
+  final notes = (fields['notes'] ?? '').trim();
+  // One every few weeks would soon fill the history with nothing.
+  final often = switch (TaskRepeat.parse(recurrence)) {
+    null || Yearly() => false,
+    _ => true,
+  };
   return {
     ...fields,
     'date': dateValue(next),
@@ -42,12 +49,13 @@ Map<String, String>? movedOnOccasion(
     // in different years still agree which one this is.
     'occasionOccurrence': '${occurrence + periods}',
     // Kept even with nothing planned, so there's a year to add notes to.
-    'planHistory': writePlanHistory(readPlanHistory(fields['planHistory']), (
-      order: occurrence,
-      date: dateValue(due),
-      tasks: tasks,
-      notes: (fields['notes'] ?? '').trim(),
-    )),
+    if (!often || tasks.isNotEmpty || notes.isNotEmpty)
+      'planHistory': writePlanHistory(readPlanHistory(fields['planHistory']), (
+        order: occurrence,
+        date: dateValue(due),
+        tasks: tasks,
+        notes: notes,
+      )),
     // The plan shows them as last time's notes, so the new ones start blank.
     if ((fields['notes'] ?? '').isNotEmpty) 'notes': '',
     if (tasks.isNotEmpty)

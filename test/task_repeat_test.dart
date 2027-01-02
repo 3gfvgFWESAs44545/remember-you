@@ -2,11 +2,11 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:remember_you/data/extra_tools.dart';
+import 'package:remember_you/app/repeat_options.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/data/task_repeat.dart';
 import 'package:remember_you/features/lists/optional_list_page.dart';
-import 'package:remember_you/features/lists/repeat_options.dart';
 
 void main() {
   test('repeat rules parse, label and find the next date', () {
@@ -437,7 +437,7 @@ void main() {
       // Tapping the summary opens the same choices.
       await tester.tap(find.byType(RepeatSummary));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('The day I tick it'));
+      await tester.tap(find.text('The day I tick it off'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();

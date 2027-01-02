@@ -7,6 +7,7 @@ import '../../data/keep_in_touch.dart';
 import '../../data/occasion_calendar.dart';
 import '../../data/app_database.dart';
 import 'birthday_fields.dart';
+import 'keep_in_touch_widgets.dart';
 import 'people_gifts.dart';
 
 export 'birthday_fields.dart' show unknownBirthYear;
@@ -406,6 +407,13 @@ class _PersonSetupPageState extends State<PersonSetupPage> {
                   selected: _gap == days,
                   onSelected: (_) => setState(() => _gap = days),
                 ),
+              ActionChip(
+                label: const Text('Other…'),
+                onPressed: () async {
+                  final days = await pickKeepInTouchGap(context, _gap);
+                  if (days != null && mounted) setState(() => _gap = days);
+                },
+              ),
             ],
           ),
           const SettingsLabel('What counts as keeping in touch?'),

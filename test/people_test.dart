@@ -171,6 +171,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Every 2 weeks'));
     await tester.pumpAndSettle();
+    // None of the usual gaps fit, so choose every 4 weeks.
+    await tester.tap(find.text('Other…'));
+    await tester.pumpAndSettle();
+    for (var tap = 0; tap < 2; tap++) {
+      await tester.tap(find.byTooltip('Further apart'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Every 4 weeks'))
+          .selected,
+      isTrue,
+    );
     await tester.scrollUntilVisible(
       find.text('Save person'),
       200,
@@ -188,7 +203,7 @@ void main() {
     expect(people!.single.fields['group'], 'Family');
     expect(people.single.fields['giftOccasions'], 'christmas,valentines');
     final keep = await tester.runAsync(database.loadKeepInTouch);
-    expect(keep![people.single.id]!.gapDays, 14);
+    expect(keep![people.single.id]!.gapDays, 28);
 
     // Log a call from the Keep in touch card.
     expect(find.byKey(const ValueKey('keep-in-touch-card')), findsOneWidget);

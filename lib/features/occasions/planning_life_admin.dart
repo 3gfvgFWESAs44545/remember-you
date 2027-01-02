@@ -9,9 +9,19 @@ extension _LifeAdminPlanning on _PlanningPageState {
     final recurrence = fields['recurrence']!;
     final repeats = recurrence != 'One-off';
     final today = DateUtils.dateOnly(DateTime.now());
-    final nextAfter = due.isBefore(today) ? today : due;
+    final custom = TaskRepeat.parse(recurrence);
+    final fromDone = custom?.fromDone ?? false;
+    final nextAfter = due.isBefore(today) || fromDone ? today : due;
     var next = '';
-    if (repeats && recurrence != 'Custom') {
+    if (custom != null) {
+      var nextDue = fromDone
+          ? custom.nextAfterDone(due, today)
+          : custom.next(due);
+      while (!nextDue.isAfter(today)) {
+        nextDue = custom.next(nextDue);
+      }
+      next = dateValue(nextDue);
+    } else if (repeats && recurrence != 'Custom') {
       var nextDue = advanceDate(due, recurrence);
       for (var periods = 2; !nextDue.isAfter(today); periods++) {
         nextDue = advanceDate(due, recurrence, periods: periods);
@@ -458,8 +468,8 @@ extension _LifeAdminPlanning on _PlanningPageState {
       'Monthly' => 'Renews monthly',
       'Quarterly' => 'Renews quarterly',
       'Every six months' => 'Renews every six months',
-      'Custom' => 'Custom schedule',
-      _ => 'One-off reminder',
+      'Custom' => 'You pick each date',
+      final other => TaskRepeat.parse(other)?.label ?? 'One-off reminder',
     };
     final complete = values['complete'] == 'yes';
     final fields = [
