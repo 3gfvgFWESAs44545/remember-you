@@ -157,10 +157,11 @@ Open **More** to see every list as a card. Tap **⋯ → Choose lists** to switc
 
 Tap **+ → A task**. Say what needs doing, who’s doing it (in a household), who it’s for, and when: **Today**, **Tomorrow**, **Weekend** or a date. Repeat, a reminder and notes are below. Tick it off when it’s done, or tap it to see its details, edit it or delete it. A repeating task adds the next one when you tick it off, and putting it back takes that one away again. Use the chips at the top to see **Today**, **Repeating** or **Mine**.
 
-**Repeat** can be daily, weekly, monthly or yearly. Tap **+** to space it out, such as every 4 weeks, then choose how it’s counted:
+**Repeat** can be daily, weekly on chosen days, monthly or yearly. What you’ve chosen and its next few dates show underneath. For anything else, pick **Custom…** or tap that line:
 
-- **On a schedule** keeps to its dates, however late you tick one off. Pick the days of the week, or for a monthly task a date (the 3rd, the last day) or a weekday or weekend (the first weekend, the second Friday). The next few dates show underneath. If a whole turn goes by before you tick it off, the latest one comes back as due, and older ones don’t pile up.
-- **After it’s done** counts from the day you tick it off.
+- **Every** spaces it out, such as every 4 weeks or every 2 months.
+- **On** is for weekly and monthly tasks. A monthly one can be on a date (the 3rd, the last day), or on a weekday or weekend (the first weekend, the second Friday).
+- **Count the next one from** the due date to keep to the same dates, however late you tick one off, or from the day you tick it. If you’re so late that the next one has come round too, it’s still there to do. Older ones don’t pile up.
 
 A repeating task needs a date to start from, so if you haven’t picked one it starts on the first day that fits. **No date** turns the repeat off. A weekend task is due on the Saturday.
 

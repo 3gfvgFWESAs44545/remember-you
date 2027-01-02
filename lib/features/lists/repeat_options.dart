@@ -1,60 +1,51 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/design.dart';
+import '../../app/item_sheet.dart';
 import '../../data/task_repeat.dart';
 
-/// The choices for a task that repeats: how often, whether it keeps to a
-/// schedule, and which days it falls on.
-class RepeatOptions extends StatelessWidget {
-  const RepeatOptions({
+const _units = ['day', 'week', 'month', 'year'];
+
+String _unitOf(TaskRepeat repeat) => switch (repeat) {
+  EveryDays() => 'day',
+  Weekly() => 'week',
+  Monthly() => 'month',
+  Yearly() => 'year',
+};
+
+/// When a task first due on [first] is due after that, such as "Due Sat 2
+/// Jan, then Sat 6 Feb and Sat 6 Mar".
+String repeatDates(BuildContext context, TaskRepeat repeat, DateTime first) {
+  final dates = MaterialLocalizations.of(context);
+  final due = 'Due ${dates.formatMediumDate(first)}, then';
+  if (repeat.fromDone ?? false) {
+    final unit = _unitOf(repeat);
+    return '$due ${repeat.every == 1 ? 'a $unit' : '${repeat.every} ${unit}s'} '
+        'after you tick it off';
+  }
+  final second = repeat.next(first);
+  return '$due ${dates.formatMediumDate(second)} and '
+      '${dates.formatMediumDate(repeat.next(second))}';
+}
+
+/// Which days of the week a weekly task falls on.
+class RepeatWeekdays extends StatelessWidget {
+  const RepeatWeekdays({
     super.key,
     required this.repeat,
     required this.date,
     required this.onChanged,
   });
 
-  final TaskRepeat repeat;
+  final Weekly repeat;
 
-  /// When the task is first due. A weekly or monthly task falls on the same
-  /// day until another is chosen.
+  /// When it's first due, which is its day until others are chosen.
   final DateTime date;
   final ValueChanged<TaskRepeat> onChanged;
 
-  bool get _fromDone => repeat.fromDone ?? false;
-
-  /// [repeat] with a different number of weeks, say, or way of counting.
-  /// Counting from the day it's ticked off leaves no set days to fall on.
-  TaskRepeat _with({int? every, bool? fromDone}) {
-    final number = every ?? repeat.every;
-    final done = fromDone ?? _fromDone;
-    return switch (repeat) {
-      EveryDays() => EveryDays(number, fromDone: done),
-      Weekly(:final weekdays) => Weekly(
-        done ? const {} : weekdays,
-        weeks: number,
-        fromDone: done,
-      ),
-      Monthly(:final on) => Monthly(
-        months: number,
-        on: done ? null : on,
-        fromDone: done,
-      ),
-      Yearly() => Yearly(years: number, fromDone: done),
-    };
-  }
-
-  String get _unit {
-    final unit = switch (repeat) {
-      EveryDays() => 'day',
-      Weekly() => 'week',
-      Monthly() => 'month',
-      Yearly() => 'year',
-    };
-    return repeat.every == 1 ? unit : '${repeat.every} ${unit}s';
-  }
-
-  Widget _weekdays(Weekly weekly) {
-    final chosen = weekly.weekdays.isEmpty ? {date.weekday} : weekly.weekdays;
+  @override
+  Widget build(BuildContext context) {
+    final chosen = repeat.weekdays.isEmpty ? {date.weekday} : repeat.weekdays;
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -69,25 +60,100 @@ class RepeatOptions extends StatelessWidget {
               final next = {...chosen};
               on ? next.add(day) : next.remove(day);
               if (next.isEmpty) return;
-              onChanged(Weekly(next, weeks: weekly.weeks, fromDone: false));
+              onChanged(Weekly(next, weeks: repeat.weeks, fromDone: false));
             },
           ),
       ],
     );
   }
+}
+
+/// Opens the panel for a repeat that daily, weekly, monthly and yearly don't
+/// cover. Returns null when it's cancelled or nothing changed.
+///
+/// [date] is when the task is due now. One that no longer fits moves to the
+/// first that does, counted from [from].
+Future<TaskRepeat?> showCustomRepeat(
+  BuildContext context, {
+  required TaskRepeat repeat,
+  required DateTime date,
+  required DateTime from,
+}) => showEditSheet<TaskRepeat>(
+  context,
+  builder: (_) => _CustomRepeat(repeat: repeat, date: date, from: from),
+);
+
+class _CustomRepeat extends StatefulWidget {
+  const _CustomRepeat({
+    required this.repeat,
+    required this.date,
+    required this.from,
+  });
+
+  final TaskRepeat repeat;
+  final DateTime date;
+  final DateTime from;
+
+  @override
+  State<_CustomRepeat> createState() => _CustomRepeatState();
+}
+
+class _CustomRepeatState extends State<_CustomRepeat> {
+  late TaskRepeat _repeat = widget.repeat;
+
+  bool get _changed => _repeat.value != widget.repeat.value;
+  bool get _fromDone => _repeat.fromDone ?? false;
+
+  /// When the task would first be due.
+  DateTime get _first =>
+      _changed ? _repeat.firstFrom(widget.from) : widget.date;
+
+  /// Changes one part and keeps the rest. Counting from the day it's ticked
+  /// off leaves no set days to fall on.
+  void _change({String? unit, int? every, bool? fromDone}) {
+    final repeat = _repeat;
+    final number = every ?? repeat.every;
+    final done = fromDone ?? _fromDone;
+    setState(
+      () => _repeat = switch (unit ?? _unitOf(repeat)) {
+        'day' => EveryDays(number, fromDone: done),
+        'week' => Weekly(
+          repeat is Weekly && !done ? repeat.weekdays : const {},
+          weeks: number,
+          fromDone: done,
+        ),
+        'month' => Monthly(
+          months: number,
+          on: repeat is Monthly && !done ? repeat.on : null,
+          fromDone: done,
+        ),
+        _ => Yearly(years: number, fromDone: done),
+      },
+    );
+  }
+
+  Widget _question(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+    ),
+  );
 
   Widget _monthDay(Monthly monthly) {
+    final date = _first;
     final on = monthly.on ?? OnDate(date.day);
-    void choose(MonthlyOn on) =>
-        onChanged(Monthly(months: monthly.months, on: on, fromDone: false));
+    void choose(MonthlyOn on) => setState(
+      () => _repeat = Monthly(months: monthly.months, on: on, fromDone: false),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SegmentedButton<bool>(
           showSelectedIcon: false,
           segments: const [
-            ButtonSegment(value: false, label: Text('On a date')),
-            ButtonSegment(value: true, label: Text('Weekday or weekend')),
+            ButtonSegment(value: false, label: Text('A date')),
+            ButtonSegment(value: true, label: Text('A weekday or weekend')),
           ],
           selected: {on is OnWeekday},
           onSelectionChanged: (value) => choose(
@@ -104,7 +170,7 @@ class RepeatOptions extends StatelessWidget {
         const SizedBox(height: 8),
         Row(
           children: [
-            const Text('On the '),
+            const Text('The'),
             const SizedBox(width: 6),
             ...switch (on) {
               OnDate(:final day) => [
@@ -168,69 +234,118 @@ class RepeatOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dates = MaterialLocalizations.of(context);
-    final second = repeat.next(date);
-    final upcoming = [
-      date,
-      second,
-      repeat.next(second),
-    ].map(dates.formatShortMonthDay).join(', ');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+    final repeat = _repeat;
+    final every = repeat.every;
+    return EditSheet(
+      title: 'Custom repeat',
+      save: 'Done',
+      onSave: () => Navigator.pop(context, _changed ? repeat : null),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _question('Every'),
           Row(
             children: [
-              Expanded(child: Text('Every $_unit')),
-              IconButton(
+              IconButton.outlined(
                 tooltip: 'Closer together',
-                onPressed: repeat.every <= 1
-                    ? null
-                    : () => onChanged(_with(every: repeat.every - 1)),
+                onPressed: every <= 1 ? null : () => _change(every: every - 1),
                 icon: const Icon(Icons.remove_rounded),
               ),
-              IconButton(
+              SizedBox(
+                width: 44,
+                child: Text(
+                  '$every',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton.outlined(
                 tooltip: 'Further apart',
-                onPressed: repeat.every >= TaskRepeat.maxEvery
+                onPressed: every >= TaskRepeat.maxEvery
                     ? null
-                    : () => onChanged(_with(every: repeat.every + 1)),
+                    : () => _change(every: every + 1),
                 icon: const Icon(Icons.add_rounded),
               ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  key: const ValueKey('repeat-unit'),
+                  value: _unitOf(repeat),
+                  items: [
+                    for (final unit in _units)
+                      DropdownMenuItem(
+                        value: unit,
+                        child: Text(every == 1 ? unit : '${unit}s'),
+                      ),
+                  ],
+                  onChanged: (unit) => _change(unit: unit),
+                ),
+              ),
             ],
-          ),
-          const SizedBox(height: 6),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('On a schedule')),
-              ButtonSegment(value: true, label: Text('After it’s done')),
-            ],
-            selected: {_fromDone},
-            onSelectionChanged: (value) =>
-                onChanged(_with(fromDone: value.single)),
           ),
           if (!_fromDone)
             ...switch (repeat) {
               final Weekly weekly => [
-                const SizedBox(height: 12),
-                _weekdays(weekly),
+                _question('On'),
+                RepeatWeekdays(
+                  repeat: weekly,
+                  date: _first,
+                  onChanged: (repeat) => setState(() => _repeat = repeat),
+                ),
               ],
-              final Monthly monthly => [
-                const SizedBox(height: 12),
-                _monthDay(monthly),
-              ],
+              final Monthly monthly => [_question('On'), _monthDay(monthly)],
               _ => const <Widget>[],
             },
+          _question('Count the next one from'),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, label: Text('The due date')),
+              ButtonSegment(value: true, label: Text('The day I tick it')),
+            ],
+            selected: {_fromDone},
+            onSelectionChanged: (value) => _change(fromDone: value.single),
+          ),
           const SizedBox(height: 10),
           Text(
             _fromDone
-                ? 'The next one is counted from the day you tick it off.'
-                : 'Due $upcoming and so on, even if you tick one off late.',
+                ? 'Ticking it off late moves the next one later too.'
+                : 'Ticking it off late doesn’t move the next one.',
             style: TextStyle(color: muted),
           ),
+          const SizedBox(height: 20),
+          RepeatSummary(repeat: repeat, first: _first),
         ],
       ),
     );
+  }
+}
+
+/// A repeat in words, with its next few dates.
+class RepeatSummary extends StatelessWidget {
+  const RepeatSummary({
+    super.key,
+    required this.repeat,
+    required this.first,
+    this.onTap,
+  });
+
+  final TaskRepeat repeat;
+  final DateTime first;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = ListTile(
+      title: Text(repeat.labelFrom(first)),
+      subtitle: Text(repeatDates(context, repeat, first)),
+      trailing: onTap == null ? null : const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    );
+    return onTap == null ? SettingsGroup(children: [tile]) : tile;
   }
 }

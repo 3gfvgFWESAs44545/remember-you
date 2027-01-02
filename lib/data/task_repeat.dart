@@ -92,6 +92,14 @@ sealed class TaskRepeat {
   String get label =>
       fromDone == true ? '$_label, from when it’s done' : _label;
 
+  /// The same repeat with its day filled in when that follows the due date, so
+  /// a task due on the 31st goes back to the 31st after February. Counting
+  /// from the day it's ticked off leaves nothing to fill in.
+  TaskRepeat withDayOf(DateTime due) => this;
+
+  /// Its [label], naming the day it falls on when it's first due on [due].
+  String labelFrom(DateTime due) => withDayOf(due).label;
+
   /// The next due date after [from].
   DateTime next(DateTime from);
 
@@ -175,6 +183,11 @@ class Weekly extends TaskRepeat {
       from.day + 7 * weeks + first - from.weekday,
     );
   }
+
+  @override
+  TaskRepeat withDayOf(DateTime due) => weekdays.isEmpty && fromDone == false
+      ? Weekly({due.weekday}, weeks: weeks, fromDone: false)
+      : this;
 
   @override
   DateTime firstFrom(DateTime day) =>
@@ -312,6 +325,11 @@ class Monthly extends TaskRepeat {
     final often = _everyLabel(months, 'Monthly', 'months');
     return on == null ? often : '$often on the ${on!.label}';
   }
+
+  @override
+  TaskRepeat withDayOf(DateTime due) => on == null && fromDone == false
+      ? Monthly(months: months, on: OnDate(due.day), fromDone: false)
+      : this;
 
   /// Once every [months], whichever day of its month [from] is.
   @override

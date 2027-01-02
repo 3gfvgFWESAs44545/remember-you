@@ -6,6 +6,7 @@ import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
 import 'package:remember_you/data/task_repeat.dart';
 import 'package:remember_you/features/lists/optional_list_page.dart';
+import 'package:remember_you/features/lists/repeat_options.dart';
 
 void main() {
   test('repeat rules parse, label and find the next date', () {
@@ -359,7 +360,10 @@ void main() {
         'Check the car',
       );
       await repeat(tester, 'Doesn’t repeat', 'Monthly');
-      await tester.tap(find.text('Weekday or weekend'));
+      // The extra choices stay out of the way until they're wanted.
+      expect(find.text('A weekday or weekend'), findsNothing);
+      await repeat(tester, 'Monthly', 'Custom…');
+      await tester.tap(find.text('A weekday or weekend'));
       await tester.pumpAndSettle();
       for (final (key, label) in [
         ('repeat-week', 'first'),
@@ -376,7 +380,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Further apart'));
       await tester.pumpAndSettle();
-      expect(find.text('Every 2 months'), findsOneWidget);
+      expect(find.text('Every 2 months on the first weekend'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      // The task says what was chosen.
+      expect(find.text('Every 2 months on the first weekend'), findsOneWidget);
+      expect(find.text('Custom…'), findsOneWidget);
       final task = await save(tester, database);
       expect(task['repeat'], 'monthly*2:1-weekend;due');
       expect(
@@ -387,6 +396,36 @@ void main() {
       );
     });
 
+    testWidgets('stays put when one is moved to another day', (tester) async {
+      final database = await open(
+        tester,
+        task: {
+          'title': 'Clean the oven',
+          'date': '2099-01-03',
+          'repeat': 'monthly:3;due',
+          'complete': 'no',
+        },
+      );
+      await tester.tap(find.text('Clean the oven'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Edit Clean the oven'));
+      await tester.pumpAndSettle();
+      expect(find.text('Monthly'), findsOneWidget);
+      await tester.tap(find.text('Tomorrow'));
+      await tester.pumpAndSettle();
+      // Looking at the choices without changing them keeps that day too.
+      await tester.tap(find.byType(RepeatSummary));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      final task = await save(tester, database, 'Save changes');
+      expect(
+        task['date'],
+        dateValue(DateTime(today.year, today.month, today.day + 1)),
+      );
+      expect(task['repeat'], 'monthly:3;due');
+    });
+
     testWidgets('can count from the day it’s done', (tester) async {
       final database = await open(tester);
       await tester.enterText(
@@ -394,9 +433,19 @@ void main() {
         'Water the plants',
       );
       await repeat(tester, 'Doesn’t repeat', 'Weekly');
-      await tester.tap(find.text('After it’s done'));
+      expect(find.byType(FilterChip), findsNWidgets(7));
+      // Tapping the summary opens the same choices.
+      await tester.tap(find.byType(RepeatSummary));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('The day I tick it'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(find.byType(FilterChip), findsNothing);
+      expect(
+        find.textContaining('then a week after you tick it off'),
+        findsOneWidget,
+      );
       final task = await save(tester, database);
       expect(task['repeat'], 'weekly;done');
       expect(task['date'], dateValue(today));

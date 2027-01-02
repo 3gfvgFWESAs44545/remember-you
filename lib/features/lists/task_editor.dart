@@ -169,22 +169,6 @@ class _TaskEditorState extends State<TaskEditor> {
     );
   }
 
-  /// What to save. A schedule names its day, so a task due on the 31st goes
-  /// back to the 31st after February.
-  TaskRepeat? get _repeatToSave => switch ((_repeat, _date)) {
-    (
-      Weekly(:final weeks, weekdays: Set(isEmpty: true), fromDone: false),
-      final date?,
-    ) =>
-      Weekly({date.weekday}, weeks: weeks, fromDone: false),
-    (Monthly(:final months, on: null, fromDone: false), final date?) => Monthly(
-      months: months,
-      on: OnDate(date.day),
-      fromDone: false,
-    ),
-    (final repeat, _) => repeat,
-  };
-
   /// Whether the date was filled in because the task repeats, not picked.
   bool _dateFromRepeat = false;
 
@@ -276,6 +260,29 @@ class _TaskEditorState extends State<TaskEditor> {
     _date = repeat.firstFrom(_dateFromRepeat ? _today : _date!);
   }
 
+  /// Whether Daily, Weekly, Monthly or Yearly says it all. Set weekdays are
+  /// chosen right under Weekly.
+  bool get _simpleRepeat => switch (_repeat) {
+    null => true,
+    TaskRepeat(every: > 1) => false,
+    Weekly(fromDone: false) => true,
+    TaskRepeat(:final fromDone) when fromDone != widget.repeatFromDone => false,
+    Monthly(on: OnDate(:final day)) => day == _date?.day,
+    Monthly(:final on) => on == null,
+    _ => true,
+  };
+
+  Future<void> _customRepeat() async {
+    final from = _dateFromRepeat ? _today : _date ?? _today;
+    final repeat = await showCustomRepeat(
+      context,
+      repeat: _repeat ?? _counted(const Weekly({}))!,
+      date: _date ?? _today,
+      from: from,
+    );
+    if (repeat != null && mounted) setState(() => _setRepeat(repeat));
+  }
+
   Future<void> _pickDate() async {
     final date = await showDatePicker(
       context: context,
@@ -298,7 +305,10 @@ class _TaskEditorState extends State<TaskEditor> {
       'assignedTo': _assignee,
       'personId': person == null ? '' : '${person.id}',
       'person': person?.fields['title'] ?? '',
-      'repeat': _repeatToSave?.value ?? '',
+      'repeat': switch ((_repeat, _date)) {
+        (final repeat?, final date?) => repeat.withDayOf(date).value,
+        _ => '',
+      },
       if (_hidden || _fields.containsKey(surpriseField))
         surpriseField: _hidden ? 'yes' : '',
     });
@@ -451,6 +461,7 @@ class _TaskEditorState extends State<TaskEditor> {
                     trailing: DropdownButton<String>(
                       value: switch (_repeat) {
                         null => 'none',
+                        _ when !_simpleRepeat => 'custom',
                         EveryDays() => 'daily',
                         Weekly() => 'weekly',
                         Monthly() => 'monthly',
@@ -475,18 +486,36 @@ class _TaskEditorState extends State<TaskEditor> {
                           value: 'yearly',
                           child: Text('Yearly'),
                         ),
+                        DropdownMenuItem(
+                          value: 'custom',
+                          child: Text('Custom…'),
+                        ),
                       ],
-                      onChanged: (value) => setState(() {
-                        _setRepeat(_counted(TaskRepeat.parse(value)));
-                      }),
+                      onChanged: (value) => value == 'custom'
+                          ? _customRepeat()
+                          : setState(
+                              () =>
+                                  _setRepeat(_counted(TaskRepeat.parse(value))),
+                            ),
                     ),
                   ),
-                if ((_repeat, _date) case (final repeat?, final date?))
-                  RepeatOptions(
+                if ((_repeat, _date) case (final repeat?, final date?)) ...[
+                  if (repeat case Weekly(weeks: 1, fromDone: false))
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                      child: RepeatWeekdays(
+                        repeat: repeat,
+                        date: date,
+                        onChanged: (repeat) =>
+                            setState(() => _setRepeat(repeat)),
+                      ),
+                    ),
+                  RepeatSummary(
                     repeat: repeat,
-                    date: date,
-                    onChanged: (repeat) => setState(() => _setRepeat(repeat)),
+                    first: date,
+                    onTap: _customRepeat,
                   ),
+                ],
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                   child: TextField(
