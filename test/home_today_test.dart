@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:remember_you/app/date_style.dart';
 import 'package:remember_you/app/design.dart';
 import 'package:remember_you/data/app_database.dart';
 import 'package:remember_you/data/occasion_calendar.dart';
@@ -118,6 +119,41 @@ void main() {
       find.textContaining('MOT is overdue', findRichText: true),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the top card says the date as well as the countdown', (
+    tester,
+  ) async {
+    final due = DateUtils.addDaysToDate(today, 9);
+    await openHome(tester, [
+      (RecordKind.occasions, occasion('Family lunch', days: 9)),
+    ]);
+    expect(inCard(0, 'NEXT UP · IN 9 DAYS'), findsOneWidget);
+    expect(inCard(0, shortDayDate(due)), findsOneWidget);
+  });
+
+  testWidgets('an overdue top card says the date the American way', (
+    tester,
+  ) async {
+    addTearDown(() => americanDates.value = false);
+    americanDates.value = true;
+    await openHome(tester, [(RecordKind.renewals, occasion('MOT', days: -2))]);
+    expect(inCard(0, 'NEXT UP · 2 DAYS OVERDUE'), findsOneWidget);
+    expect(
+      inCard(0, shortDayDate(DateUtils.addDaysToDate(today, -2))),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the top card leaves the date out on the day', (tester) async {
+    await openHome(tester, [
+      (RecordKind.occasions, occasion('Street party')),
+      (RecordKind.renewals, occasion('MOT')),
+    ]);
+    expect(card(0), findsOneWidget);
+    for (var index = 0; index < 2; index++) {
+      expect(inCard(index, shortDayDate(today)), findsNothing);
+    }
   });
 
   testWidgets('Life Admin due today stays quiet', (tester) async {
