@@ -474,15 +474,18 @@ void main() {
         shopping,
         (database) => ListsPage(
           database: database,
-          openList: (_) {},
+          openList: (_) async {},
           openListSettings: (_) {},
           editDock: () async {},
-          offTheBar: [
-            for (final (label, art) in const [
-              ('Occasions', 'section-occasions'),
-              ('Gift ideas', 'section-gifts'),
-            ])
-              (label: label, art: art, open: () {}),
+          openGifts: () async {},
+          openSettings: () async {},
+          offTheBar: () => [
+            (
+              label: 'Occasions',
+              art: 'section-occasions',
+              line: 'Dates to plan for',
+              open: () async {},
+            ),
           ],
         ),
       );

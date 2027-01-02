@@ -5,6 +5,7 @@ import '../../app/design.dart';
 import '../../app/list_menu.dart';
 import '../../data/extra_tools.dart';
 import '../../data/occasion_calendar.dart';
+import '../../data/occasion_plans.dart';
 import '../../data/app_database.dart';
 import '../../log_error.dart';
 
@@ -17,7 +18,16 @@ String appListArt(AppList list) => switch (list) {
   AppList.recommendations => 'section-recommendations',
 };
 
-/// The Lists area: every list as a card, with a ⋯ menu for which lists show.
+/// Another part of the notebook with a square on More, such as Gift ideas.
+typedef MoreArea = ({
+  String label,
+  String art,
+  String line,
+  Future<void> Function() open,
+});
+
+/// The More tab: a square for every list, Gift ideas, anything that isn't on
+/// the bottom bar and, last, Settings. Its ⋯ menu chooses which lists show.
 class ListsPage extends StatefulWidget {
   const ListsPage({
     super.key,
@@ -25,17 +35,22 @@ class ListsPage extends StatefulWidget {
     required this.openList,
     required this.openListSettings,
     required this.editDock,
-    this.offTheBar = const [],
+    required this.openGifts,
+    required this.openSettings,
+    required this.offTheBar,
   });
 
   final AppDatabase database;
-  final ValueChanged<AppList> openList;
+  final Future<void> Function(AppList) openList;
   final ValueChanged<AppList> openListSettings;
   final Future<void> Function() editDock;
+  final Future<void> Function() openGifts;
+  final Future<void> Function() openSettings;
 
   /// Parts of the notebook that aren't pinned to the bottom bar, so they can
-  /// still be reached from here.
-  final List<({String label, String art, VoidCallback open})> offTheBar;
+  /// still be reached from here. Asked for again after each visit elsewhere,
+  /// because the bottom bar can be changed from Settings.
+  final List<MoreArea> Function() offTheBar;
 
   @override
   State<ListsPage> createState() => _ListsPageState();
@@ -44,7 +59,8 @@ class ListsPage extends StatefulWidget {
 class _ListsPageState extends State<ListsPage> {
   late var _lists = _load();
 
-  Future<(Set<AppList>, Map<AppList, String>)> _load() async {
+  Future<({Set<AppList> enabled, Map<AppList, String> lines, String gifts})>
+  _load() async {
     final db = widget.database;
     final enabled = await db.readEnabledLists();
     final today = dateValue(DateTime.now());
@@ -99,7 +115,24 @@ class _ListsPageState extends State<ListsPage> {
         }(),
       };
     }
-    return (enabled, lines);
+    final gifts = (await db.loadRecords(
+      RecordKind.gifts,
+    )).where(isGiftOutstanding).length;
+    return (
+      enabled: enabled,
+      lines: lines,
+      gifts: gifts == 0 ? 'Nothing to get' : '$gifts still to get',
+    );
+  }
+
+  void _reload() => setState(() {
+    _lists = _load();
+  });
+
+  /// Opens another screen, then catches up with whatever changed there.
+  Future<void> _visit(Future<void> Function() open) async {
+    await open();
+    if (mounted) _reload();
   }
 
   Future<void> _openOptions() => showListMenu(
@@ -110,32 +143,71 @@ class _ListsPageState extends State<ListsPage> {
         art: 'tasks',
         label: 'Choose lists',
         detail: 'Switch them on or off',
-        run: _openSettings,
+        run: _chooseLists,
       ),
       (
         art: 'menu-bottom-bar',
         label: 'Bottom bar',
         detail: 'Choose and rearrange your tabs',
-        run: widget.editDock,
+        run: () => _visit(widget.editDock),
       ),
     ],
   );
 
-  Future<void> _openSettings() async {
-    await Navigator.of(context).push<void>(
+  Future<void> _chooseLists() => _visit(
+    () => Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => ListsSettingsPage(
           database: widget.database,
           openListSettings: widget.openListSettings,
         ),
       ),
-    );
-    if (mounted) {
-      setState(() {
-        _lists = _load();
-      });
-    }
-  }
+    ),
+  );
+
+  Widget _squares(
+    Set<AppList> enabled,
+    Map<AppList, String> lines,
+    String gifts,
+  ) => GridView(
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      mainAxisExtent: MediaQuery.textScalerOf(context).scale(118),
+    ),
+    children: [
+      for (final list in AppList.values)
+        if (enabled.contains(list))
+          _MoreSquare(
+            art: appListArt(list),
+            title: list.label,
+            line: lines[list] ?? list.description,
+            onTap: () => _visit(() => widget.openList(list)),
+          ),
+      _MoreSquare(
+        art: 'section-gifts',
+        title: 'Gift ideas',
+        line: gifts,
+        onTap: () => _visit(widget.openGifts),
+      ),
+      for (final area in widget.offTheBar())
+        _MoreSquare(
+          art: area.art,
+          title: area.label,
+          line: area.line,
+          onTap: () => _visit(area.open),
+        ),
+      _MoreSquare(
+        art: 'menu-settings',
+        title: 'Settings',
+        line: 'Look and reminders',
+        onTap: () => _visit(widget.openSettings),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -147,16 +219,17 @@ class _ListsPageState extends State<ListsPage> {
           child: FutureBuilder(
             future: _lists,
             builder: (context, snapshot) {
-              final enabled = snapshot.data?.$1;
-              final lines = snapshot.data?.$2 ?? const {};
+              final lists = snapshot.data;
+              // Gift ideas is a list too, and is always here.
+              final count = (lists?.enabled.length ?? 0) + 1;
               return ListView(
                 padding: const EdgeInsets.fromLTRB(18, 14, 18, 105),
                 children: [
                   PageHeader(
                     title: 'More',
-                    subtitle: enabled == null
+                    subtitle: lists == null
                         ? ''
-                        : '${enabled.length} ${enabled.length == 1 ? 'list' : 'lists'} in this notebook',
+                        : '$count ${count == 1 ? 'list' : 'lists'} in this notebook',
                     actions: [
                       ListMenuButton(
                         label: 'More options',
@@ -164,54 +237,19 @@ class _ListsPageState extends State<ListsPage> {
                       ),
                     ],
                   ),
-                  const SettingsLabel('Lists'),
-                  if (snapshot.hasError)
+                  const SizedBox(height: 18),
+                  if (snapshot.hasError) ...[
                     OutlinedButton(
-                      onPressed: () => setState(() {
-                        _lists = _load();
-                      }),
+                      onPressed: _reload,
                       child: const Text('Could not load your lists. Retry'),
-                    )
-                  else if (enabled == null)
+                    ),
+                    const SizedBox(height: 12),
+                    // Settings has the backups, so it's always within reach.
+                    _squares(const {}, const {}, 'Ideas and surprises'),
+                  ] else if (lists == null)
                     const LinearProgressIndicator()
                   else
-                    GridView(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
-                        mainAxisExtent: MediaQuery.textScalerOf(
-                          context,
-                        ).scale(118),
-                      ),
-                      children: [
-                        for (final list in AppList.values)
-                          if (enabled.contains(list))
-                            _ListCard(
-                              list: list,
-                              line: lines[list] ?? list.description,
-                              onTap: () async {
-                                widget.openList(list);
-                              },
-                            ),
-                      ],
-                    ),
-                  if (widget.offTheBar.isNotEmpty) ...[
-                    const SettingsLabel('Everything else'),
-                    SettingsGroup(
-                      children: [
-                        for (final area in widget.offTheBar)
-                          ListTile(
-                            leading: PaintedTile(area.art, size: 40),
-                            title: Text(area.label),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: area.open,
-                          ),
-                      ],
-                    ),
-                  ],
+                    _squares(lists.enabled, lists.lines, lists.gifts),
                 ],
               );
             },
@@ -222,14 +260,16 @@ class _ListsPageState extends State<ListsPage> {
   );
 }
 
-class _ListCard extends StatelessWidget {
-  const _ListCard({
-    required this.list,
+class _MoreSquare extends StatelessWidget {
+  const _MoreSquare({
+    required this.art,
+    required this.title,
     required this.line,
     required this.onTap,
   });
 
-  final AppList list;
+  final String art;
+  final String title;
   final String line;
   final VoidCallback onTap;
 
@@ -245,7 +285,7 @@ class _ListCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            PaintedTile(appListArt(list), size: 44),
+            PaintedTile(art, size: 44),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -255,7 +295,7 @@ class _ListCard extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    list.label,
+                    title,
                     maxLines: 1,
                     style: const TextStyle(
                       fontSize: 16,

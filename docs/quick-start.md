@@ -33,6 +33,6 @@ After **Get started**, the app asks if you’re joining someone’s household.
 
 ## 4. Make it yours
 
-Open **More** and tap **⋯ → Choose lists** to switch on Tasks, Wish List or Recommendations. Open someone in **People** to keep in touch with them or add a milestone. Tap the gear on Home for Settings: reminders, the bottom bar, the app’s look and backup.
+Open **More** and tap **⋯ → Choose lists** to switch on Tasks, Wish List or Recommendations. Open someone in **People** to keep in touch with them or add a milestone. Tap **More → Settings** for reminders, the bottom bar, the app’s look and backup.
 
 [Explore every section in the user guide](user-guide.md).

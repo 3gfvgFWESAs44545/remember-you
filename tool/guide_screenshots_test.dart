@@ -601,7 +601,9 @@ void main() {
     final database = await open(tester);
     await tester.pumpWidget(_app(HomePage(database: database)));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(tab('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await shoot(tester, 'settings');
     await tap(tester, find.text('Notifications'));
