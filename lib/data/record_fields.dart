@@ -33,7 +33,7 @@ typedef RecordLink = ({String field, RecordKind target});
 ///
 /// Version 1 is every build up to 1.0.3-dev.4. Those builds don't know about
 /// versions, but refuse to sync with any number other than 1.
-const householdDataVersion = 3;
+const householdDataVersion = 4;
 
 /// Fields shared with the household, by record kind. A kind that isn't
 /// listed stays on this phone. Fields that aren't listed stay on this phone

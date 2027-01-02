@@ -9,6 +9,7 @@ import '../../data/task_assignment.dart';
 import '../../data/task_repeat.dart';
 import '../people/people_gifts.dart';
 import 'assignee.dart';
+import 'repeat_options.dart';
 
 /// Opens a task's panel. Whatever is picked there goes through [save], so the
 /// page behind can wait for it and show what changed.
@@ -98,6 +99,7 @@ Future<bool> editTask(
       roster: roster,
       myId: me,
       allowRepeats: preferences.allowRepeats,
+      repeatFromDone: preferences.repeatFromDone,
       assignToMe: preferences.assignToMe,
       personId: personId,
     ),
@@ -121,6 +123,7 @@ class TaskEditor extends StatefulWidget {
     required this.people,
     required this.roster,
     required this.allowRepeats,
+    this.repeatFromDone = false,
     required this.assignToMe,
     this.personId,
     this.myId,
@@ -133,6 +136,9 @@ class TaskEditor extends StatefulWidget {
   final List<HouseholdRecord> people;
   final HouseholdRoster roster;
   final bool allowRepeats;
+
+  /// How repeats are counted until a task says otherwise.
+  final bool repeatFromDone;
   final bool assignToMe;
   final int? personId;
 
@@ -151,7 +157,20 @@ class _TaskEditorState extends State<TaskEditor> {
   late int? _person =
       widget.personId ?? int.tryParse(_fields['personId'] ?? '');
   late DateTime? _date = DateTime.tryParse(_fields['date'] ?? '');
-  late TaskRepeat? _repeat = TaskRepeat.parse(_fields['repeat']);
+  late TaskRepeat? _repeat = _counted(TaskRepeat.parse(_fields['repeat']));
+
+  /// [repeat] saying how it's counted, where it was left to the setting. Set
+  /// weekdays are a schedule whatever the setting says.
+  TaskRepeat? _counted(TaskRepeat? repeat) {
+    if (repeat == null || repeat.fromDone != null) return repeat;
+    return TaskRepeat.parse(
+      '${repeat.value};'
+      '${widget.repeatFromDone && (repeat is! Weekly || repeat.weekdays.isEmpty) ? 'done' : 'due'}',
+    );
+  }
+
+  /// Whether the date was filled in because the task repeats, not picked.
+  bool _dateFromRepeat = false;
 
   /// Whether to keep the task from the household member it's about, once
   /// they've chosen.
@@ -181,6 +200,13 @@ class _TaskEditorState extends State<TaskEditor> {
                   _fields[surpriseField] == 'yes')));
 
   @override
+  void initState() {
+    super.initState();
+    // Repeating tasks used to be saved without a date, so never came due.
+    if (_fields['complete'] != 'yes' && _date == null) _startRepeat();
+  }
+
+  @override
   void dispose() {
     _title.dispose();
     _notes.dispose();
@@ -208,6 +234,55 @@ class _TaskEditorState extends State<TaskEditor> {
     return DateUtils.addDaysToDate(today, DateTime.saturday - today.weekday);
   }
 
+  void _setDate(DateTime? date) {
+    _date = date;
+    _dateFromRepeat = false;
+    // Without a date there's nothing to count the next one from.
+    if (date == null) _repeat = null;
+  }
+
+  void _setRepeat(TaskRepeat? repeat) {
+    _repeat = repeat;
+    if (repeat != null) {
+      _startRepeat();
+    } else if (_dateFromRepeat) {
+      _setDate(null);
+    }
+  }
+
+  /// A repeating task needs a first date to be due and send reminders. Until
+  /// one is picked, it's today, or the first day it can fall on from today.
+  /// A picked date moves on to the first that fits the days chosen since.
+  void _startRepeat() {
+    final repeat = _repeat;
+    if (repeat == null) return;
+    if (_date == null) _dateFromRepeat = true;
+    _date = repeat.firstFrom(_dateFromRepeat ? _today : _date!);
+  }
+
+  /// Whether Daily, Weekly, Monthly or Yearly says it all. Set weekdays are
+  /// chosen right under Weekly.
+  bool get _simpleRepeat => switch (_repeat) {
+    null => true,
+    TaskRepeat(every: > 1) => false,
+    Weekly(fromDone: false) => true,
+    TaskRepeat(:final fromDone) when fromDone != widget.repeatFromDone => false,
+    Monthly(on: OnDate(:final day)) => day == _date?.day,
+    Monthly(:final on) => on == null,
+    _ => true,
+  };
+
+  Future<void> _customRepeat() async {
+    final from = _dateFromRepeat ? _today : _date ?? _today;
+    final repeat = await showCustomRepeat(
+      context,
+      repeat: _repeat ?? _counted(const Weekly({}))!,
+      date: _date ?? _today,
+      from: from,
+    );
+    if (repeat != null && mounted) setState(() => _setRepeat(repeat));
+  }
+
   Future<void> _pickDate() async {
     final date = await showDatePicker(
       context: context,
@@ -216,7 +291,7 @@ class _TaskEditorState extends State<TaskEditor> {
       initialDate: _date ?? _today,
       lastDate: DateTime(2101),
     );
-    if (date != null && mounted) setState(() => _date = date);
+    if (date != null && mounted) setState(() => _setDate(date));
   }
 
   void _save() {
@@ -230,7 +305,10 @@ class _TaskEditorState extends State<TaskEditor> {
       'assignedTo': _assignee,
       'personId': person == null ? '' : '${person.id}',
       'person': person?.fields['title'] ?? '',
-      'repeat': _repeat?.value ?? '',
+      'repeat': switch ((_repeat, _date)) {
+        (final repeat?, final date?) => repeat.withDayOf(date).value,
+        _ => '',
+      },
       if (_hidden || _fields.containsKey(surpriseField))
         surpriseField: _hidden ? 'yes' : '',
     });
@@ -343,19 +421,19 @@ class _TaskEditorState extends State<TaskEditor> {
                 _choice(
                   'Today',
                   when == _When.today,
-                  () => setState(() => _date = _today),
+                  () => setState(() => _setDate(_today)),
                 ),
                 _choice(
                   'Tomorrow',
                   when == _When.tomorrow,
                   () => setState(
-                    () => _date = DateUtils.addDaysToDate(_today, 1),
+                    () => _setDate(DateUtils.addDaysToDate(_today, 1)),
                   ),
                 ),
                 _choice(
                   'Weekend',
                   when == _When.weekend,
-                  () => setState(() => _date = _weekend),
+                  () => setState(() => _setDate(_weekend)),
                 ),
                 _choice(
                   when == _When.pick
@@ -369,7 +447,7 @@ class _TaskEditorState extends State<TaskEditor> {
                 _choice(
                   'No date',
                   when == _When.none,
-                  () => setState(() => _date = null),
+                  () => setState(() => _setDate(null)),
                 ),
               ],
             ),
@@ -383,8 +461,8 @@ class _TaskEditorState extends State<TaskEditor> {
                     trailing: DropdownButton<String>(
                       value: switch (_repeat) {
                         null => 'none',
-                        EveryDays(days: 1) => 'daily',
-                        EveryDays() => 'none',
+                        _ when !_simpleRepeat => 'custom',
+                        EveryDays() => 'daily',
                         Weekly() => 'weekly',
                         Monthly() => 'monthly',
                         Yearly() => 'yearly',
@@ -408,40 +486,36 @@ class _TaskEditorState extends State<TaskEditor> {
                           value: 'yearly',
                           child: Text('Yearly'),
                         ),
+                        DropdownMenuItem(
+                          value: 'custom',
+                          child: Text('Custom…'),
+                        ),
                       ],
-                      onChanged: (value) => setState(() {
-                        _repeat = switch (value) {
-                          'daily' => const EveryDays(1),
-                          'weekly' => Weekly({(_date ?? _today).weekday}),
-                          'monthly' => const Monthly(),
-                          'yearly' => const Yearly(),
-                          _ => null,
-                        };
-                      }),
+                      onChanged: (value) => value == 'custom'
+                          ? _customRepeat()
+                          : setState(
+                              () =>
+                                  _setRepeat(_counted(TaskRepeat.parse(value))),
+                            ),
                     ),
                   ),
-                if (_repeat case Weekly(:final weekdays))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (var day = 1; day <= 7; day++)
-                          FilterChip(
-                            label: Text(Weekly.names[day - 1].substring(0, 3)),
-                            tooltip: Weekly.names[day - 1],
-                            selected: weekdays.contains(day),
-                            showCheckmark: false,
-                            onSelected: (on) => setState(() {
-                              final next = {...weekdays};
-                              on ? next.add(day) : next.remove(day);
-                              if (next.isNotEmpty) _repeat = Weekly(next);
-                            }),
-                          ),
-                      ],
+                if ((_repeat, _date) case (final repeat?, final date?)) ...[
+                  if (repeat case Weekly(weeks: 1, fromDone: false))
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                      child: RepeatWeekdays(
+                        repeat: repeat,
+                        date: date,
+                        onChanged: (repeat) =>
+                            setState(() => _setRepeat(repeat)),
+                      ),
                     ),
+                  RepeatSummary(
+                    repeat: repeat,
+                    first: date,
+                    onTap: _customRepeat,
                   ),
+                ],
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                   child: TextField(

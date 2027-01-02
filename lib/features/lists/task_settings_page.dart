@@ -67,7 +67,7 @@ class _TaskSettingsPageState extends State<TaskSettingsPage> {
                   SwitchListTile(
                     title: const Text('Allow repeating tasks'),
                     subtitle: const Text(
-                      'Each task gets a Repeat option: daily, weekly on set days, monthly, yearly or every few days.',
+                      'Each task gets a Repeat option, from every few days to a set weekend each month.',
                     ),
                     value: preferences.allowRepeats,
                     onChanged: _saving
@@ -84,7 +84,7 @@ class _TaskSettingsPageState extends State<TaskSettingsPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const Text(
-                            'Next one is counted from',
+                            'Repeats are usually counted from',
                             style: TextStyle(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w600,
@@ -96,7 +96,7 @@ class _TaskSettingsPageState extends State<TaskSettingsPage> {
                             segments: const [
                               ButtonSegment(
                                 value: false,
-                                label: Text('Its due date'),
+                                label: Text('The due date'),
                               ),
                               ButtonSegment(
                                 value: true,
